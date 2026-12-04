@@ -203,6 +203,10 @@ const BUILT_KEYS = {
     ],
     'ui.import.dob.': ['day', 'month', 'year', 'estimate', 'none'],
     'ui.species.': ['white', 'black'],
+    'ui.stats.period.': ['d30', 'd90', 'y1', 'year', 'all'],
+    'ui.stats.p.': ['rhinos', 'months', 'hours', 'observers', 'places', 'held'].map(
+        name => name + 'Help'
+    ),
     'ui.fieldwork.due.': ['now', 'soon', 'later', 'unknown'],
     'ui.notchPattern.': [
         'botswana',
