@@ -1044,6 +1044,54 @@ async function testImport(people) {
 }
 
 /**
+ * Checks of the list of rhinos to notch and of the dehorning records.
+ *
+ * @param {Object} people Callers.
+ * @param {Object[]} all Every rhino in the register.
+ * @returns {Promise<void>} Done.
+ */
+async function testFieldwork(people, all) {
+    let res = await people.sam('to_notch');
+    const list = res.j.data || { rhinos: [] };
+    const calf = list.rhinos.find(r => r.name === 'Ana Calf');
+    check('a viewer sees the rhinos to notch', res.j.ok && Boolean(calf), res.j);
+    check(
+        'a calf below the notching class is not yet due; notched rhinos are left out',
+        calf && calf.due !== 'now' && !list.rhinos.some(r => r.name === 'Ana Cow'),
+        calf
+    );
+    const cow = all.find(r => r.name === 'Ana Cow');
+    res = await people.jan('dehorning');
+    check('no rhino is due while no interval is set', res.j.ok && res.j.data.due.length === 0);
+    await people.jan('settings_set', { values: { DEHORN_INTERVAL_MONTHS: 18 } });
+    res = await people.jan('dehorning');
+    const before = res.j.data;
+    check(
+        'an adult never dehorned is due',
+        res.j.ok && before.due.some(r => r.name === 'Ana Cow' && r.months_overdue === null),
+        before.due
+    );
+    const dehorned = { rhino_id: cow.id, date: '2026-11-01', front_mass_g: 900, rear_mass_g: 350 };
+    res = await people.sam('dehorning_add', dehorned);
+    check('a viewer may not record a dehorning', res.status === 403);
+    res = await people.jan('dehorning_add', Object.assign({ front_stump_mm: -5 }, dehorned));
+    check('a measurement below nought is refused', !res.j.ok, res.j);
+    res = await people.jan(
+        'dehorning_add',
+        Object.assign({ vet: 'Dr Test', dna_sample: true, horn_marks: 'A1; A2' }, dehorned)
+    );
+    const after = res.j.data || { records: [], due: [] };
+    check(
+        'dehorning recorded with its horn and its immobilisation',
+        res.j.ok && after.records[0].total_g === 1250 && after.records[0].vet === 'Dr Test',
+        res.j
+    );
+    check('a rhino just dehorned is no longer due', !after.due.some(r => r.name === 'Ana Cow'));
+    const record = JSON.stringify((await people.jan('rhino', { id: cow.id })).j.data);
+    check('the dehorning shows as an immobilisation on the rhino', /dehorning/.test(record));
+}
+
+/**
  * Checks of the analysis before loading: yes/no status columns, a column saying how sure
  * the date of birth is, deaths told only in the notes, IDs that are not notch numbers, and
  * columns recognised by their cells when the headings say nothing.
@@ -1281,6 +1329,33 @@ async function testImportAnalysis(people) {
         res.j.ok && res.j.data.released >= 1 && left.length === 0,
         { counts: res.j.data, left }
     );
+    const pair = sightingReport(999305, { minutes: -9400, code: '348' });
+    pair.event_details.Rhino_Details.push({ Line_2_Ear_Notch_Number: '341' });
+    const stranger = sightingReport(999306, { minutes: -9500, code: '348' });
+    stranger.event_details.Rhino_Details.push({ Line_2_Ear_Notch_Number: '9998' });
+    await addEvent(pair);
+    await addEvent(stranger);
+    await people.jan('sync');
+    const noGps = (await people.jan('review')).j.data.filter(x => x.er_serial >= 999305);
+    res = await people.jan('review_resolve_many', {
+        ids: noGps.map(x => x.id),
+        decision: 'accept',
+        note: 'test'
+    });
+    const cowRecord = JSON.stringify(
+        (await people.jan('rhino', { id: all.find(r => r.name === 'Ana Cow').id })).j.data
+    );
+    check(
+        'a held report with several rhinos is accepted with all of them',
+        res.j.ok && res.j.data.done >= 1 && /999305/.test(cowRecord),
+        res.j
+    );
+    check(
+        'a report naming an unknown ID is not accepted',
+        res.j.ok && res.j.data.unknown >= 1 && !/999306/.test(cowRecord),
+        res.j.data
+    );
+    await testFieldwork(people, all);
     const notch = require('../app/notch.js');
     check('365 can be cut under the Botswana pattern', notch.fits('botswana', '365'));
     check('399 cannot', !notch.fits('botswana', '399') && notch.fits('', '399'));
