@@ -2,6 +2,14 @@
 
 Versions are numbered major.minor.patch. The first number changes when a register must be converted or the way of working changes; the second when features are added; the third for fixes.
 
+## 1.0.2
+
+- Import finds the sheet that holds the list of rhinos in a workbook with several sheets, and you can choose another. A summary or a table of totals is no longer taken for a list; a file without a list of rhinos is refused with the reason.
+- The row of headings may be a few rows down the sheet; row numbers are those of your spreadsheet.
+- The import page now says first whether the file can be loaded, then what to check, in order: the totals, what was decided for you (by kind, each opening to its rhinos), how your columns were read, and the first rhinos as they will be loaded.
+- A column with the date of birth as it was written down ("May/Jun 2005", "2006/07") gives how sure the date is, and stands in when the date column holds something that is not a date.
+- "Died" with "presumed" in the notes is loaded as presumed dead; a status such as "Orphan (in care)" is loaded as alive, an orphan and in care; a dash in a cell is read as empty.
+
 ## 1.0.1
 
 - Import analyses the spreadsheet before it reads it. Each column is recognised by its heading or, failing that, by what its cells hold, and the page shows what every column was taken for and how each of its values was read.
