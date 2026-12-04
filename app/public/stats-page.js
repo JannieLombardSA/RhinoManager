@@ -10,7 +10,7 @@
 window.RhinoExtraPages = function extraPages(deps) {
     const { api, T, esc, $, $all, banner, recheck } = deps;
     const PERCENT = 100;
-    const view = { from: '', to: '' };
+    const view = { from: '', to: '', preset: 'all' };
     let upload = null;
     /** The sheet the person chose to read; null lets the program choose. */
     let sheetName = null;
@@ -145,30 +145,238 @@ window.RhinoExtraPages = function extraPages(deps) {
     }
 
     /**
-     * The Statistics page.
+     * The period buttons and the dates they stand for.
+     *
+     * @returns {Object<string, {from: string, to: string}>} Dates per button.
+     */
+    function presets() {
+        const DAY_MS = 86400000;
+        const day = date => date.toISOString().slice(0, 10);
+        const back = days => day(new Date(Date.now() - days * DAY_MS));
+        return {
+            d30: { from: back(30), to: '' },
+            d90: { from: back(90), to: '' },
+            y1: { from: back(365), to: '' },
+            year: { from: new Date().getFullYear() + '-01-01', to: '' },
+            all: { from: '', to: '' }
+        };
+    }
+
+    /**
+     * A list of bars: a label, a bar as long as its share of the largest, and the figure.
+     *
+     * @param {Object[]} rows The bars: label and note (HTML already safe to show), value,
+     *     and optionally held (a second, red part) and bad (drawn in red).
+     * @returns {string} HTML.
+     */
+    function barList(rows) {
+        const most = rows.reduce((top, r) => Math.max(top, r.value + (r.held || 0)), 0);
+        if (rows.length === 0) {
+            return '<p class="muted">' + esc(T('word.none')) + '</p>';
+        }
+        return (
+            '<div class="barlist">' +
+            rows
+                .map(r => {
+                    return (
+                        '<div class="barrow' +
+                        (r.bad ? ' bad' : '') +
+                        '"><span class="barlabel">' +
+                        r.label +
+                        '</span><span class="bartrack">' +
+                        bar(r.value, most, 'good') +
+                        (r.held ? bar(r.held, most, 'held') : '') +
+                        '</span><span class="barvalue">' +
+                        esc(r.value + (r.held ? ' + ' + r.held : '')) +
+                        '</span><span class="barnote">' +
+                        (r.note || '') +
+                        '</span></div>'
+                    );
+                })
+                .join('') +
+            '</div>'
+        );
+    }
+
+    /**
+     * A chart of upright columns, one per month or per hour.
+     *
+     * @param {Object[]} columns The columns: label, value and optionally held (a second,
+     *     red part) and name (said in full when the pointer rests on the column).
+     * @returns {string} HTML.
+     */
+    function columnChart(columns) {
+        const most = columns.reduce((top, c) => Math.max(top, c.value + (c.held || 0)), 0);
+        const height = n => (most > 0 ? Math.round((n / most) * PERCENT) : 0);
+        return (
+            '<div class="colchart">' +
+            columns
+                .map(c => {
+                    const title =
+                        (c.name || c.label) + ': ' + c.value + (c.held ? ' + ' + c.held : '');
+                    return (
+                        '<div class="col" title="' +
+                        esc(title) +
+                        '"><span class="colvalue">' +
+                        (c.value || '') +
+                        '</span><span class="colbars">' +
+                        (c.held
+                            ? '<span class="held" style="height:' + height(c.held) + '%"></span>'
+                            : '') +
+                        '<span class="good" style="height:' +
+                        height(c.value) +
+                        '%"></span></span><span class="collabel">' +
+                        esc(c.label) +
+                        '</span></div>'
+                    );
+                })
+                .join('') +
+            '</div>'
+        );
+    }
+
+    /**
+     * The period in a few plain sentences.
+     *
+     * @param {Object} data From the stats action.
+     * @returns {string} HTML.
+     */
+    function inShort(data) {
+        const alive = data.rhinos.length;
+        const unseen = data.rhinos.filter(r => r.sightings === 0);
+        const total = data.totals.sightings + data.totals.held;
+        const lines = [T('stats.short.seen', { seen: alive - unseen.length, alive })];
+        if (unseen.length > 0) {
+            lines.push(T('stats.short.unseen', { names: unseen.map(r => r.name).join(', ') }));
+        }
+        const busiest = data.observers.find(o => o.name);
+        if (busiest) {
+            lines.push(T('stats.short.observer', { name: busiest.name, n: busiest.reports }));
+        }
+        if (total > 0 && data.held.length > 0) {
+            lines.push(
+                T('stats.short.held', {
+                    share: Math.round((data.totals.held / total) * PERCENT),
+                    why: T('stats.kind.' + data.held[0].kind).toLowerCase()
+                })
+            );
+        }
+        return (
+            '<div class="card"><h3 style="margin-top:0">' +
+            esc(T('stats.short.title')) +
+            '</h3><ul class="plain">' +
+            lines.map(line => '<li>' + esc(line) + '</li>').join('') +
+            '</ul></div>'
+        );
+    }
+
+    /**
+     * A card with a heading, a line of explanation and its picture.
+     *
+     * @param {string} key Language key of the heading; its explanation is the key with Help.
+     * @param {string} body HTML of the picture.
+     * @returns {string} HTML.
+     */
+    function panel(key, body) {
+        return (
+            '<div class="card statpanel"><h3 style="margin-top:0">' +
+            esc(T(key)) +
+            '</h3><p class="muted small">' +
+            esc(T(key + 'Help')) +
+            '</p>' +
+            body +
+            '</div>'
+        );
+    }
+
+    /**
+     * The pictures of the Statistics page.
+     *
+     * @param {Object} data From the stats action.
+     * @returns {string} HTML.
+     */
+    function statPanels(data) {
+        const MAX_OBSERVERS = 10;
+        const MAX_MONTH_LABELS = 8;
+        const rhinos = data.rhinos
+            .slice()
+            .sort((a, b) => a.sightings - b.sightings)
+            .map(r => ({
+                label: '<a href="#/rhino/' + Number(r.id) + '">' + esc(r.name) + '</a>',
+                value: r.sightings,
+                bad: r.sightings === 0,
+                note: esc(r.last ? r.last.slice(0, 10) : T('word.never'))
+            }));
+        const every = Math.ceil(data.months.length / MAX_MONTH_LABELS);
+        const months = data.months.map((m, i) => ({
+            label: i % every === 0 ? m.month.slice(2) : '',
+            name: m.month,
+            value: m.sightings,
+            held: m.held
+        }));
+        const hours = data.hours.map((n, hour) => ({ label: String(hour), value: n }));
+        const places = data.places.map(p => ({ label: esc(p.place), value: p.sightings }));
+        const observers = data.observers.slice(0, MAX_OBSERVERS).map(o => ({
+            label: esc(o.name || T('stats.noObserver')),
+            value: o.reports,
+            held: o.held
+        }));
+        const held = data.held.map(h => ({
+            label: esc(T('stats.kind.' + h.kind)),
+            value: h.reports
+        }));
+        return (
+            '<div class="statgrid">' +
+            panel('stats.p.rhinos', '<div class="scrollbox">' + barList(rhinos) + '</div>') +
+            panel('stats.p.months', columnChart(months)) +
+            panel('stats.p.hours', columnChart(hours)) +
+            panel('stats.p.observers', barList(observers)) +
+            panel('stats.p.places', barList(places)) +
+            panel(
+                'stats.p.held',
+                barList(held) +
+                    '<p style="margin-bottom:0"><a href="#/review">' +
+                    esc(T('stats.openReview')) +
+                    '</a></p>'
+            ) +
+            '</div>'
+        );
+    }
+
+    /**
+     * The Statistics page: the period, what happened in it in a few sentences, pictures of
+     * how often, when, where and by whom rhinos were recorded, and the full tables below.
      *
      * @param {Element} main Where to draw.
      * @returns {Promise<void>} Done.
      */
     async function statsPage(main) {
-        const data = (await api('stats', view)).data;
-        const heldMost = data.held.reduce((top, h) => Math.max(top, h.reports), 0);
-        const rhinoRows = data.rhinos.map(r => [
-            '<a href="#/rhino/' + Number(r.id) + '">' + esc(r.name) + '</a>',
-            r.sightings,
-            r.days,
-            '<span class="nowrap">' + esc((r.last || T('word.never')).slice(0, 10)) + '</span>'
-        ]);
-        const heldRows = data.held.map(h => [
-            esc(T('stats.kind.' + h.kind)),
-            h.reports,
-            '<span class="statbars">' + bar(h.reports, heldMost, 'held') + '</span>'
-        ]);
+        const data = (await api('stats', { from: view.from, to: view.to })).data;
+        const periods = presets();
+        const alive = data.rhinos.length;
+        const seen = data.rhinos.filter(r => r.sightings > 0).length;
+        const total = data.totals.sightings + data.totals.held;
+        const heldShare = total > 0 ? Math.round((data.totals.held / total) * PERCENT) : 0;
+        const buttons = Object.keys(periods)
+            .map(key => {
+                return (
+                    '<button type="button" class="chip' +
+                    (view.preset === key ? ' on' : '') +
+                    '" data-period="' +
+                    key +
+                    '">' +
+                    esc(T('stats.period.' + key)) +
+                    '</button>'
+                );
+            })
+            .join('');
         main.innerHTML =
             '<div class="head"><div><h1>' +
             esc(T('stats.title')) +
             '</h1><div class="muted">' +
             esc(T('stats.intro')) +
+            '</div><div class="chips" style="margin-top:10px">' +
+            buttons +
             '</div></div><form class="row" id="stats-form"><label><span>' +
             esc(T('map.from')) +
             '</span><input type="date" name="from" value="' +
@@ -180,38 +388,40 @@ window.RhinoExtraPages = function extraPages(deps) {
             '"></label><button type="submit" class="primary">' +
             esc(T('stats.show')) +
             '</button></form></div><div class="stats">' +
+            tile(seen + ' / ' + alive, 'stats.total.seen') +
             tile(data.totals.sightings, 'stats.total.sightings') +
             tile(data.totals.rhino_sightings, 'stats.total.rhinos') +
-            tile(data.totals.held, 'stats.total.held') +
             tile(data.totals.observers, 'stats.total.observers') +
-            '</div><h2>' +
+            tile(data.totals.held + ' (' + heldShare + '%)', 'stats.total.held') +
+            '</div>' +
+            inShort(data) +
+            statPanels(data) +
+            '<details class="fold"><summary>' +
+            esc(T('stats.tables')) +
+            '</summary><h3>' +
             esc(T('stats.observers')) +
-            '</h2><p class="muted small">' +
+            '</h3><p class="muted small">' +
             esc(T('stats.observersHelp')) +
             '</p>' +
             observersHtml(data) +
-            '<div class="grid g2" style="margin-top:20px"><div><h2>' +
-            esc(T('stats.held')) +
-            '</h2>' +
-            table(['stats.col.kind', 'stats.col.reports', 'table.blank'], heldRows) +
-            '<h2 style="margin-top:20px">' +
+            '<h3>' +
             esc(T('stats.months')) +
-            '</h2>' +
+            '</h3>' +
             monthsHtml(data) +
-            '</div><div><h2>' +
-            esc(T('stats.rhinos')) +
-            '</h2><p class="muted small">' +
-            esc(T('stats.rhinosHelp')) +
-            '</p>' +
-            table(
-                ['table.rhino', 'stats.col.sightings', 'stats.col.days', 'stats.col.last'],
-                rhinoRows
-            ) +
-            '</div></div>';
+            '</details>';
+        $all('[data-period]', main).forEach(button => {
+            button.addEventListener('click', () => {
+                Object.assign(view, periods[button.dataset.period], {
+                    preset: button.dataset.period
+                });
+                statsPage(main).catch(err => banner(err.message, true));
+            });
+        });
         $('#stats-form').addEventListener('submit', event => {
             event.preventDefault();
             view.from = event.target.elements.from.value;
             view.to = event.target.elements.to.value;
+            view.preset = '';
             statsPage(main).catch(err => banner(err.message, true));
         });
     }

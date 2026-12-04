@@ -1335,7 +1335,7 @@ select[multiple] {
 }
 .method {
     border-left: 4px solid var(--gold);
-    background: var(--gold-wash);
+    background: var(--panel);
     border-radius: 8px;
     padding: 10px 14px;
     font-size: 13px;
@@ -1743,4 +1743,148 @@ button.chip {
     border-radius: 999px;
     padding: 5px 12px;
     font-size: 13px;
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid var(--line);
+}
+
+/* statistics */
+.statgrid {
+    columns: 2 460px;
+    column-gap: 16px;
+    margin-top: 16px;
+}
+.statpanel {
+    break-inside: avoid;
+    margin-bottom: 16px;
+}
+.scrollbox {
+    max-height: 520px;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+.barlist {
+    display: grid;
+    gap: 5px;
+}
+.barrow {
+    display: grid;
+    grid-template-columns: minmax(110px, 34%) 1fr 64px 84px;
+    gap: 10px;
+    align-items: center;
+    font-size: 14px;
+}
+.barrow .barlabel {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.barrow .bartrack {
+    display: flex;
+    gap: 2px;
+    height: 12px;
+    background: var(--gold-wash);
+    border-radius: 4px;
+    overflow: hidden;
+}
+.barrow .barvalue {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+.barrow .barnote {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+.barrow.bad .barlabel a,
+.barrow.bad .barvalue {
+    color: var(--bad);
+}
+.colchart {
+    display: flex;
+    align-items: stretch;
+    gap: 3px;
+    height: 170px;
+}
+.colchart .col {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 10px;
+    color: var(--muted);
+}
+.colchart .colvalue {
+    height: 14px;
+    overflow: hidden;
+}
+.colchart .colbars {
+    flex: 1 1 auto;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background: var(--gold-wash);
+    border-radius: 4px 4px 0 0;
+    overflow: hidden;
+}
+.colchart .good {
+    background: var(--gold);
+}
+.colchart .held {
+    background: var(--bad);
+    opacity: 0.75;
+}
+.colchart .collabel {
+    height: 16px;
+    white-space: nowrap;
+}
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+button.chip.on {
+    background: var(--ink);
+    color: #fff;
+}
+/* text placed straight on the dark background, outside any card */
+#main > .muted,
+#main > p,
+#main > .small,
+#main > h2 + .muted {
+    color: #efe8da;
+}
+
+tr.paged-out {
+    display: none;
+}
+.pager {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 10px 0 18px;
+    padding: 8px 14px;
+    background: var(--panel);
+    border-radius: var(--radius);
+    font-size: 14px;
+}
+.pager label {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.pager select {
+    width: auto;
+}
+@media print {
+    tr.paged-out {
+        display: table-row;
+    }
+    .pager {
+        display: none;
+    }
 }

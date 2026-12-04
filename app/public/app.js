@@ -140,13 +140,106 @@
     }
 
     /**
-     * A UTC moment from the server as "3 Dec 2026 08:00 UTC".
+     * A UTC moment from the server at the reserve's own time, as "3 Dec 2026 10:00".
      *
      * @param {string} iso ISO time.
      * @returns {string} The time.
      */
     function fmtUtc(iso) {
-        return fmtTime(iso.replace('T', ' ')) + ' UTC';
+        const HOUR_MS = 3600000;
+        const moment = Date.parse(iso);
+        if (isNaN(moment)) {
+            return fmtTime(String(iso).replace('T', ' '));
+        }
+        const hours = state.me && state.me.tz_hours ? state.me.tz_hours : 0;
+        return fmtTime(new Date(moment + hours * HOUR_MS).toISOString().replace('T', ' '));
+    }
+
+    /* ---------- long tables in pages ---------- */
+
+    /**
+     * Show a long table one page at a time. Rows hidden by a filter are left out; the table
+     * gets a repage() that the filter and the sorting call after they changed the rows.
+     *
+     * @param {Element} tableEl The table.
+     * @returns {void}
+     */
+    function pageTable(tableEl) {
+        const SIZES = [25, 50, 100, 200];
+        const view = { size: PAGE_ROWS, at: 0 };
+        const bar = document.createElement('div');
+        bar.className = 'pager';
+        tableEl.closest('.tablewrap').after(bar);
+        const rows = () =>
+            Array.from(tableEl.querySelectorAll('tr')).filter(row => row.querySelector('td'));
+        const draw = () => {
+            const wanted = rows().filter(row => !row.classList.contains('hidden'));
+            const pages = Math.max(1, Math.ceil(wanted.length / view.size));
+            view.at = Math.min(view.at, pages - 1);
+            const first = view.at * view.size;
+            rows().forEach(row => row.classList.add('paged-out'));
+            wanted.slice(first, first + view.size).forEach(row => {
+                row.classList.remove('paged-out');
+            });
+            const shown = {
+                from: wanted.length ? first + 1 : 0,
+                to: Math.min(first + view.size, wanted.length),
+                of: wanted.length
+            };
+            bar.innerHTML =
+                '<button type="button" data-go="-1"' +
+                (view.at === 0 ? ' disabled' : '') +
+                '>' +
+                esc(T('pager.previous')) +
+                '</button><span>' +
+                esc(T('pager.showing', shown)) +
+                '</span><button type="button" data-go="1"' +
+                (view.at >= pages - 1 ? ' disabled' : '') +
+                '>' +
+                esc(T('pager.next')) +
+                '</button><label>' +
+                esc(T('pager.perPage')) +
+                ' <select>' +
+                SIZES.map(size => {
+                    const chosen = size === view.size ? ' selected' : '';
+                    return '<option' + chosen + '>' + size + '</option>';
+                }).join('') +
+                '</select></label>';
+        };
+        bar.addEventListener('click', event => {
+            const go = Number(event.target.dataset.go);
+            if (go) {
+                view.at += go;
+                draw();
+                tableEl.closest('.tablewrap').scrollIntoView({ block: 'nearest' });
+            }
+        });
+        bar.addEventListener('change', event => {
+            view.size = Number(event.target.value);
+            view.at = 0;
+            draw();
+        });
+        tableEl.repage = () => {
+            view.at = 0;
+            draw();
+        };
+        draw();
+    }
+
+    /**
+     * Put every long table under an element into pages, once.
+     *
+     * @param {Element} root Where to look.
+     * @returns {void}
+     */
+    function pageLongTables(root) {
+        $all('.tablewrap > table', root).forEach(tableEl => {
+            const count = tableEl.querySelectorAll('tr').length - 1;
+            if (!tableEl.dataset.paged && count > PAGE_ROWS) {
+                tableEl.dataset.paged = '1';
+                pageTable(tableEl);
+            }
+        });
     }
 
     /**
@@ -579,6 +672,9 @@
         };
         rows.sort((a, b) => (down ? compare(b, a) : compare(a, b)));
         rows.forEach(row => row.parentNode.appendChild(row));
+        if (tableEl.repage) {
+            tableEl.repage();
+        }
         $all('th', tableEl).forEach(th => th.classList.remove('sorted-up', 'sorted-down'));
         heading.classList.add(down ? 'sorted-down' : 'sorted-up');
     }
@@ -912,7 +1008,7 @@
             '<div class="head"><h1>' +
             esc(T('animals.title')) +
             '</h1><div class="row">' +
-            '<input id="q" style="width:240px" placeholder="' +
+            '<input id="q" style="width:300px" placeholder="' +
             esc(T('animals.search')) +
             '">' +
             '<select id="st" style="width:auto"><option value="alive">' +
@@ -1579,7 +1675,11 @@
             const pick = '<input type="checkbox" class="pick" value="' + Number(x.id) + '">';
             const cells = (su ? [pick] : []).concat([
                 fmtTime(x.time),
-                esc(x.er_serial),
+                '<span data-kinds="' +
+                    esc(x.kinds || 'other') +
+                    '">' +
+                    esc(x.er_serial) +
+                    '</span>',
                 '<span class="code">' + esc(x.code_seen || '') + '</span>',
                 esc(x.reason),
                 esc(x.location || ''),
@@ -1681,23 +1781,21 @@
      * @returns {string} HTML.
      */
     function reviewCounts(lines, reports) {
-        const MAX_REASONS = 8;
-        const byReason = new Map();
+        const byKind = new Map();
         lines.forEach(x => {
-            String(x.reason || '')
-                .split('; ')
+            String(x.kinds || 'other')
+                .split(',')
                 .filter(Boolean)
-                .forEach(reason => byReason.set(reason, (byReason.get(reason) || 0) + 1));
+                .forEach(kind => byKind.set(kind, (byKind.get(kind) || 0) + 1));
         });
-        const chips = Array.from(byReason.entries())
+        const chips = Array.from(byKind.entries())
             .sort((a, b) => b[1] - a[1])
-            .slice(0, MAX_REASONS)
             .map(entry => {
                 return (
-                    '<button type="button" class="chip" data-reason="' +
+                    '<button type="button" class="chip" data-kind="' +
                     esc(entry[0]) +
                     '">' +
-                    esc(entry[0]) +
+                    esc(T('stats.kind.' + entry[0])) +
                     ' <span class="pill">' +
                     entry[1] +
                     '</span></button>'
@@ -1771,18 +1869,29 @@
             $('#bulk-link').disabled = n === 0;
             $('#bulk-accept').disabled = n === 0;
         };
-        $('#review-filter').addEventListener('input', event => {
-            const words = event.target.value.toLowerCase();
+        let kind = '';
+        const narrow = () => {
+            const words = $('#review-filter').value.toLowerCase();
             rows.forEach(row => {
-                row.classList.toggle('hidden', row.textContent.toLowerCase().indexOf(words) < 0);
+                const kinds = row.querySelector('[data-kinds]').dataset.kinds.split(',');
+                const fits =
+                    row.textContent.toLowerCase().indexOf(words) >= 0 &&
+                    (!kind || kinds.indexOf(kind) >= 0);
+                row.classList.toggle('hidden', !fits);
             });
+            if (list.repage) {
+                list.repage();
+            }
             count();
-        });
+        };
+        $('#review-filter').addEventListener('input', narrow);
         $all('.review-counts .chip', main).forEach(chip => {
             chip.addEventListener('click', () => {
-                const filter = $('#review-filter');
-                filter.value = filter.value === chip.dataset.reason ? '' : chip.dataset.reason;
-                filter.dispatchEvent(new window.Event('input'));
+                kind = kind === chip.dataset.kind ? '' : chip.dataset.kind;
+                $all('.review-counts .chip', main).forEach(other => {
+                    other.classList.toggle('on', other.dataset.kind === kind);
+                });
+                narrow();
             });
         });
         if (!su) {
@@ -2049,6 +2158,8 @@
         { title: 'settings.g.dashboard', keys: ['EMBED_ORIGINS'] },
         { title: 'settings.g.updates', keys: ['UPDATE_URL'] }
     ];
+    /** Rows of a long table shown at a time. */
+    const PAGE_ROWS = 50;
     /** How often the page asks whether EarthRanger can be reached. */
     const LINK_CHECK_MS = 60000;
     /** Actions that also change the rhino ID list in EarthRanger, once that list is in use. */
@@ -3585,6 +3696,11 @@
         }
     });
     window.addEventListener('hashchange', route);
+    // whatever page draws a long table, it is shown in pages
+    new window.MutationObserver(() => pageLongTables($('#main'))).observe($('#main'), {
+        childList: true,
+        subtree: true
+    });
     wireSearch();
     if (window.self !== window.top) {
         // shown inside a dashboard: leave the room to the dashboard's own heading
