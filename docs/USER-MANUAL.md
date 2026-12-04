@@ -85,13 +85,15 @@ Every change asks for a reason where it matters, and is written to the change lo
 
 A superuser can load a whole register from a spreadsheet: **Animals > Import from spreadsheet**.
 
-1. Use one rhino per row, with headings in the first row. The layout and the wording of the headings are yours; Excel (.xlsx) and CSV files work. You do not have to change your spreadsheet to suit the program.
-2. Drop the file on the page. Rhino Manager analyses it and shows:
-   - **What the file holds**: how many rhinos, alive, dead, presumed dead or removed; sexes; how sure the dates of birth are; the IDs the rhinos will get; the mothers found; and the ear-notch patterns your notch numbers fit.
-   - **Your columns**: each column of your file, what it was taken for and how each of its values was read ("Year / estimate (8) → Year known"). A column is recognised by its heading or, when the heading says nothing, by what its cells hold. Change a match if it is wrong; the file is analysed again at once.
-   - **Things worked out for you**: what the program concluded where the file did not say it outright. Read these before you load.
-   - **Problems**: what must be corrected in the spreadsheet, with its row numbers.
-3. Correct the problems in the spreadsheet and drop it again. **Load** is only available when no problem is left; then all rhinos are loaded together.
+1. Use one rhino per row, under a row of headings. The layout and the wording of the headings are yours; Excel (.xlsx) and CSV files work. You do not have to change your spreadsheet to suit the program: a workbook may have other sheets (a summary, lookup lists), and the headings may be a few rows down.
+2. Drop the file on the page. Rhino Manager finds the sheet that holds the list and tells you, from top to bottom:
+   - **Ready to load, or not ready.** The first box says whether the file can be loaded and which sheet was read. If the wrong sheet was read, choose the right one there. A file without a list of rhinos is refused.
+   - **To correct in the spreadsheet** (only when not ready): what must be corrected, with the row numbers of your spreadsheet.
+   - **1. Do these totals look right?** How many rhinos, alive, dead, presumed dead or removed; sexes; how sure the dates of birth are; the IDs the rhinos will get; the mothers found; and the ear-notch patterns your notch numbers fit.
+   - **2. What was decided for you.** Where the sheet did not say something outright, the program decided, and says so here by kind, for example "Death read from the notes (4)". Click a line to see which rhinos.
+   - **3. How your columns were read.** Which columns are used and which are not. Open the list to see what each column was taken for and how each of its values was read ("Died (2) → Dead"), and to change a match; the sheet is read again at once.
+   - **4. The first rhinos, as they will be loaded.**
+3. If something must be corrected, correct it in the spreadsheet and drop it again. **Load** is only available when nothing is left to correct; then all rhinos are loaded together.
 
 What is understood:
 
@@ -103,8 +105,9 @@ What is understood:
 | Species | White or black; white when the file has no such column. |
 | Date of birth | A full date (07/03/2019, 2019-03-07, 7 Mar 2019; day first), a month and year (March 2019) or a year (2019). |
 | How sure the date is | Words such as exact, month, year or estimate. Without this column, the way the date is written decides. |
+| Date of birth as written down | A column such as "Born (as recorded)" with entries like Mar 2024, May/Jun 2005 or 2006/07. It tells how sure the date is, and is used when the date column holds something that is not a date. |
 | Mother | Her name or her notch number, in the file or in the register. A mother who is in neither is kept by name as a mother from outside. |
-| Status | Words such as alive, dead, presumed dead, missing, sold, translocated; or yes/no columns such as "in the population" and "presumed dead". |
+| Status | Words such as alive, died, presumed dead, missing, sold, translocated, orphan (in care); or yes/no columns such as "in the population" and "presumed dead". |
 | Date and cause of death | As for dates. The cause gives the category (poaching, fighting, disease, accident, management, natural, pending). |
 | Origin | "Born here" and the like, or where the rhino came from. |
 | Notes | Kept as they are. Where the columns say a rhino is gone but give no date, the notes are read for it ("Died 23/24 Jul 2026; cause pending"). "Orphan" or "hand-reared" marks the rhino as an orphan. |

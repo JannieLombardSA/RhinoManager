@@ -37,7 +37,7 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 | `app/search.js` | The search |
 | `app/settings.js` | Reading and changing settings from the Settings page |
 | `app/help.js` | Release notes and manuals for the Help page |
-| `app/import.js`, `app/sheet.js` | Loading rhinos from a spreadsheet: analysis of the columns, reading and transforming each row, notes and problems; reading .xlsx and CSV |
+| `app/import.js`, `app/sheet.js` | Loading rhinos from a spreadsheet: choice of sheet and row of headings, analysis of the columns, reading and transforming each row, notes and problems; reading .xlsx and CSV |
 | `app/stats.js` | Counts for the Statistics page |
 | `app/erform.js` | The standard sighting form: one definition for EarthRanger and for the preview |
 | `app/offline.js` | Viewing while EarthRanger cannot be reached |
