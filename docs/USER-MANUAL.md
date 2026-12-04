@@ -178,18 +178,18 @@ A report is held, whole, when any of this is true:
 
 A superuser may instead **Link** a line to a rhino or **Set aside** a line, with a reason. That is a deliberate decision and is logged.
 
-The box at the top says how many reports there are to review and in how many lines (a report with several faults, or several unknown rhinos, has a line for each). Click a reason there to show only the lines held for it.
+The box at the top says how many reports there are to review and in how many lines (a report with several faults, or several unknown rhinos, has a line for each). Click a kind of fault there to show only its lines; click it again to show all. The list is shown 50 lines at a time; **Select all that match** selects every line that fits the filter, on all pages.
 
 **Accept.** Takes the report into the register as it was recorded, with every rhino it names, in spite of the reason it was held for. Use it for a report that is right but, for example, has no GPS position: it then counts as a sighting of each rhino, but cannot be shown on the map. A report that names an ID the register does not know cannot be accepted until that ID is linked to its rhino. **Accept selected as recorded** does the same for all selected lines and says how many it had to leave.
 
 **Check all again.** A report is held as it stood when it was fetched. When rhinos are added to the register afterwards (for example by importing a spreadsheet), press **Check all again**: every report is read from EarthRanger once more and checked against the register as it is now, and reports held only because their rhino was not yet in the register go in by themselves. This happens by itself straight after an import.
 
-**IDs the field recorded that the register does not know.** Old forms often hold IDs of their own, such as 237B for a calf. Type the ID in the filter, choose **Select all shown**, press **Link selected to a rhino**, choose the rhino and select **Remember this ID for this rhino**. The ID is kept as an old ID of that rhino, and every other report that records it, now or later, finds the rhino by itself.
+**IDs the field recorded that the register does not know.** Old forms often hold IDs of their own, such as 237B for a calf. Type the ID in the filter, choose **Select all that match**, press **Link selected to a rhino**, choose the rhino and select **Remember this ID for this rhino**. The ID is kept as an old ID of that rhino, and every other report that records it, now or later, finds the rhino by itself.
 
 ### Many at once
 
 1. Type in **Show only lines containing...** to narrow the list, for example to one reason or one person.
-2. Select lines, or **Select all shown**.
+2. Select lines, or **Select all that match** (every line that fits the filter, on all pages).
 3. Press **Set selected aside** or **Link selected to a rhino** and give one reason for all of them.
 
 Each line is written to the change log with that reason.
@@ -216,12 +216,21 @@ The methods and their references are stated under each result and in the README.
 
 ## 11a. Statistics
 
-Counts for the period chosen; click any column heading to sort.
+What was recorded in a period. Choose **Last 30 days**, **Last 90 days**, **Last 12 months**, **This year** or **All time**, or give your own dates.
 
-- **Observers:** reports accepted, rhinos recorded in them, reports held and the share held, the kinds of fault, how often the person was named as also present, and their last report. A high held share shows where capture in EarthRanger needs attention; it does not measure effort.
-- **Why reports are held:** held reports by kind of fault.
-- **By month:** reports accepted and held.
-- **By rhino:** sightings and days seen for every rhino alive, least seen first.
+- **The figures at the top:** how many of the living rhinos were seen, reports accepted, rhino sightings in them, people who recorded, and reports held for review with their share of all reports.
+- **In short:** the period in a few sentences: how many rhinos were seen, which were not, who recorded the most, and the most common reason reports are held.
+- **How often each rhino was seen:** every living rhino, the least seen first, with the day it was last seen. A rhino not seen at all in the period is red.
+- **Reports per month:** accepted (gold) and held (red).
+- **Time of day:** when reports are made. It shows when monitoring happens, not when rhinos are active.
+- **Who recorded:** the ten people with the most reports, accepted and held. A large red part shows where capture in EarthRanger needs attention; it does not measure effort.
+- **Places named most often:** from the place written in the reports.
+- **Why reports are held:** held reports by kind of fault, with a link to To review.
+- **Show the figures as tables:** the full observer and month tables; click a column heading to sort.
+
+## Long lists
+
+A list of more than 50 lines is shown one page at a time, with **Previous** and **Next** under it and a choice of rows per page. Sorting and filtering work across all pages, and printing prints every line.
 
 ## 11b. Working without EarthRanger
 
