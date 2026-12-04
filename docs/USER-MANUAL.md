@@ -1,0 +1,251 @@
+# Rhino Manager: user manual
+
+For everyone who uses Rhino Manager. It follows the version shown at the bottom of every page and is kept up to date with each release. The same text is under **Help** in the program.
+
+## 1. What Rhino Manager is
+
+Rhino Manager is a reserve's rhino register: every rhino, its codes, mother and calves, sightings, immobilisations, deaths and removals, with a log of every change. It runs on one PC of the reserve and works together with EarthRanger:
+
+- People sign in with their own EarthRanger name and password. Rhino Manager keeps no passwords.
+- Sightings are fetched from EarthRanger's sighting reports.
+- The list of rhino IDs that field staff choose from in EarthRanger is kept in step with the register.
+
+The register is one encrypted file. Nothing about rhinos is sent to any other service.
+
+## 2. Who may do what
+
+| Your EarthRanger account | In Rhino Manager |
+|---|---|
+| May not view rhino reports | Cannot sign in |
+| May view rhino reports | Sees everything; changes nothing |
+| Superuser | Sees and changes everything, including Settings |
+
+Rights are asked from EarthRanger again every few minutes, so a change there takes effect without anything being done here.
+
+## 3. Starting and stopping
+
+- **Start:** double-click **Rhino Manager** (desktop or the program folder). It starts in the background and opens in your browser.
+- **Stop:** double-click **Stop Rhino Manager**.
+- **Sign in** with your EarthRanger name and password. After a while without use you are signed out.
+- After signing in, a red band names any part of the EarthRanger connection that does not work. See section 12.
+
+## 4. First use
+
+The first time a browser opens Rhino Manager, a short **tutorial** walks through the pages. Open it again at any time under **Help**. After an update, a **New in this version** note is shown once.
+
+## 5. Overview
+
+The population today: rhinos alive, by sex and by age class A to F, orphans in care, deaths this year, reports waiting for review and the rhinos longest not seen. **Fetch new sightings** asks EarthRanger at once; **Print** gives a printable page.
+
+| Age class | Age |
+|---|---|
+| A | 0 to 3 months |
+| B | 3 to 12 months |
+| C | 1 to 2 years |
+| D | 2 to 3.5 years |
+| E | 3.5 to 7 years |
+| F | over 7 years |
+
+## 6. Search
+
+The search box is on every page (Ctrl+K). It finds:
+
+- rhinos by name, also when misspelt, and by any code they have had, including old ones;
+- rhinos by mother;
+- sightings by place, person or EarthRanger number;
+- mortalities, reports to review and, for superusers, lines of the change log.
+
+Plain words narrow the search: *females*, *bulls*, *calves*, *class D*, *orphans*, *dead*, *2024*, *not seen 30 days*. For one field only: `code:237`, `mother:name`, `place:"north pan"`, `er:97590`. The results say how the search was understood.
+
+## 7. Animals and one rhino's record
+
+**Animals** lists every rhino; the buttons at the top filter by status. Click a rhino for its record: details, current and earlier codes, mother and calves, sightings, immobilisations, and its mortality or removal.
+
+Superusers have these buttons on a record:
+
+| Button | Use it when |
+|---|---|
+| Edit | A detail is wrong or was unknown (sex, date of birth, mother, notes) |
+| Notch | A calf has been notched: the calf code is closed and the notch takes over |
+| Immobilisation | The rhino was darted (date, reason, vet, what was done) |
+| Mortality | The rhino died or is presumed dead |
+| Removal | The rhino left the reserve (translocation, sale) |
+| Reinstate | A death or removal was recorded by mistake |
+| Change code | A code was recorded wrongly |
+
+Every change asks for a reason where it matters, and is written to the change log.
+
+### Codes
+
+- Rhinos from the notching class up (class D unless changed under Settings) carry their notch number.
+- A calf too small to notch gets its mother's notch, C and its year of birth: a calf of cow 365 born in 2026 is `365-C-2026`. The code is made by itself when the calf is added with its mother and date of birth.
+- A dead or removed rhino is taken off EarthRanger's list of IDs; its record stays in the register.
+
+### Loading many rhinos at once
+
+A superuser can load a whole register from a spreadsheet: **Animals > Import from spreadsheet**.
+
+1. Use one rhino per row, with headings in the first row. The layout and the wording of the headings are yours; Excel (.xlsx) and CSV files work.
+2. Drop the file on the page. Rhino Manager shows how it matched your columns (name, sex, date of birth, mother, notch, status, date and cause of death, origin, notes). Change a match if it is wrong.
+3. Every row is checked: dates that cannot be read or do not exist, a sex that is not understood, a rhino named as its own mother, a male mother, a name or notch used twice or already in the register. Problems are listed with the row number of your spreadsheet.
+4. Correct the problems in the spreadsheet and drop it again. **Load** is only available when no problem is left; then all rhinos are loaded together.
+
+Dates may be full dates (07/03/2019, 2019-03-07, 7 Mar 2019; day first), a month and year (March 2019) or a year (2019). A mother is found by her name or her notch, in the file or in the register; a mother who is in neither is kept by name as a mother from outside. A calf with a mother and a date of birth but no notch gets its calf code. Importing changes nothing in EarthRanger.
+
+## 8. Family tree
+
+Mother lines, calf under mother, with mothers from outside the reserve shown by name.
+
+## 9. Sightings
+
+Sightings come only from EarthRanger. They are fetched by themselves while someone is signed in, and at once with **Fetch new sightings**. The pop-up shows the step and the percentage; it can be closed while the work carries on.
+
+A sighting enters the register only when the whole report passes every check. Otherwise it is held under **To review**.
+
+### Only new data is added
+
+A fetch reads what changed in EarthRanger since the last one. A report that is already in the register and unchanged in EarthRanger is left out, by its EarthRanger number. The result says how many reports were new, how many were corrected in EarthRanger and replaced, how many were already there, and how many are held.
+
+### Observers: the standard
+
+- **The observer is the person under Reported by in EarthRanger.** On a phone that is the person signed in with their own PIN. Every person who records sightings therefore needs their own EarthRanger user, also if they never use the web page. Create them in EarthRanger's administration under Users, and give each a PIN profile for the shared devices.
+- **When the Ops Room captures a sighting for someone else, choose that person under Reported by.** A report with nobody under Reported by is held. So is a report left in the name of an account listed under Settings as capturing for others.
+- **Others who were present are written in the report's notes**, on a line of their own, like this: `Present: A. Ranger; B. Scout`. Names are separated by semicolons. The word before the colon can be changed under Settings.
+
+## 10. To review
+
+### Held reports
+
+A report is held, whole, when any of this is true:
+
+| Reason | What to do |
+|---|---|
+| No rhino recorded | Add the rhino to the report in EarthRanger |
+| No position, or a position outside the reserve | Correct the position in EarthRanger |
+| Time in the future | Correct the time in EarthRanger |
+| Code not in the register | Correct the code in EarthRanger, or add the rhino to the register |
+| Nobody under Reported by, or an account that captures for others | Choose the real observer under Reported by in EarthRanger |
+| Same rhino twice in one report | Remove the double entry in EarthRanger |
+| Sighting before birth, or after death or removal | Check the code, the date, or the rhino's record |
+| Same rhino at the same place within five minutes | Usually a report sent twice: set the copy aside |
+| The rhino would have had to move faster than the limit | One of the two sightings has the wrong rhino, place or time |
+
+**Correct the report in EarthRanger.** It is fetched again by itself and leaves the list when it passes.
+
+A superuser may instead **Link** a line to a rhino or **Set aside** a line, with a reason. That is a deliberate decision and is logged.
+
+### Many at once
+
+1. Type in **Show only lines containing...** to narrow the list, for example to one reason or one person.
+2. Tick lines, or **Tick all shown**.
+3. Press **Set ticked aside** or **Link ticked to a rhino** and give one reason for all of them.
+
+Each line is written to the change log with that reason.
+
+### Register checks
+
+Below the held reports: records in the register that contradict themselves or white rhino biology, such as a calf of a mother under five years, calves less than 16 months apart, a death without a mortality record, a calf code that does not fit mother or year, a rhino due for notching, or one not seen for 90 days. Open the rhino and correct it; the finding goes away by itself.
+
+## 11. Map
+
+Choose what to show, the rhinos (none chosen means all together) and the period, then **Draw**. **Save picture** saves the map as an image.
+
+| Show | What it is | Read it as |
+|---|---|---|
+| Sightings | One dot per report | Where rhinos were seen |
+| Heat map | Density of sightings | Where sightings concentrate |
+| Home ranges | Outer polygon, 95% polygon, kernel range and core, per rhino (up to 8) | The area a rhino was seen in; the table gives hectares |
+| Associations | Which rhinos are seen together | Index from 0 (never together) to 1 (always) |
+| Space use | Sightings per grid cell | How much of the reserve has sightings |
+
+The methods and their references are stated under each result and in the README.
+
+**Caution.** Sightings show where rhinos were *seen*, which depends on where people looked. Results lean towards roads, waterholes and patrol routes. Fewer than 30 locations for a rhino is flagged as unreliable. Say so, with the number of locations and the period, whenever a figure is reported.
+
+## 11a. Statistics
+
+Counts for the period chosen; click any column heading to sort.
+
+- **Observers:** reports accepted, rhinos recorded in them, reports held and the share held, the kinds of fault, how often the person was named as also present, and their last report. A high held share shows where capture in EarthRanger needs attention; it does not measure effort.
+- **Why reports are held:** held reports by kind of fault.
+- **By month:** reports accepted and held.
+- **By rhino:** sightings and days seen for every rhino alive, least seen first.
+
+## 11b. Working without EarthRanger
+
+The light next to your name is green when EarthRanger can be reached and red when it cannot.
+
+- With a red light you can still view, search, use the map and the statistics, and read the manuals.
+- Nothing can be changed and no new sightings arrive until the light is green again.
+- If you are not signed in when the connection is down, sign in with the name and password you last used here. That works for a number of days after your last sign-in through EarthRanger (14 unless changed under Settings), and gives viewing only.
+
+## 11c. What changes EarthRanger
+
+Fetching, reviewing, importing, the map, the statistics, settings, backups and updates never change anything in EarthRanger.
+
+| Action | What it changes in EarthRanger |
+|---|---|
+| ER list page, the button to make the changes | Adds, renames or switches off values in the rhino ID dropdown |
+| Adding a rhino, notching, changing a code, recording a death or removal, reinstating (once the ER list is in use) | The same dropdown, for that rhino |
+| Recording a death, when a mortality form is set | Creates one new mortality report |
+| Settings > Sighting form for EarthRanger, Create | Adds one new form and its new choice lists; changes nothing that exists |
+
+Before any of these, a pop-up says what will change in EarthRanger. **Cancel** leaves both the register and EarthRanger as they were. Reports already captured are never changed.
+
+## 11d. The standard sighting form
+
+**Settings > Sighting form for EarthRanger** (superusers) creates a new form in EarthRanger that fits the register. Use it when you want field staff to pick rhino IDs from the register's list instead of typing them.
+
+1. Make the rhino ID list first, on the ER list page.
+2. Choose the form's name and the category it goes under, and untick the optional fields you do not want (place, activity, body condition).
+3. Look at the preview in phone and web size. The fields work, so you can try adding rhinos; nothing is saved.
+4. Read "What will be added to EarthRanger", then **Create in EarthRanger** and confirm.
+
+The form is added beside your existing forms and is switched off. Open it in EarthRanger, check it, and switch it on there when you are ready. Your existing forms keep working, and Rhino Manager reads old and new forms together, so you can move field staff over in your own time. Nothing that exists in EarthRanger is changed, and no report already captured is touched.
+
+On the form, the observer is EarthRanger's own Reported by, and the time and position are EarthRanger's own fields.
+
+## 12. Settings (superusers)
+
+- **Reserve:** name, hours ahead of UTC, language.
+- **EarthRanger:** which forms hold rhino sightings, the form for deaths, the dropdown for rhino IDs, how often to fetch.
+- **Data checks and codes:** the fastest a rhino can move, the class from which rhinos are notched, the calf code pattern.
+- **Backup:** folder, hour and number of backups kept. Any folder works: another disk, a USB disk, a network share, or a folder that OneDrive, Google Drive or Dropbox synchronises.
+- **Observers:** the accounts that capture for other people, and the word that names who else was present.
+- **Plug-ins:** BREPP site (black rhino). Switching it on adds the Black rhino page; that part is still in development.
+- **Show inside a dashboard:** the addresses of dashboards that may show Rhino Manager in one of their pages. Leave it empty if you have no dashboard. People still sign in to Rhino Manager inside the dashboard.
+- **Updates:** the update address, **Check for updates**, and installing a release (section 14).
+- **Connection and backup:** **Test the EarthRanger connection** lists each part with a tick or a cross; **Back up now** writes a backup at once.
+- **Reserve boundary:** load a shapefile (zipped, or its `.shp` and `.prj` together) or a Google Earth KMZ/KML. It is shown with last year's sightings so you can see that it fits.
+
+Changes apply at once and are logged.
+
+## 13. Backups and the key
+
+- Every night an encrypted copy of the register is written to the backup folder.
+- The register and every backup open only with the **register key**, shown once at setup. Keep it on paper or a USB stick in a safe, never in the backup folder. Without it the register cannot be recovered by anyone.
+- To put a backup back, see the programmer's manual, section "Commands".
+
+## 14. Updates
+
+When the publisher releases a new version and an update address is set, superusers see a note after signing in.
+
+1. **Settings > Check for updates.**
+2. **Download and check**: the release is downloaded and refused unless it is signed by the publisher.
+3. **Restart now**: Rhino Manager stops, puts the new version in place and starts again. If the new version does not start, the earlier one is put back by itself.
+
+The register is never part of an update and is not changed by one.
+
+## 15. Trying it with invented data
+
+The folder `demo` holds an invented register (`demo-register.json`) and an invented reserve boundary (`demo-boundary.kml`). At setup, choose them as the first register and the boundary. Nothing in them is real. Some reports are faulty on purpose, to show the To review page.
+
+## 16. When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| The page does not open | Start Rhino Manager again. If it still fails, run `app\run-with-window.cmd` to see its messages |
+| "Could not reach EarthRanger" with a reason | Check the internet connection; then Settings > Test the EarthRanger connection |
+| A form is marked as missing | Settings > EarthRanger: choose the forms that hold sightings |
+| Sightings all go to review | The register is empty or the codes in the reports do not match it: see the reasons on the To review page |
+| Signed out unexpectedly | You were idle longer than the limit under Settings |
