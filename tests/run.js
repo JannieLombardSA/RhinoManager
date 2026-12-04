@@ -17,6 +17,8 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
+const notchPatterns = require('../app/notch.js');
+
 const ROOT = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'rhino-manager-test-'));
 const DATA = path.join(TMP, 'data');
@@ -1137,6 +1139,42 @@ async function testImport(people) {
 }
 
 /**
+ * Checks of the ear-notch patterns and the blends of two countries' patterns.
+ *
+ * @returns {void}
+ */
+function testNotchPatterns() {
+    check('Botswana cuts 278, with the 1 notched twice', notchPatterns.fits('botswana', '278'));
+    check('Botswana cannot cut a 9', !notchPatterns.fits('botswana', '9'));
+    check('the 2007 Botswana sample cuts 399', notchPatterns.fits('botswana_2007', '399'));
+    check(
+        'the 2007 Botswana sample cannot cut a 2 or a 7',
+        !notchPatterns.fits('botswana_2007', '237')
+    );
+    check(
+        'Eastern Cape cuts a 9; Botswana alone does not',
+        notchPatterns.fits('eastern_cape', '9')
+    );
+    check(
+        'the blend accepts a number of either country',
+        notchPatterns.fits('botswana_south_africa', '9')
+    );
+    check(
+        'the blend still refuses what neither can cut',
+        !notchPatterns.fits('kruger_botswana', '9')
+    );
+    check(
+        'new numbers of a blend come from the reserve own pattern',
+        notchPatterns.homeOf('botswana_south_africa') === 'botswana' &&
+            notchPatterns.homeOf('kruger_botswana') === 'kruger'
+    );
+    check(
+        'a blend is a choice for the setting',
+        notchPatterns.CHOICES.indexOf('kruger_botswana') >= 0
+    );
+}
+
+/**
  * Checks of the list of rhinos to notch and of the dehorning records.
  *
  * @param {Object} people Callers.
@@ -1144,6 +1182,7 @@ async function testImport(people) {
  * @returns {Promise<void>} Done.
  */
 async function testFieldwork(people, all) {
+    testNotchPatterns();
     let res = await people.sam('to_notch');
     const list = res.j.data || { rhinos: [] };
     const calf = list.rhinos.find(r => r.name === 'Ana Calf');
