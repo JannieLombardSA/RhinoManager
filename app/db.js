@@ -26,7 +26,7 @@ const zlib = require('zlib');
 const { t } = require('./text.js');
 const { SILENT } = require('./log.js');
 
-const DB_VERSION = '1.0.3';
+const DB_VERSION = '1.1.0';
 const SCHEMA_VERSION = 1;
 /** First bytes of every encrypted file, so a wrong file is recognised before decrypting. */
 const MAGIC = Buffer.from('RHINOMGR01');
@@ -150,6 +150,28 @@ CREATE TABLE immobilisation (
   notes TEXT,
   er_serial INTEGER
 );
+-- one dehorning of one rhino; the immobilisation it was done under holds vet, drugs and place
+CREATE TABLE dehorning (
+  id INTEGER PRIMARY KEY,
+  rhino_id INTEGER NOT NULL REFERENCES rhino(id) ON DELETE CASCADE,
+  immobilisation_id INTEGER REFERENCES immobilisation(id) ON DELETE SET NULL,
+  date TEXT NOT NULL,
+  -- horn removed, in grams
+  front_mass_g REAL,
+  rear_mass_g REAL,
+  shavings_mass_g REAL,
+  -- what was left on the rhino, in millimetres
+  front_stump_mm REAL,
+  rear_stump_mm REAL,
+  -- microchip or serial numbers of the pieces
+  horn_marks TEXT,
+  stored_at TEXT,
+  permit TEXT,
+  dna_sample INTEGER NOT NULL DEFAULT 0 CHECK (dna_sample IN (0,1)),
+  dna_ref TEXT,
+  notes TEXT
+);
+CREATE INDEX dehorning_rhino ON dehorning(rhino_id);
 CREATE TABLE notching (
   id INTEGER PRIMARY KEY,
   rhino_id INTEGER NOT NULL REFERENCES rhino(id) ON DELETE CASCADE,
@@ -305,6 +327,7 @@ const TABLES = [
     'rhino_code',
     'immobilisation',
     'notching',
+    'dehorning',
     'mortality',
     'removal',
     'sighting',
@@ -367,6 +390,20 @@ function ageClass(dob, onDay) {
     }
     const found = CLASS_LIMITS.find(limit => months < limit.months);
     return found ? found.ageClass : OLDEST_CLASS;
+}
+
+/**
+ * The age in months at which an age class begins.
+ *
+ * @param {string} cls The class letter, A to F.
+ * @returns {number} Months; 0 for class A or an unknown letter.
+ */
+function classStartMonths(cls) {
+    const at = CLASS_LIMITS.findIndex(limit => limit.ageClass === cls);
+    if (cls === OLDEST_CLASS) {
+        return CLASS_LIMITS[CLASS_LIMITS.length - 1].months;
+    }
+    return at > 0 ? CLASS_LIMITS[at - 1].months : 0;
 }
 
 /**
@@ -852,6 +889,7 @@ module.exports = {
     RhinoDB,
     ageClass,
     ageMonths,
+    classStartMonths,
     today,
     nowText,
     setOffset,

@@ -31,6 +31,10 @@ const DEFAULTS = {
      * number that cannot be cut under it is pointed out. Empty: no check.
      */
     NOTCH_PATTERN: '',
+    /** Months between dehornings of one rhino; 0: the reserve does not dehorn. */
+    DEHORN_INTERVAL_MONTHS: 0,
+    /** The youngest age class that is dehorned. */
+    DEHORN_FROM_CLASS: 'D',
     /** The youngest age class that may be notched without giving a reason. */
     NOTCH_FROM_CLASS: 'D',
     /** Folder for the nightly encrypted copy (the shared OneDrive folder); empty: no copy. */

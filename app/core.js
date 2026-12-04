@@ -34,6 +34,7 @@ const {
 const { readBoundary, BoundaryError } = require('./boundary.js');
 const { Refuse, need } = require('./check.js');
 const register = require('./register.js');
+const fieldwork = require('./fieldwork.js');
 const { search } = require('./search.js');
 const { checkConnection } = require('./ercheck.js');
 const spatial = require('./spatial.js');
@@ -48,7 +49,7 @@ const importer = require('./import.js');
 const erform = require('./erform.js');
 const update = require('./update.js');
 
-const MANAGER_VERSION = '1.0.3';
+const MANAGER_VERSION = '1.1.0';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
@@ -158,6 +159,8 @@ const READ = {
     rhino: (c, body) => ({ data: register.oneRhino(Number(body.id)) }),
     sightings: (c, body) => ({ data: sightings.listSightings(body) }),
     family: () => ({ data: register.family() }),
+    to_notch: () => ({ data: fieldwork.toNotch() }),
+    dehorning: () => ({ data: fieldwork.dehornings() }),
     integrity: () => ({ data: registerChecks() }),
     stats: (c, body) => ({ data: stats.summary(body) }),
     er_writes: () => ({
@@ -199,6 +202,7 @@ const WRITE = {
     update: (c, body) => register.updateRhino(c.who, body),
     notch: (c, body) => register.notchRhino(c.who, body),
     immobilisation: (c, body) => register.addImmobilisation(c.who, body),
+    dehorning_add: (c, body) => fieldwork.addDehorning(c.who, body),
     mortality: (c, body) => register.recordMortality(c.who, body),
     removal: (c, body) => register.recordRemoval(c.who, body),
     reinstate: (c, body) => register.reinstate(c.who, body),
