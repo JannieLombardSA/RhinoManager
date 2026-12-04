@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en-GB">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="robots" content="noindex, nofollow" />
+        <title>Rhino Manager</title>
+        <link rel="stylesheet" href="app.css" />
+        <link rel="icon" href="favicon.png" type="image/png" />
+    </head>
+    <body class="setup-page">
+        <!-- Every visible word comes from the language file (data-t keys), as on the main pages. -->
+        <main class="setup">
+            <div class="setup-head fade-in">
+                <img src="logo.png" alt="Rhino Manager" />
+                <div>
+                    <h1 data-t="setup.title"></h1>
+                    <p class="muted" data-t="setup.intro"></p>
+                </div>
+            </div>
+
+            <form id="setup-form" autocomplete="off">
+                <section class="card step">
+                    <h2><span class="num">1</span><span data-t="setup.er.title"></span></h2>
+                    <p class="muted" data-t="setup.er.intro"></p>
+                    <label
+                        ><span data-t="setup.er.address"></span>
+                        <input
+                            name="address"
+                            type="url"
+                            required
+                            data-t-placeholder="setup.er.addressExample"
+                    /></label>
+                    <div class="grid g2">
+                        <label
+                            ><span data-t="signin.username"></span>
+                            <input name="username" autocomplete="username" required
+                        /></label>
+                        <label
+                            ><span data-t="signin.password"></span>
+                            <input
+                                name="password"
+                                type="password"
+                                autocomplete="current-password"
+                                required
+                        /></label>
+                    </div>
+                    <div class="row">
+                        <button type="button" id="check-er" data-t="setup.er.check"></button>
+                        <span id="er-result" class="result"></span>
+                    </div>
+                    <ul class="checks" id="er-checks"></ul>
+                    <p class="result bad" id="er-checks-note"></p>
+                </section>
+
+                <section class="card step">
+                    <h2><span class="num">2</span><span data-t="setup.reserve.title"></span></h2>
+                    <label
+                        ><span data-t="setup.reserve.name"></span>
+                        <input
+                            name="reserve"
+                            required
+                            data-t-placeholder="setup.reserve.nameExample"
+                    /></label>
+                    <div class="grid g2">
+                        <label
+                            ><span data-t="setup.reserve.zone"></span
+                            ><select name="offset_hours" id="zone"></select
+                        ></label>
+                        <label
+                            ><span data-t="setup.reserve.language"></span
+                            ><select name="language" id="language"></select
+                        ></label>
+                    </div>
+                </section>
+
+                <section class="card step">
+                    <h2><span class="num">3</span><span data-t="setup.backup.title"></span></h2>
+                    <p class="muted" data-t="setup.backup.intro"></p>
+                    <label class="check"
+                        ><input type="checkbox" name="backup" id="backup" />
+                        <span data-t="setup.backup.on"></span
+                    ></label>
+                    <div id="backup-fields" class="hidden">
+                        <label
+                            ><span data-t="setup.backup.folder"></span>
+                            <input name="backup_folder" id="backup-folder" list="folder-list"
+                        /></label>
+                        <datalist id="folder-list"></datalist>
+                        <p class="small muted" data-t="setup.backup.folderHelp"></p>
+                        <div class="row">
+                            <button
+                                type="button"
+                                id="check-folder"
+                                data-t="setup.backup.check"
+                            ></button>
+                            <span id="folder-result" class="result"></span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="card step">
+                    <h2><span class="num">4</span><span data-t="setup.boundary.title"></span></h2>
+                    <p class="muted" data-t="setup.boundary.intro"></p>
+                    <div class="drop-zone" id="boundary-drop">
+                        <input
+                            type="file"
+                            multiple
+                            accept=".zip,.kmz,.kml,.shp,.shx,.dbf,.prj,.cpg"
+                        />
+                        <b data-t="boundary.drop"></b>
+                        <span class="small muted" data-t="boundary.dropHint"></span>
+                    </div>
+                    <div id="boundary-preview" class="hidden" style="margin-top: 14px">
+                        <svg class="map" id="boundary-map"></svg>
+                        <div id="boundary-facts"></div>
+                        <div class="row">
+                            <button
+                                type="button"
+                                id="boundary-clear"
+                                data-t="setup.boundary.clear"
+                            ></button>
+                        </div>
+                    </div>
+                    <p class="error" id="boundary-error"></p>
+                </section>
+
+                <section class="card step">
+                    <h2><span class="num">5</span><span data-t="setup.seed.title"></span></h2>
+                    <p class="muted" data-t="setup.seed.intro"></p>
+                    <label
+                        ><span data-t="setup.seed.file"></span
+                        ><input type="file" id="seed" accept=".json,application/json"
+                    /></label>
+                    <p class="small muted" id="seed-result"></p>
+                </section>
+
+                <section class="card step" id="shortcut-step">
+                    <h2><span class="num">6</span><span data-t="setup.shortcuts.title"></span></h2>
+                    <label class="check"
+                        ><input type="checkbox" name="desktop" checked />
+                        <span data-t="setup.shortcuts.desktop"></span
+                    ></label>
+                    <label class="check"
+                        ><input type="checkbox" name="startup" />
+                        <span data-t="setup.shortcuts.startup"></span
+                    ></label>
+                </section>
+
+                <p class="error" id="setup-error" role="alert"></p>
+                <div class="row end">
+                    <button
+                        type="submit"
+                        class="primary big"
+                        id="finish"
+                        data-t="setup.finish"
+                    ></button>
+                </div>
+            </form>
+
+            <section class="card step hidden" id="done">
+                <h2 data-t="setup.done.title"></h2>
+                <p data-t="setup.done.keyIntro"></p>
+                <div class="key" id="key"></div>
+                <div class="row">
+                    <button type="button" id="copy-key" data-t="setup.done.copy"></button>
+                    <button type="button" id="save-key" data-t="setup.done.save"></button>
+                    <span id="key-result" class="result"></span>
+                </div>
+                <p class="small muted" data-t="setup.done.keyWarning"></p>
+                <ul id="done-notes" class="notes"></ul>
+                <label class="check"
+                    ><input type="checkbox" id="key-kept" /> <span data-t="setup.done.kept"></span
+                ></label>
+                <div class="row end">
+                    <button
+                        type="button"
+                        class="primary big"
+                        id="open"
+                        disabled
+                        data-t="setup.done.open"
+                    ></button>
+                </div>
+            </section>
+        </main>
+        <script src="boundary-view.js"></script>
+        <script src="setup.js"></script>
+    </body>
+</html>

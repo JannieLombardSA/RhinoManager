@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en-GB">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="robots" content="noindex, nofollow" />
+        <title>Rhino Manager</title>
+        <link rel="stylesheet" href="app.css" />
+        <link rel="icon" href="favicon.png" type="image/png" />
+    </head>
+    <body>
+        <!-- Every visible word comes from the language file: an element with data-t="key" gets
+         its text from it, data-t-placeholder its placeholder. -->
+        <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+            <symbol id="i-overview" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M3 13h8V3H3zM13 21h8V11h-8zM13 3v6h8V3zM3 21h8v-6H3z"
+                />
+            </symbol>
+            <symbol id="i-animals" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"
+                />
+            </symbol>
+            <symbol id="i-family" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M12 3v5M12 8H6v4M12 8h6v4M6 12v3M18 12v3M4 15h4v5H4zM16 15h4v5h-4zM10 3h4"
+                />
+            </symbol>
+            <symbol id="i-sightings" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"
+                />
+                <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2" />
+            </symbol>
+            <symbol id="i-review" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"
+                />
+            </symbol>
+            <symbol id="i-log" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" />
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    d="M12 7v5l3 2"
+                />
+            </symbol>
+            <symbol id="i-er" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"
+                />
+            </symbol>
+            <symbol id="i-stats" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M4 20V10M10 20V4M16 20v-7M22 20H2"
+                />
+            </symbol>
+            <symbol id="i-plugin" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M9 3v4M15 3v4M6 7h12v5a6 6 0 0 1-12 0zM12 18v3"
+                />
+            </symbol>
+            <symbol id="i-help" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.8M12 17h.01"
+                />
+            </symbol>
+            <symbol id="i-settings" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2" />
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"
+                />
+            </symbol>
+            <symbol id="i-map" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"
+                />
+            </symbol>
+            <symbol id="i-search" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+                <path
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    d="M20 20l-4-4"
+                />
+            </symbol>
+        </svg>
+
+        <div id="signin" class="signin hidden">
+            <form id="signin-form" class="card signin-card fade-in" autocomplete="on">
+                <img src="logo.png" alt="Rhino Manager" class="signin-logo" />
+                <p class="reserve" id="app-reserve"></p>
+                <label
+                    ><span data-t="signin.username"></span>
+                    <input name="username" autocomplete="username" required autofocus
+                /></label>
+                <label
+                    ><span data-t="signin.password"></span>
+                    <input name="password" type="password" autocomplete="current-password" required
+                /></label>
+                <button
+                    type="submit"
+                    class="primary"
+                    id="signin-btn"
+                    data-t="signin.button"
+                ></button>
+                <p class="error" id="signin-error" role="alert"></p>
+                <p class="muted small note" data-t="signin.note"></p>
+            </form>
+        </div>
+
+        <div id="app" class="hidden">
+            <header class="top">
+                <a class="brand" href="#/overview">
+                    <img src="emblem.png" alt="" />
+                    <span
+                        ><span>Rhino </span><span class="gold-word">Manager</span
+                        ><span class="reserve" id="top-reserve"></span
+                    ></span>
+                </a>
+                <div class="search" id="search">
+                    <svg><use href="#i-search" /></svg>
+                    <input
+                        id="search-input"
+                        type="search"
+                        autocomplete="off"
+                        data-t-placeholder="search.placeholder"
+                    />
+                    <kbd>Ctrl K</kbd>
+                    <div class="search-drop hidden" id="search-drop" role="listbox"></div>
+                </div>
+                <nav id="nav">
+                    <a href="#/overview" data-page="overview"
+                        ><svg><use href="#i-overview" /></svg
+                        ><span class="label" data-t="nav.overview"></span
+                    ></a>
+                    <a href="#/animals" data-page="animals"
+                        ><svg><use href="#i-animals" /></svg
+                        ><span class="label" data-t="nav.animals"></span
+                    ></a>
+                    <a href="#/family" data-page="family"
+                        ><svg><use href="#i-family" /></svg
+                        ><span class="label" data-t="nav.family"></span
+                    ></a>
+                    <a href="#/sightings" data-page="sightings"
+                        ><svg><use href="#i-sightings" /></svg
+                        ><span class="label" data-t="nav.sightings"></span
+                    ></a>
+                    <a href="#/map" data-page="map"
+                        ><svg><use href="#i-map" /></svg><span class="label" data-t="nav.map"></span
+                    ></a>
+                    <a href="#/stats" data-page="stats"
+                        ><svg><use href="#i-stats" /></svg
+                        ><span class="label" data-t="nav.stats"></span
+                    ></a>
+                    <a href="#/blackrhino" data-page="blackrhino" class="plugin-brepp hidden"
+                        ><svg><use href="#i-plugin" /></svg
+                        ><span class="label" data-t="nav.blackRhino"></span
+                    ></a>
+                    <a href="#/review" data-page="review"
+                        ><svg><use href="#i-review" /></svg
+                        ><span class="label" data-t="nav.review"></span>
+                        <span class="pill hidden" id="review-count"></span
+                    ></a>
+                    <a href="#/log" data-page="log" class="su"
+                        ><svg><use href="#i-log" /></svg><span class="label" data-t="nav.log"></span
+                    ></a>
+                    <a href="#/er" data-page="er" class="su"
+                        ><svg><use href="#i-er" /></svg><span class="label" data-t="nav.er"></span
+                    ></a>
+                    <a href="#/settings" data-page="settings" class="su"
+                        ><svg><use href="#i-settings" /></svg
+                        ><span class="label" data-t="nav.settings"></span
+                    ></a>
+                    <a href="#/help" data-page="help"
+                        ><svg><use href="#i-help" /></svg
+                        ><span class="label" data-t="nav.help"></span
+                    ></a>
+                </nav>
+                <div class="who">
+                    <span class="avatar" id="avatar"></span>
+                    <span class="who-text"
+                        ><span id="who"></span> <span class="link-light" id="link"></span
+                        ><span class="small muted" id="link-text"></span><br /><button
+                            id="signout"
+                            class="link small"
+                            data-t="nav.signOut"
+                        ></button
+                    ></span>
+                </div>
+            </header>
+            <div id="banner" class="banner hidden" role="status"></div>
+            <main id="main"></main>
+            <footer class="foot">
+                <span id="foot-version"></span>
+                <span data-t="foot.confidential"></span>
+            </footer>
+        </div>
+
+        <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+            <form id="modal-form" class="card modal-card">
+                <h2 id="modal-title"></h2>
+                <div id="modal-body"></div>
+                <p class="error" id="modal-error" role="alert"></p>
+                <div class="row end">
+                    <button type="button" id="modal-cancel" data-t="form.cancel"></button>
+                    <button type="submit" class="primary" id="modal-ok"></button>
+                </div>
+            </form>
+        </div>
+        <div id="progress" class="modal progress hidden" role="dialog" aria-modal="true">
+            <div class="card progress-card">
+                <button type="button" class="close" id="progress-close" aria-label="Close">
+                    &times;
+                </button>
+                <div class="logo-fill">
+                    <img src="emblem.png" alt="" class="ghost" />
+                    <img src="emblem.png" alt="" id="progress-logo" />
+                </div>
+                <div class="progress-percent" id="progress-percent">0%</div>
+                <div class="progress-track"><span id="progress-bar"></span></div>
+                <p id="progress-step" role="status"></p>
+                <p class="small muted" data-t="progress.closeHint"></p>
+            </div>
+        </div>
+        <div id="tour" class="tour hidden">
+            <div class="tour-ring" id="tour-ring"></div>
+            <div class="card tour-card" id="tour-card" role="dialog">
+                <button type="button" class="close" id="tour-close" aria-label="Close">
+                    &times;
+                </button>
+                <h3 id="tour-title"></h3>
+                <p id="tour-text"></p>
+                <div class="row between">
+                    <span class="small muted" id="tour-count"></span>
+                    <span class="row">
+                        <button type="button" id="tour-back" data-t="tour.back"></button>
+                        <button type="button" class="primary" id="tour-next"></button>
+                    </span>
+                </div>
+            </div>
+        </div>
+        <div id="notes" class="modal hidden" role="dialog" aria-modal="true">
+            <div class="card modal-card">
+                <h2 id="notes-title"></h2>
+                <div id="notes-body" class="manual"></div>
+                <div class="row end">
+                    <button
+                        type="button"
+                        class="primary"
+                        id="notes-close"
+                        data-t="button.close"
+                    ></button>
+                </div>
+            </div>
+        </div>
+        <script src="boundary-view.js"></script>
+        <div id="confirm" class="modal hidden" role="dialog" aria-modal="true">
+            <div class="card modal-card">
+                <h2 data-t="er.effect.title"></h2>
+                <div id="confirm-body"></div>
+                <div class="row end">
+                    <button type="button" id="confirm-no" data-t="button.cancel"></button>
+                    <button
+                        type="button"
+                        class="primary"
+                        id="confirm-yes"
+                        data-t="er.continue"
+                    ></button>
+                </div>
+            </div>
+        </div>
+        <script src="help-page.js"></script>
+        <script src="stats-page.js"></script>
+        <script src="form-page.js"></script>
+        <script src="map-page.js"></script>
+        <script src="app.js"></script>
+    </body>
+</html>
