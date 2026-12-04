@@ -2,6 +2,14 @@
 
 Versions are numbered major.minor.patch. The first number changes when a register must be converted or the way of working changes; the second when features are added; the third for fixes.
 
+## 1.1.0
+
+- New page **Notch & dehorn**.
+- **To notch**: every living rhino without a notch number, those due now at the top and the oldest first, with its mother, its present ID and where it was last seen; and the next notch numbers still free under your ear-notch pattern.
+- **Dehorning**: a record of every dehorning with the horn removed (front, rear, shavings), the stumps left, the horn's microchip or serial numbers, where it is kept, the permit, the DNA sample, the vet and the drugs. Each dehorning also shows under the rhino's immobilisations. Set the months between dehornings under Settings to get the list of rhinos due.
+- **Family tree** redrawn: one card per mother line, laid out side by side, the largest families first.
+- The register gains a table for dehornings. Registers made by earlier versions open as they are; nothing needs converting.
+
 ## 1.0.3
 
 - Reports held for review are checked again against the register as it is now: a **Check all again** button on the To review page, and by itself straight after an import. Reports held only because their rhino was not yet in the register go in by themselves. Before, a held report stayed held until it was changed in EarthRanger.
