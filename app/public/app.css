@@ -1680,3 +1680,32 @@ ul.plain {
 ul.plain li {
     padding: 3px 0;
 }
+
+.verdict {
+    border-left: 6px solid var(--muted, #888);
+}
+.verdict.ok {
+    border-left-color: #2e8b57;
+}
+.verdict.stop {
+    border-left-color: #b3261e;
+}
+.verdict label.inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+details.fold {
+    background: var(--panel);
+    border-radius: 12px;
+    margin: 8px 0;
+    padding: 10px 14px;
+}
+details.fold > summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+details.fold[open] > summary {
+    margin-bottom: 10px;
+}

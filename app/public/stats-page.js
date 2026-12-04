@@ -12,6 +12,10 @@ window.RhinoExtraPages = function extraPages(deps) {
     const PERCENT = 100;
     const view = { from: '', to: '' };
     let upload = null;
+    /** The sheet the person chose to read; null lets the program choose. */
+    let sheetName = null;
+    /** Whether the list of columns stays open while the person changes a match. */
+    let columnsOpen = false;
 
     /* ---------- statistics ---------- */
 
@@ -287,9 +291,78 @@ window.RhinoExtraPages = function extraPages(deps) {
     }
 
     /**
-     * Show what the program made of the spreadsheet: the file in numbers, each column and
-     * how it was read, what was worked out, the problems, and the button to load it when
-     * it is clean.
+     * The verdict at the top: whether the file can be loaded, and where it was read from.
+     *
+     * @param {Object} found From import_preview.
+     * @returns {string} HTML.
+     */
+    function verdict(found) {
+        const clean = found.problem_count === 0;
+        const source = found.sheet
+            ? T('import.source.sheet', { sheet: found.sheet, row: found.heading_row })
+            : T('import.source.file', { row: found.heading_row });
+        const option = sheet => {
+            const key = sheet.list ? 'import.sheet.option' : 'import.sheet.optionNot';
+            return (
+                '<option value="' +
+                esc(sheet.name) +
+                '"' +
+                (sheet.name === found.sheet ? ' selected' : '') +
+                '>' +
+                esc(T(key, sheet)) +
+                '</option>'
+            );
+        };
+        const picker =
+            found.sheets.length > 1
+                ? '<label class="inline"><span>' +
+                  esc(T('import.sheet.label')) +
+                  '</span> <select id="import-sheet">' +
+                  found.sheets.map(option).join('') +
+                  '</select></label>'
+                : '';
+        return (
+            '<div class="card verdict ' +
+            (clean ? 'ok' : 'stop') +
+            '"><h3 style="margin-top:0">' +
+            esc(
+                clean
+                    ? T('import.verdict.ok', { n: found.rows })
+                    : T('import.verdict.stop', { n: found.problem_count })
+            ) +
+            '</h3><p>' +
+            esc(source + ' ' + T(clean ? 'import.verdict.okHelp' : 'import.verdict.stopHelp')) +
+            '</p>' +
+            picker +
+            '</div>'
+        );
+    }
+
+    /**
+     * What was decided for the person, one line per kind, each opening to its rhinos.
+     *
+     * @param {Object} found From import_preview.
+     * @returns {string} HTML.
+     */
+    function decided(found) {
+        return found.notes
+            .map(group => {
+                const rows = group.items.map(p => [p.row, esc(p.name), esc(p.text)]);
+                return (
+                    '<details class="fold"><summary>' +
+                    esc(group.text) +
+                    '</summary>' +
+                    table(['import.col.row', 'table.rhino', 'import.col.note'], rows) +
+                    '</details>'
+                );
+            })
+            .join('');
+    }
+
+    /**
+     * Show what the program made of the spreadsheet, in the order a person checks it: can
+     * it be loaded, what must be fixed, the totals, what was decided for them, how the
+     * columns were read, the first rhinos, and the button to load.
      *
      * @param {Object} found From import_preview.
      * @returns {void}
@@ -305,22 +378,55 @@ window.RhinoExtraPages = function extraPages(deps) {
                 T('status.' + r.status)
             ].map(esc);
         });
-        const rowsOf = list => list.map(p => [p.row, esc(p.name), esc(p.text)]);
         const clean = found.problem_count === 0;
+        const unused = found.columns.filter(c => !c.field && c.heading).map(c => c.heading);
+        const used = found.columns.length - found.columns.filter(c => !c.field).length;
+        let step = 0;
+        const heading = key => {
+            step += 1;
+            return '<h3>' + step + '. ' + esc(T(key)) + '</h3>';
+        };
+        const problems = clean
+            ? ''
+            : '<h3>' +
+              esc(T('import.toFix')) +
+              '</h3>' +
+              table(
+                  ['import.col.row', 'table.rhino', 'import.col.problem'],
+                  found.problems.map(p => [p.row, esc(p.name), esc(p.text)])
+              );
         $('#import-result').innerHTML =
-            '<div class="card"><h3 style="margin-top:0">' +
-            esc(T('import.analysis')) +
-            '</h3>' +
+            verdict(found) +
+            problems +
+            heading('import.step.totals') +
+            '<div class="card">' +
             summaryLines(found) +
-            '</div><h3>' +
-            esc(T('import.match')) +
-            '</h3><p class="muted small">' +
+            '</div>' +
+            (found.note_count
+                ? heading('import.step.decided') +
+                  '<p class="muted small">' +
+                  esc(T('import.step.decidedHelp')) +
+                  '</p>' +
+                  decided(found)
+                : '') +
+            heading('import.step.columns') +
+            '<p>' +
+            esc(
+                T('import.columns.used', { used, all: found.columns.length }) +
+                    (unused.length
+                        ? ' ' + T('import.columns.unused', { names: unused.join(', ') })
+                        : '')
+            ) +
+            '</p><details class="fold" id="import-columns"' +
+            (columnsOpen ? ' open' : '') +
+            '><summary>' +
+            esc(T('import.columns.show')) +
+            '</summary><p class="muted small">' +
             esc(T('import.matchHelp')) +
             '</p>' +
             table(['import.col.column', 'import.col.field', 'import.col.read'], columnRows(found)) +
-            '<h3>' +
-            esc(T('import.sample', { n: found.rows })) +
-            '</h3>' +
+            '</details>' +
+            heading('import.step.sample') +
             table(
                 [
                     'import.field.name',
@@ -332,35 +438,25 @@ window.RhinoExtraPages = function extraPages(deps) {
                 ],
                 sample
             ) +
-            (found.note_count
-                ? '<h3>' +
-                  esc(T('import.notes', { n: found.note_count })) +
-                  '</h3><p class="muted small">' +
-                  esc(T('import.notesHelp')) +
-                  '</p>' +
-                  table(['import.col.row', 'table.rhino', 'import.col.note'], rowsOf(found.notes))
-                : '') +
-            '<h3>' +
-            esc(clean ? T('import.clean') : T('import.problems', { n: found.problem_count })) +
-            '</h3>' +
-            (clean
-                ? ''
-                : '<p class="muted small">' +
-                  esc(T('import.problemsHelp')) +
-                  '</p>' +
-                  table(
-                      ['import.col.row', 'table.rhino', 'import.col.problem'],
-                      rowsOf(found.problems)
-                  )) +
             '<div class="row end" style="margin-top:14px">' +
             '<button type="button" class="primary" id="import-load"' +
             (clean ? '' : ' disabled') +
             '>' +
             esc(T('import.load', { n: found.rows })) +
             '</button></div>';
-        $all('#import-result select').forEach(select => {
-            select.addEventListener('change', () => check(readMapping()));
+        $all('#import-result select[data-col]').forEach(select => {
+            select.addEventListener('change', () => {
+                columnsOpen = true;
+                check(readMapping());
+            });
         });
+        if ($('#import-sheet')) {
+            $('#import-sheet').addEventListener('change', event => {
+                sheetName = event.target.value;
+                columnsOpen = false;
+                check();
+            });
+        }
         $('#import-load').addEventListener('click', load);
     }
 
@@ -371,7 +467,7 @@ window.RhinoExtraPages = function extraPages(deps) {
      */
     function readMapping() {
         const mapping = {};
-        $all('#import-result select').forEach(select => {
+        $all('#import-result select[data-col]').forEach(select => {
             if (select.value !== '') {
                 mapping[select.value] = Number(select.dataset.col);
             }
@@ -387,9 +483,15 @@ window.RhinoExtraPages = function extraPages(deps) {
      */
     async function check(mapping) {
         try {
-            showPreview((await api('import_preview', { file: upload, mapping })).data);
+            const asked = { file: upload, mapping, sheet: sheetName };
+            showPreview((await api('import_preview', asked)).data);
         } catch (err) {
-            $('#import-result').innerHTML = '<p class="error">' + esc(err.message) + '</p>';
+            $('#import-result').innerHTML =
+                '<div class="card verdict stop"><h3 style="margin-top:0">' +
+                esc(T('import.verdict.refused')) +
+                '</h3><p>' +
+                esc(err.message) +
+                '</p></div>';
         }
     }
 
@@ -400,7 +502,8 @@ window.RhinoExtraPages = function extraPages(deps) {
      */
     async function load() {
         try {
-            const done = (await api('import_load', { file: upload, mapping: readMapping() })).data;
+            const asked = { file: upload, mapping: readMapping(), sheet: sheetName };
+            const done = (await api('import_load', asked)).data;
             window.location.hash = '#/animals';
             banner(T('import.done', done), false);
         } catch (err) {
@@ -433,6 +536,8 @@ window.RhinoExtraPages = function extraPages(deps) {
             '</p></div><div id="import-result" style="margin-top:16px"></div>';
         window.RhinoBoundaryView.dropZone($('#import-drop'), async files => {
             upload = (await window.RhinoBoundaryView.readFiles([files[0]]))[0];
+            sheetName = null;
+            columnsOpen = false;
             await check();
         });
     }
