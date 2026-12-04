@@ -8,12 +8,15 @@ Versions are numbered major.minor.patch. The first number changes when a registe
 - **To notch**: every living rhino without a notch number, those due now at the top and the oldest first, with its mother, its present ID and where it was last seen; and the next notch numbers still free under your ear-notch pattern.
 - **Dehorning**: a record of every dehorning with the horn removed (front, rear, shavings), the stumps left, the horn's microchip or serial numbers, where it is kept, the permit, the DNA sample, the vet and the drugs. Each dehorning also shows under the rhino's immobilisations. Set the months between dehornings under Settings to get the list of rhinos due.
 - **Family tree** redrawn: one card per mother line, laid out side by side, the largest families first.
+- To review: a held report can be **accepted as recorded**, singly or many at once. It goes into the register with every rhino it names, in spite of the reason it was held for (for example no GPS position). Before, a report naming several rhinos could only be linked to one.
+- To review: the page says how many reports and lines there are to review, with a button per reason that shows only its lines; the number on the tab is kept up to date.
+- To review: **Select all shown** now works when the register checks below the list have findings (it stopped half-way, so the two buttons stayed switched off). The page says "select" where it said "tick", and a switched-off button no longer shows a busy cursor.
 - The register gains a table for dehornings. Registers made by earlier versions open as they are; nothing needs converting.
 
 ## 1.0.3
 
 - Reports held for review are checked again against the register as it is now: a **Check all again** button on the To review page, and by itself straight after an import. Reports held only because their rhino was not yet in the register go in by themselves. Before, a held report stayed held until it was changed in EarthRanger.
-- When linking held reports to a rhino you can tick **Remember this ID for this rhino**. The ID the field recorded (such as 237B) is kept as an old ID of that rhino, and every other report that records it finds the rhino by itself.
+- When linking held reports to a rhino you can select **Remember this ID for this rhino**. The ID the field recorded (such as 237B) is kept as an old ID of that rhino, and every other report that records it finds the rhino by itself.
 - The fetch result now says how many reports were released from review.
 
 ## 1.0.2
