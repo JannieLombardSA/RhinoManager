@@ -1023,6 +1023,148 @@ async function testImport(people) {
     );
     res = await people.jan('import_load', { file: clean });
     check('the same file cannot be loaded twice', !res.j.ok);
+    await testImportAnalysis(people);
+}
+
+/**
+ * Checks of the analysis before loading: yes/no status columns, a column saying how sure
+ * the date of birth is, deaths told only in the notes, IDs that are not notch numbers, and
+ * columns recognised by their cells when the headings say nothing.
+ *
+ * @param {Object} people Callers.
+ * @returns {Promise<void>} Done.
+ */
+async function testImportAnalysis(people) {
+    const head = [
+        'RhinoName',
+        'RhinoType',
+        'Sex',
+        'DateOfBirth',
+        'DOB accuracy',
+        'NotchNumber',
+        'MothersName',
+        'InPopulation',
+        'PresumedDead',
+        'Origin',
+        'Notes'
+    ];
+    const own = {
+        name: 'own-layout.xlsx',
+        data: workbook([
+            head,
+            ['Ana Cow', 'White', 'F', '2012-05-15', 'Month', '348', '', 'Yes', 'No', 'Orapa', ''],
+            [
+                'Ana Calf',
+                'White',
+                'Unknown',
+                '2026-01-15',
+                'Month',
+                '348-A',
+                'Ana Cow',
+                'Yes',
+                'No',
+                'Born here',
+                ''
+            ],
+            [
+                'Ana Gone',
+                'White',
+                'M',
+                '2011-07-01',
+                'Year / estimate',
+                '342',
+                '',
+                'No',
+                'Yes',
+                'Orapa',
+                'Died 23/24 Jul 2026; cause pending'
+            ],
+            [
+                'Ana Lost',
+                'White',
+                'M',
+                '2024-02-29',
+                'Exact day',
+                '',
+                'Ana Cow',
+                'No',
+                'Yes',
+                'Born here',
+                'Mother died 2030. Presumed died 2025, to confirm'
+            ],
+            ['Ana Moved', 'White', 'F', '2015', '', '341', '', 'No', 'No', 'Orapa', 'Sold']
+        ])
+    };
+    let res = await people.jan('import_preview', { file: own });
+    const found = res.j.data;
+    const map = found.mapping;
+    const worked = found.notes.map(n => n.row + ':' + n.text).join(' | ');
+    check(
+        'yes/no status columns and the accuracy column are recognised',
+        map.in_population === 7 && map.presumed === 8 && map.dob_accuracy === 4,
+        map
+    );
+    check('the analysed file is clean', res.j.ok && found.problem_count === 0, found.problems);
+    check(
+        'status worked out from the columns and the notes',
+        found.summary.status.alive === 2 &&
+            found.summary.status.dead === 1 &&
+            found.summary.status.presumed_dead === 1 &&
+            found.summary.status.removed === 1,
+        found.summary.status
+    );
+    check('a death told in the notes is read', /4:recorded as dead on 2026-07-23/.test(worked));
+    check(
+        'another animal’s death is not taken',
+        /5:recorded as presumed dead on 2025/.test(worked)
+    );
+    check('an ID that is no notch number is pointed out', /3:"348-A" is not a notch/.test(worked));
+    check(
+        'the notch patterns that fit are named',
+        found.summary.notch_fits.indexOf('botswana') >= 0 &&
+            found.summary.notch_fits.indexOf('kruger') < 0,
+        found.summary.notch_fits
+    );
+    check(
+        'each column says how its values were read',
+        found.columns[4].values.some(v => v.value === 'Year / estimate' && v.n === 1),
+        found.columns[4]
+    );
+    res = await people.jan('import_load', { file: own });
+    check('analysed file loaded', res.j.ok && res.j.data.rhinos === 5 && res.j.data.deaths === 2);
+    const all = (await people.jan('list', { all: true })).j.data;
+    const record = async name => {
+        const row = all.find(r => r.name === name);
+        return JSON.stringify((await people.jan('rhino', { id: row.id })).j.data);
+    };
+    const calf = await record('Ana Calf');
+    check(
+        'calf gets its calf ID, keeps the old one and is month-precise',
+        /348-C-2026/.test(calf) && /348-A/.test(calf) && /"dob_precision":"month"/.test(calf),
+        calf
+    );
+    const gone = await record('Ana Gone');
+    check('date of death taken from the notes', /2026-07-23/.test(gone) && /pending/.test(gone));
+    check('status of the others', all.find(r => r.name === 'Ana Moved').status === 'removed');
+    const bare = {
+        name: 'bare.csv',
+        data: Buffer.from('A;B;C\nZed One;F;2010\nZed Two;M;2011').toString('base64')
+    };
+    res = await people.jan('import_preview', { file: bare });
+    check(
+        'columns recognised by their cells when the headings say nothing',
+        res.j.ok && res.j.data.mapping.name === 0 && res.j.data.mapping.sex === 1,
+        res.j
+    );
+    const orphan = {
+        name: 'orphan.csv',
+        data: Buffer.from('Name;Sex;Notes\nOrph One;F;Hand-reared orphan').toString('base64')
+    };
+    res = await people.jan('import_preview', { file: orphan });
+    check('orphan read from the notes', res.j.ok && res.j.data.summary.orphans === 1, res.j);
+    const notch = require('../app/notch.js');
+    check('365 can be cut under the Botswana pattern', notch.fits('botswana', '365'));
+    check('399 cannot', !notch.fits('botswana', '399') && notch.fits('', '399'));
 }
 
 /**
