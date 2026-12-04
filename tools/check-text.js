@@ -42,6 +42,7 @@ const SERVER_FILES = [
     'sheet.js',
     'import.js',
     'fieldwork.js',
+    'quality.js',
     'notch.js',
     'update.js',
     'apply-update.js',
@@ -58,7 +59,8 @@ const PAGE_FILES = [
     'public/help-page.js',
     'public/stats-page.js',
     'public/form-page.js',
-    'public/fieldwork-page.js'
+    'public/fieldwork-page.js',
+    'public/quality-page.js'
 ];
 const SERVER_KEY =
     /['"]((?:err|warn|info|label|field|review|report|status|cli|setup|boundary|progress|check|spatial|settings|integrity|update|import|erform)(?:\.[A-Za-z_]+)+)['"]/g;
@@ -154,6 +156,7 @@ const BUILT_KEYS = {
         'map',
         'review',
         'bulk',
+        'quality',
         'log',
         'erlist',
         'settings',
