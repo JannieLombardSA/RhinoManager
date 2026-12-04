@@ -32,6 +32,7 @@ window.RhinoHelp = function help(deps) {
         { name: 'light', page: 'stats', at: '.who' },
         { name: 'review', page: 'review', at: '#main' },
         { name: 'bulk', page: 'review', at: '#review-bulk', su: true },
+        { name: 'quality', page: 'quality', at: '#main .head', su: true },
         { name: 'log', page: 'log', at: '#main .head', su: true },
         { name: 'erlist', page: 'er', at: '#main .head', su: true },
         { name: 'settings', page: 'settings', at: '#main .head', su: true },

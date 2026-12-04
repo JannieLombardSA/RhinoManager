@@ -164,6 +164,29 @@
                 <p class="error" id="signin-error" role="alert"></p>
                 <p class="muted small note" data-t="signin.note"></p>
             </form>
+            <form id="pin-form" class="card signin-card fade-in hidden" autocomplete="off">
+                <img src="logo.png" alt="Rhino Manager" class="signin-logo" />
+                <p class="reserve" data-t="signin.whoTitle"></p>
+                <p class="muted small" id="pin-intro"></p>
+                <label
+                    ><span data-t="signin.who"></span>
+                    <select name="profile" required></select
+                ></label>
+                <label
+                    ><span data-t="signin.pin"></span>
+                    <input
+                        name="pin"
+                        type="password"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        maxlength="12"
+                /></label>
+                <button type="submit" class="primary" id="pin-btn" data-t="signin.button"></button>
+                <p class="error" id="pin-error" role="alert"></p>
+                <p class="small note">
+                    <a href="#" id="pin-back" data-t="signin.otherAccount"></a>
+                </p>
+            </form>
         </div>
 
         <div id="app" class="hidden">
@@ -222,6 +245,10 @@
                         ><svg><use href="#i-review" /></svg
                         ><span class="label" data-t="nav.review"></span>
                         <span class="pill hidden" id="review-count"></span
+                    ></a>
+                    <a href="#/quality" data-page="quality" class="su"
+                        ><svg><use href="#i-review" /></svg
+                        ><span class="label" data-t="nav.quality"></span
                     ></a>
                     <a href="#/log" data-page="log" class="su"
                         ><svg><use href="#i-log" /></svg><span class="label" data-t="nav.log"></span
@@ -335,6 +362,7 @@
         <script src="stats-page.js"></script>
         <script src="form-page.js"></script>
         <script src="fieldwork-page.js"></script>
+        <script src="quality-page.js"></script>
         <script src="map-page.js"></script>
         <script src="app.js"></script>
     </body>

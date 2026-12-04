@@ -424,7 +424,75 @@
     function showSignin(message) {
         $('#app').classList.add('hidden');
         $('#signin').classList.remove('hidden');
+        $('#signin-form').classList.remove('hidden');
+        $('#pin-form').classList.add('hidden');
         $('#signin-error').textContent = message || '';
+        state.pending = '';
+    }
+
+    /**
+     * The password of an account several people share was right: ask who it is, and their PIN.
+     *
+     * @param {{pending: string, account: string, profiles: Object[]}} answer The people to
+     *     choose from.
+     * @returns {void}
+     */
+    function showPinStep(answer) {
+        const pinForm = $('#pin-form');
+        state.pending = answer.pending;
+        pinForm.profile.innerHTML =
+            '<option value="" disabled selected>' +
+            esc(T('signin.choose')) +
+            '</option>' +
+            answer.profiles
+                .map(p => '<option value="' + esc(p.id || '-') + '">' + esc(p.name) + '</option>')
+                .join('');
+        pinForm.pin.value = '';
+        $('#pin-intro').textContent = T('signin.whoIntro', { account: answer.account });
+        $('#pin-error').textContent = '';
+        $('#signin-form').classList.add('hidden');
+        pinForm.classList.remove('hidden');
+        pinForm.profile.focus();
+    }
+
+    /**
+     * Sign in with a profile and its PIN.
+     *
+     * @param {Event} event The submit event.
+     * @returns {Promise<void>} Done.
+     */
+    async function onPin(event) {
+        event.preventDefault();
+        const pinForm = event.target;
+        const button = $('#pin-btn');
+        button.disabled = true;
+        $('#pin-error').textContent = '';
+        try {
+            const chosen = pinForm.profile.value;
+            const res = await fetch('api/signin_pin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    pending: state.pending,
+                    profile: chosen === '-' ? '' : chosen,
+                    pin: pinForm.pin.value
+                })
+            });
+            const answer = await res.json();
+            if (!answer.ok) {
+                throw new Error(answer.error);
+            }
+            state.sid = answer.session;
+            sessionStorage.setItem(SESSION_KEY, state.sid);
+            state.me = answer.me;
+            pinForm.pin.value = '';
+            enter();
+        } catch (err) {
+            pinForm.pin.value = '';
+            $('#pin-error').textContent = err.message || T('msg.signinFailed');
+        } finally {
+            button.disabled = false;
+        }
     }
 
     /**
@@ -464,10 +532,14 @@
             if (!answer.ok) {
                 throw new Error(answer.error);
             }
+            signinForm.password.value = '';
+            if (answer.choose) {
+                showPinStep(answer);
+                return;
+            }
             state.sid = answer.session;
             sessionStorage.setItem(SESSION_KEY, state.sid);
             state.me = answer.me;
-            signinForm.password.value = '';
             enter();
         } catch (err) {
             $('#signin-error').textContent = err.message || T('msg.signinFailed');
@@ -498,7 +570,12 @@
     function enter() {
         $('#signin').classList.add('hidden');
         $('#app').classList.remove('hidden');
-        const role = state.me.superuser ? T('role.superuser') : T('role.viewOnly');
+        let role = T('role.viewOnly');
+        if (state.me.superuser) {
+            role = T('role.superuser');
+        } else if (state.me.can_review) {
+            role = T('role.reviewer');
+        }
         const name = state.me.name || state.me.user;
         $('#who').textContent = name + ' \u00b7 ' + role;
         $('#avatar').textContent = initials(name);
@@ -735,6 +812,18 @@
         loadRhinos,
         superuser: () => Boolean(state.me && state.me.superuser)
     });
+    const qualityPages = window.RhinoQuality({
+        api,
+        T,
+        esc,
+        $,
+        $all,
+        table,
+        stat,
+        form,
+        fmtTime,
+        banner
+    });
     const helpPages = window.RhinoHelp({
         api,
         T,
@@ -759,6 +848,7 @@
         blackrhino: pageBlackRhino,
         erform: main => formPages.page(main),
         fieldwork: main => fieldPages.page(main),
+        quality: main => qualityPages.page(main),
         search: pageSearch
     };
 
@@ -1667,7 +1757,7 @@
         if (state.rhinos.length === 0) {
             await loadRhinos();
         }
-        const su = state.me.superuser;
+        const su = state.me.superuser || state.me.can_review === true;
         const intro = T('review.intro') + (su ? ' ' + T('review.introSu') : '');
         const head = [
             'table.when',
@@ -1675,7 +1765,8 @@
             'table.codeRecorded',
             'table.why',
             'table.place',
-            'table.reportedBy'
+            'table.reportedBy',
+            'table.createdBy'
         ];
         const rows = lines.map(x => {
             const pick = '<input type="checkbox" class="pick" value="' + Number(x.id) + '">';
@@ -1689,7 +1780,8 @@
                 '<span class="code">' + esc(x.code_seen || '') + '</span>',
                 esc(x.reason),
                 esc(x.location || ''),
-                esc(x.reported_by || '')
+                esc(x.reported_by || ''),
+                createdByCell(x)
             ]);
             if (su) {
                 cells.push(
@@ -1776,6 +1868,25 @@
         if (lines.length > 0) {
             wireReviewBar(main, su);
         }
+    }
+
+    /**
+     * Who created a held report in EarthRanger, marked when it is someone other than the
+     * person named as having reported it.
+     *
+     * @param {Object} x The review line.
+     * @returns {string} HTML.
+     */
+    function createdByCell(x) {
+        if (!x.created_by) {
+            return '<span class="muted">' + esc(T('word.notKnown')) + '</span>';
+        }
+        const same =
+            String(x.created_by).trim().toLowerCase() ===
+            String(x.reported_by || '')
+                .trim()
+                .toLowerCase();
+        return same ? esc(x.created_by) : '<b>' + esc(x.created_by) + '</b>';
     }
 
     /**
@@ -3716,6 +3827,11 @@
     /* ---------- wiring ---------- */
 
     $('#signin-form').addEventListener('submit', onSignin);
+    $('#pin-form').addEventListener('submit', onPin);
+    $('#pin-back').addEventListener('click', event => {
+        event.preventDefault();
+        showSignin('');
+    });
     $('#signout').addEventListener('click', onSignout);
     $('#modal-cancel').addEventListener('click', closeForm);
     $('#progress-close').addEventListener('click', hideProgress);
