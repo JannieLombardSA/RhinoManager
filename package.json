@@ -1,0 +1,19 @@
+{
+    "name": "rhino-manager",
+    "version": "1.0.0",
+    "description": "Rhino register for reserves that use EarthRanger: animals, ID codes, family, notching, mortalities and sightings, with rights from EarthRanger.",
+    "private": true,
+    "license": "GPL-3.0-or-later",
+    "main": "app/server.js",
+    "engines": {
+        "node": ">=22.13"
+    },
+    "scripts": {
+        "start": "node app/server.js",
+        "setup": "node app/setup.js",
+        "test": "node tests/run.js",
+        "lint": "eslint app tools tests eslint.config.js",
+        "check": "eslint app tools tests eslint.config.js && node tools/check-docs.js && node tools/check-text.js"
+    },
+    "dependencies": {}
+}
