@@ -41,6 +41,8 @@ const SERVER_FILES = [
     'stats.js',
     'sheet.js',
     'import.js',
+    'fieldwork.js',
+    'notch.js',
     'update.js',
     'apply-update.js',
     'zip.js',
@@ -55,7 +57,8 @@ const PAGE_FILES = [
     'public/map-page.js',
     'public/help-page.js',
     'public/stats-page.js',
-    'public/form-page.js'
+    'public/form-page.js',
+    'public/fieldwork-page.js'
 ];
 const SERVER_KEY =
     /['"]((?:err|warn|info|label|field|review|report|status|cli|setup|boundary|progress|check|spatial|settings|integrity|update|import|erform)(?:\.[A-Za-z_]+)+)['"]/g;
@@ -75,6 +78,8 @@ const SETTINGS = [
     'RHINO_MORTALITY_EVENT_TYPE',
     'RHINO_ER_CHOICE_FIELD',
     'NOTCH_FROM_CLASS',
+    'DEHORN_FROM_CLASS',
+    'DEHORN_INTERVAL_MONTHS',
     'NOTCH_PATTERN',
     'CALF_CODE_PATTERN',
     'RHINO_MAX_KMH',
@@ -144,6 +149,7 @@ const BUILT_KEYS = {
         'search',
         'animals',
         'family',
+        'fieldwork',
         'sightings',
         'map',
         'review',
@@ -197,6 +203,7 @@ const BUILT_KEYS = {
     ],
     'ui.import.dob.': ['day', 'month', 'year', 'estimate', 'none'],
     'ui.species.': ['white', 'black'],
+    'ui.fieldwork.due.': ['now', 'soon', 'later', 'unknown'],
     'ui.notchPattern.': [
         'botswana',
         'kruger',
