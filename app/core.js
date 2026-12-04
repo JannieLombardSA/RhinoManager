@@ -48,7 +48,7 @@ const importer = require('./import.js');
 const erform = require('./erform.js');
 const update = require('./update.js');
 
-const MANAGER_VERSION = '1.0.1';
+const MANAGER_VERSION = '1.0.2';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,

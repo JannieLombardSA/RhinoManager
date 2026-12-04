@@ -25,7 +25,7 @@
 const { db, cfg } = require('./context.js');
 const { need, isDate, str } = require('./check.js');
 const { calfCode, ownerOf, notchOf } = require('./codes.js');
-const { readTable } = require('./sheet.js');
+const { readSheets, MAX_ROWS, MAX_HEADING_ROWS } = require('./sheet.js');
 const { nowText, today } = require('./db.js');
 const notch = require('./notch.js');
 const text = require('./text.js');
@@ -35,6 +35,7 @@ const FIELDS = [
     { key: 'presumed', words: ['presumed', 'missing'] },
     { key: 'in_population', words: ['in population', 'on reserve', 'in reserve'] },
     { key: 'dob_accuracy', words: ['accuracy', 'precision', 'certainty', 'confidence'] },
+    { key: 'dob_recorded', words: ['as recorded', 'as written', 'original'] },
     { key: 'mother', words: ['mother', 'dam', 'cow', 'moeder'] },
     { key: 'death_cause', words: ['cause'] },
     { key: 'death_date', words: ['date of death', 'death', 'died', 'mortality'] },
@@ -51,7 +52,7 @@ const SEX = { m: 'M', male: 'M', bull: 'M', f: 'F', female: 'F', cow: 'F' };
 const SEX_UNKNOWN = ['u', 'unknown', 'unk', '?', 'unsexed'];
 const YES = ['yes', 'y', 'true', '1', 'ja', 'x'];
 const NO = ['no', 'n', 'false', '0', 'nee'];
-const BLANK = ['', 'unknown', 'unk', '?', 'n/a', 'na', '-', 'none', 'tbc', 'to confirm'];
+const BLANK = ['', 'unknown', 'unk', '?', 'n/a', 'na', '-', '–', '—', 'none', 'tbc', 'to confirm'];
 const DEAD = ['dead', 'deceased', 'died', 'mortality', 'killed', 'poached'];
 const REMOVED = ['removed', 'sold', 'translocated', 'moved', 'exported'];
 const PRESUMED = ['presumed', 'missing'];
@@ -90,6 +91,12 @@ const DATE_PIECES = [
 const MAX_LISTED = 200;
 const MAX_VALUES_SHOWN = 8;
 const FIRST_YEAR = 1950;
+/** A sheet is a list of rhinos when it has a name column and at least one of these. */
+const IDENTITY = ['sex', 'dob', 'code', 'mother', 'status'];
+const YEAR_IN_TEXT = /\b(19|20)\d{2}\b/g;
+/** Two years, or a year and its next, written as a span: 2006/07, 2006-2008. */
+const YEAR_SPAN = /\b(19|20)\d{2}\s*[/–—-]\s*\d{2,4}\b/;
+const MID_MONTH = 15;
 /** Share of a column's cells that must fit before the column is recognised by its cells. */
 const CONTENT_SHARE = 0.7;
 
@@ -168,11 +175,11 @@ function readDate(value) {
     }
     m = /^([a-z]{3})[a-z]*[/.\- ](\d{4})$/.exec(cell);
     if (m && MONTHS.indexOf(m[1]) >= 0) {
-        return made([m[2], MONTHS.indexOf(m[1]) + 1, 1], 'month');
+        return made([m[2], MONTHS.indexOf(m[1]) + 1, MID_MONTH], 'month');
     }
     m = /^(\d{1,2})[/.\-](\d{4})$/.exec(cell);
     if (m) {
-        return made([m[2], m[1], 1], 'month');
+        return made([m[2], m[1], MID_MONTH], 'month');
     }
     m = /^(\d{4})$/.exec(cell);
     return m ? made([m[1], 7, 1], 'year') : undefined;
@@ -293,12 +300,18 @@ function guessMapping(headings, rows) {
             taken.add(at);
         }
     });
+    const cellsOf = i => (rows || []).map(row => low(row[i])).filter(Boolean);
     const share = (i, fits) => {
-        const cells = (rows || []).map(row => low(row[i])).filter(Boolean);
+        const cells = cellsOf(i);
         return cells.length ? cells.filter(fits).length / cells.length : 0;
     };
+    // a name or a notch number belongs to one rhino: a column that repeats itself is neither
+    const distinct = i => new Set(cellsOf(i)).size === cellsOf(i).length;
     const byCells = (key, fits) => {
-        const at = headings.findIndex((h, i) => !taken.has(i) && share(i, fits) >= CONTENT_SHARE);
+        const unique = key === 'name' || key === 'code';
+        const at = headings.findIndex((h, i) => {
+            return !taken.has(i) && share(i, fits) >= CONTENT_SHARE && (!unique || distinct(i));
+        });
         if (mapping[key] === undefined && at >= 0) {
             mapping[key] = at;
             taken.add(at);
@@ -307,7 +320,7 @@ function guessMapping(headings, rows) {
     byCells('sex', cell => Boolean(SEX[cell]));
     byCells('dob', cell => Boolean(readDate(cell)));
     byCells('code', cell => /^\d{1,4}([-_ ]?[a-z][\w-]*)?$/.test(cell));
-    byCells('name', cell => /[a-z]/.test(cell) && readYesNo(cell) === undefined);
+    byCells('name', cell => /^[a-z][a-z '.()-]+$/.test(cell) && readYesNo(cell) === undefined);
     return mapping;
 }
 
@@ -326,19 +339,48 @@ function statusOf(said) {
     const has = list => list.some(word => said.status.indexOf(word) >= 0);
     const saidPresumed = said.presumed === true || has(PRESUMED);
     const saidGone = said.inPopulation === false || has(REMOVED);
-    if (said.death || has(DEAD)) {
-        const status = has(PRESUMED) ? 'presumed_dead' : 'dead';
-        return { status, death: said.death || null, usedNotes: false };
+    if (said.death) {
+        const status = saidPresumed ? 'presumed_dead' : 'dead';
+        return { status, death: said.death, usedNotes: false };
     }
-    if (!saidPresumed && !saidGone) {
+    if (!has(DEAD) && !saidPresumed && !saidGone) {
         return { status: 'alive', death: null, usedNotes: false };
     }
     const notes = said.fromNotes;
     if (notes) {
-        const status = notes.presumed ? 'presumed_dead' : 'dead';
+        const status = notes.presumed || has(PRESUMED) ? 'presumed_dead' : 'dead';
         return { status, death: notes.when, usedNotes: true };
     }
+    if (has(DEAD)) {
+        return { status: saidPresumed ? 'presumed_dead' : 'dead', death: null, usedNotes: false };
+    }
     return { status: saidPresumed ? 'presumed_dead' : 'removed', death: null, usedNotes: false };
+}
+
+/**
+ * A date of birth as someone wrote it down: "Mar 2024 (identikit: Apr/May 2024)",
+ * "May/Jun 2005", "2006/07".
+ *
+ * @param {string} written The cell.
+ * @returns {{date: string, precision: string}|null} The date and how sure it is; null when
+ *     the cell is empty or tells nothing.
+ */
+function readRecorded(written) {
+    const cell = low(written)
+        .replace(/\([^)]*\)/g, ' ')
+        .trim();
+    const plain = readDate(cell);
+    if (plain || BLANK.indexOf(cell) >= 0) {
+        return plain || null;
+    }
+    const years = cell.match(YEAR_IN_TEXT);
+    const months = MONTHS.filter(month => new RegExp('\\b' + month).test(cell));
+    if (!years) {
+        return null;
+    }
+    const first = months.length ? readDate(months[0] + ' ' + years[0]) : readDate(years[0]);
+    const span = months.length > 1 || years.length > 1 || YEAR_SPAN.test(cell);
+    return first ? { date: first.date, precision: span ? 'estimate' : first.precision } : null;
 }
 
 /**
@@ -360,17 +402,21 @@ function originOf(originCell, motherCell) {
 }
 
 /**
- * How precise a date of birth is: the file's own word for it when it has one, otherwise
- * how the date was written.
+ * How precise a date of birth is: the file's own word for it when it has one, otherwise the
+ * date as someone wrote it down, otherwise how the date itself was written.
  *
  * @param {string} accuracyCell The cell that says how sure the date is.
+ * @param {Object|null} recorded The date as written down, read.
  * @param {Object|null|undefined} dob The date, read.
  * @returns {string} day, month, year or estimate.
  */
-function precisionOf(accuracyCell, dob) {
+function precisionOf(accuracyCell, recorded, dob) {
     const said = firstWith(ACCURACY, low(accuracyCell));
     if (said) {
         return said.precision;
+    }
+    if (recorded) {
+        return recorded.precision;
     }
     return dob ? dob.precision : 'day';
 }
@@ -436,11 +482,19 @@ function readRow(row, mapping) {
     const cell = key => (mapping[key] === undefined ? '' : String(row[mapping[key]] || '').trim());
     const problems = [];
     const notes = [];
-    const dob = readDate(cell('dob'));
+    const recorded = readRecorded(cell('dob_recorded'));
+    let dob = readDate(cell('dob'));
     const sex = readSex(cell('sex'));
     const species = readSpecies(cell('species'));
-    const noteText = low(cell('notes'));
+    const noteText = low(cell('notes') + ' ' + cell('status'));
     const mother = BLANK.indexOf(low(cell('mother'))) >= 0 ? '' : cell('mother');
+    if (!dob && recorded && cell('dob')) {
+        // the date cell holds something else: the date as written down is used instead
+        notes.push(['import.note.dobFromRecorded', { value: cell('dob'), used: recorded.date }]);
+        dob = recorded;
+    } else if (!dob && recorded) {
+        dob = recorded;
+    }
     if (dob === undefined) {
         problems.push(['import.bad.dob', { value: cell('dob') }]);
     }
@@ -456,10 +510,10 @@ function readRow(row, mapping) {
             species: species || 'white',
             sex: sex || 'U',
             dob: dob ? dob.date : null,
-            dob_precision: precisionOf(cell('dob_accuracy'), dob),
-            dob_text: cell('dob') || null,
+            dob_precision: precisionOf(cell('dob_accuracy'), recorded, dob),
+            dob_text: cell('dob_recorded') || cell('dob') || null,
             mother,
-            code: cell('code').replace(/\s+/g, ''),
+            code: BLANK.indexOf(low(cell('code'))) >= 0 ? '' : cell('code').replace(/\s+/g, ''),
             origin: originOf(cell('origin'), mother),
             origin_text: str(cell('origin'), 200),
             orphan: ORPHAN_WORDS.some(word => noteText.indexOf(word) >= 0) ? 1 : 0,
@@ -601,13 +655,13 @@ function checkAcrossRows(read) {
         const name = low(r.rhino.name);
         const code = low(r.rhino.code);
         if (name && names.has(name)) {
-            r.problems.push(['import.bad.nameTwice', { row: names.get(name) + 2 }]);
+            r.problems.push(['import.bad.nameTwice', { row: read[names.get(name)].row }]);
         }
         if (name && db().get('SELECT 1 FROM rhino WHERE name = ?', r.rhino.name)) {
             r.problems.push(['import.bad.nameExists', {}]);
         }
         if (code && codes.has(code)) {
-            r.problems.push(['import.bad.codeTwice', { row: codes.get(code) + 2 }]);
+            r.problems.push(['import.bad.codeTwice', { row: read[codes.get(code)].row }]);
         }
         if (code && ownerOf(r.rhino.code)) {
             r.problems.push(['import.bad.codeExists', { code: r.rhino.code }]);
@@ -728,33 +782,139 @@ function summaryOf(read) {
  */
 function listed(read, list) {
     const out = [];
-    read.forEach((r, i) => {
+    read.forEach(r => {
         r[list].forEach(p => {
-            out.push({ row: i + 2, name: r.rhino.name, text: text.t(p[0], p[1]) });
+            out.push({ row: r.row, name: r.rhino.name, key: p[0], text: text.t(p[0], p[1]) });
         });
     });
     return out;
 }
 
 /**
+ * What was worked out, gathered by kind so that it can be read at a glance.
+ *
+ * @param {Object[]} notes From listed().
+ * @returns {Object[]} Per kind: what it means in a sentence, how many rhinos, and each one.
+ */
+function grouped(notes) {
+    const groups = new Map();
+    notes.forEach(note => {
+        const kind = note.key.split('.').pop();
+        if (!groups.has(kind)) {
+            groups.set(kind, []);
+        }
+        groups.get(kind).push({ row: note.row, name: note.name, text: note.text });
+    });
+    return Array.from(groups.entries()).map(entry => ({
+        kind: entry[0],
+        n: entry[1].length,
+        text: text.t('import.group.' + entry[0], { n: entry[1].length }),
+        items: entry[1].slice(0, MAX_LISTED)
+    }));
+}
+
+/**
+ * A sheet read as a table with its headings in one given row.
+ *
+ * @param {{name: string, rows: string[][]}} sheet The sheet.
+ * @param {number} at Which row holds the headings, counted from 0.
+ * @returns {Object} Sheet name, headings, the filled rows under them, each row's number as
+ *     in the spreadsheet, and how well it fits a list of rhinos (0: not at all).
+ */
+function tableAt(sheet, at) {
+    const rows = [];
+    const rowNumbers = [];
+    sheet.rows.slice(at + 1).forEach((row, i) => {
+        if (row.some(Boolean)) {
+            rows.push(row);
+            rowNumbers.push(at + i + 2);
+        }
+    });
+    const headings = sheet.rows[at];
+    const mapping = guessMapping(headings, rows);
+    const known = IDENTITY.filter(key => mapping[key] !== undefined).length;
+    // headings that say what they hold are the evidence; a sheet without any such heading
+    // must show a name and two more fields in its cells
+    const said = Object.keys(guessMapping(headings, [])).length;
+    const enough = said >= 2 ? known >= 1 : said === 0 && known >= 2;
+    const isList = mapping.name !== undefined && enough;
+    const fit = isList && rows.length ? Object.keys(mapping).length : 0;
+    return { sheet: sheet.name, headingRow: at + 1, headings, rows, rowNumbers, mapping, fit };
+}
+
+/**
+ * A sheet read the way that fits a list of rhinos best: the headings may be a few rows down.
+ *
+ * @param {{name: string, rows: string[][]}} sheet The sheet.
+ * @returns {Object|null} From tableAt(); null for a sheet with fewer than two filled rows.
+ */
+function bestTable(sheet) {
+    let best = null;
+    sheet.rows.slice(0, MAX_HEADING_ROWS).forEach((row, at) => {
+        if (!row.some(Boolean) || at >= sheet.rows.length - 1) {
+            return;
+        }
+        const table = tableAt(sheet, at);
+        if (table.rows.length && (!best || table.fit > best.fit)) {
+            best = table;
+        }
+    });
+    return best;
+}
+
+/**
+ * The table to import: the sheet the person chose, or the one that fits a list of rhinos
+ * best.
+ *
+ * @param {Object} body file ({ name, data }) and, optionally, sheet (its name).
+ * @returns {{table: Object, sheets: Object[]}} The table, and every sheet with how many
+ *     rows it has and whether it looks like a list of rhinos.
+ */
+function chooseTable(body) {
+    const tables = readSheets(body.file).map(bestTable).filter(Boolean);
+    need(tables.length > 0, 'import.err.empty');
+    const wanted = tables.find(table => table.sheet === body.sheet);
+    const best = tables.reduce((a, b) => (b.fit > a.fit ? b : a));
+    const table = wanted || best;
+    const names = tables.map(t => t.sheet).filter(Boolean);
+    need(
+        table.fit > 0 || body.mapping,
+        names.length > 1 ? 'import.err.noList' : 'import.err.notAList',
+        {
+            sheets: names.join(', ')
+        }
+    );
+    need(table.rows.length <= MAX_ROWS, 'import.err.tooMany', { max: MAX_ROWS });
+    const sheets = tables.map(t => ({ name: t.sheet, rows: t.rows.length, list: t.fit > 0 }));
+    return { table, sheets };
+}
+
+/**
  * Read and check an uploaded spreadsheet without writing anything.
  *
- * @param {Object} body file ({ name, data }) and, optionally, mapping (column per field).
- * @returns {Object} Headings, the mapping used, what was made of each column, the file in
- *     numbers, the rhinos as they would be loaded, every problem and every note with its
- *     row number as in the spreadsheet.
+ * @param {Object} body file ({ name, data }) and, optionally, sheet (the sheet to read) and
+ *     mapping (column per field).
+ * @returns {Object} The sheets and the one read, its headings, the mapping used, what was
+ *     made of each column, the file in numbers, the rhinos as they would be loaded, every
+ *     problem with its row number as in the spreadsheet, and what was worked out, by kind.
  */
 function preview(body) {
-    const table = readTable(body.file);
-    const mapping = body.mapping || guessMapping(table.headings, table.rows);
+    const chosen = chooseTable(body);
+    const table = chosen.table;
+    const mapping = body.mapping || table.mapping;
     need(mapping.name !== undefined, 'import.err.noNameColumn');
-    const read = table.rows.map(row => readRow(row, mapping));
+    const read = table.rows.map((row, i) => {
+        return Object.assign(readRow(row, mapping), { row: table.rowNumbers[i] });
+    });
     linkMothers(read);
     checkAcrossRows(read);
     planCodes(read);
     const problems = listed(read, 'problems');
     const notes = listed(read, 'notes');
     return {
+        sheets: chosen.sheets,
+        sheet: table.sheet,
+        heading_row: table.headingRow,
         headings: table.headings,
         fields: FIELDS.map(f => f.key),
         mapping,
@@ -763,7 +923,7 @@ function preview(body) {
         rows: read.length,
         problems: problems.slice(0, MAX_LISTED),
         problem_count: problems.length,
-        notes: notes.slice(0, MAX_LISTED),
+        notes: grouped(notes),
         note_count: notes.length,
         sample: read.slice(0, MAX_VALUES_SHOWN).map(r => ({
             name: r.rhino.name,
