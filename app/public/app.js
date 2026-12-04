@@ -608,7 +608,15 @@
         });
     }
 
-    const extraPages = window.RhinoExtraPages({ api, T, esc, $, $all, banner });
+    const extraPages = window.RhinoExtraPages({
+        api,
+        T,
+        esc,
+        $,
+        $all,
+        banner,
+        recheck: () => syncNow(true)
+    });
     const formPages = window.RhinoFormPage({ api, T, esc, $, $all, banner, confirm: confirmEr });
     const helpPages = window.RhinoHelp({
         api,
@@ -705,7 +713,7 @@
             esc(overviewFootnote(s)) +
             '</p>';
         linkRows(main, 'tr.click');
-        $('#sync').addEventListener('click', syncNow);
+        $('#sync').addEventListener('click', () => syncNow());
         $('#print').addEventListener('click', () => window.print());
     }
 
@@ -1594,9 +1602,21 @@
             esc(T('review.title')) +
             '</h1><div class="muted">' +
             esc(intro) +
-            '</div></div></div>' +
+            '</div></div>' +
+            (su && lines.length > 0
+                ? '<div class="row"><button type="button" class="primary" id="recheck">' +
+                  esc(T('button.recheck')) +
+                  '</button></div>'
+                : '') +
+            '</div>' +
             body +
             register;
+        if ($('#recheck')) {
+            $('#recheck').addEventListener('click', async () => {
+                await syncNow(true);
+                pageReview(main);
+            });
+        }
         $all('[data-link]', main).forEach(button => {
             button.addEventListener('click', () =>
                 linkForm(lines.find(x => String(x.id) === button.dataset.link))
@@ -1700,6 +1720,7 @@
                 o: rhinoOptions(true),
                 req: true
             });
+            fields.push({ k: 'remember', l: 'field.rememberId', t: 'check' });
         }
         const title = T(decision === 'link' ? 'review.bulkLinkTitle' : 'review.bulkAsideTitle', {
             n: ids.length
@@ -1708,6 +1729,10 @@
             const done = (
                 await api('review_resolve_many', Object.assign({ ids, decision }, values))
             ).data;
+            if (values.remember) {
+                // other held reports that record the same ID can go in now
+                await syncNow(true);
+            }
             await route();
             banner(T('review.bulkDone', done), false);
         });
@@ -1723,7 +1748,8 @@
         const fields = [
             { k: 'rhino_id', l: 'field.rhino', t: 'select', o: rhinoOptions(true), req: true },
             { k: 'condition', l: 'field.condition', t: 'number', step: 0.5 },
-            { k: 'note', l: 'field.note' }
+            { k: 'note', l: 'field.note' },
+            { k: 'remember', l: 'field.rememberId', t: 'check' }
         ];
         form(
             { title: T('review.linkTitle', { serial: line.er_serial }), fields, values: {} },
@@ -1732,6 +1758,9 @@
                     'review_resolve',
                     Object.assign({ id: line.id, decision: 'link' }, values)
                 );
+                if (values.remember) {
+                    await syncNow(true);
+                }
                 route();
             }
         );
@@ -2848,12 +2877,12 @@
      *
      * @returns {Promise<void>} Done.
      */
-    async function syncNow() {
+    async function syncNow(full) {
         const POLL_MS = 400;
         const CLOSE_AFTER_MS = 1800;
-        showProgress(T('msg.fetching'));
+        showProgress(T(full === true ? 'msg.rechecking' : 'msg.fetching'));
         let finished = false;
-        const run = api('sync').finally(() => {
+        const run = api('sync', { full: full === true }).finally(() => {
             finished = true;
         });
         while (!finished) {

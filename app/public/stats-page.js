@@ -8,7 +8,7 @@
  * it is clean.
  */
 window.RhinoExtraPages = function extraPages(deps) {
-    const { api, T, esc, $, $all, banner } = deps;
+    const { api, T, esc, $, $all, banner, recheck } = deps;
     const PERCENT = 100;
     const view = { from: '', to: '' };
     let upload = null;
@@ -506,6 +506,8 @@ window.RhinoExtraPages = function extraPages(deps) {
             const done = (await api('import_load', asked)).data;
             window.location.hash = '#/animals';
             banner(T('import.done', done), false);
+            // reports held only because their rhino was not yet in the register can go in now
+            await recheck();
         } catch (err) {
             banner(err.message, true);
         }
