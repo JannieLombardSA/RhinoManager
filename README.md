@@ -2,7 +2,7 @@
 
 A rhino register for a reserve that uses EarthRanger. It keeps each rhino's details, ID codes, family, notching, immobilisations, mortalities and removals in one encrypted file, fetches rhino sightings from EarthRanger, and keeps EarthRanger's rhino dropdown in step with the register. It works on its own in a browser, and other programs (such as the LL Ops Dashboard through the LL Local Gateway) can read from it.
 
-Version 1.2.1.
+Version 1.3.0.
 
 ## Who may do what
 
@@ -12,7 +12,10 @@ Rights come from each person's own EarthRanger account. There are no separate Rh
 |---|---|
 | Superuser | Everything: add and change rhinos, record notching, mortalities and removals, update the ER rhino list, read the change log, make a backup |
 | May view rhino reports (rhino_monitoring) | See the register, family tree and sightings, and fetch new sightings |
+| May view, add and change rhino reports | As above, and review: check all reports again, and link, accept or set aside held reports |
 | Neither | Cannot sign in |
+
+An account several people share (one with PIN profiles in EarthRanger, such as an operations room) is asked for the person's own name and PIN after the password, so that every session and every line of the change log stands in the name of a person.
 
 Every change in EarthRanger is made with the signed-in person's own account, so EarthRanger can still refuse it. Every change to the register is written to a change log that cannot be changed or cleared.
 
@@ -50,8 +53,9 @@ If something goes wrong, `app\run-with-window.cmd` runs Rhino Manager with its m
 - **Family tree**: mother lines, with mothers from outside the reserve.
 - **Sightings**: from EarthRanger, fetched by themselves every 10 minutes while someone is using it, or with **Fetch new sightings**.
 - **Map**: the sightings on the reserve's outline, with heat map, home ranges, associations and space use (see *Map and analyses* below).
-- **To review**: reports that were **held back** from the register because they cannot be trusted, each with the reason: no rhino recorded, no GPS, GPS outside the reserve, a time in the future, a code not in the register, a rhino twice in one report, a sighting before birth or after death or removal, the same rhino at the same place within five minutes (a duplicate), or a rhino that would have had to move faster than the limit under Settings. Nothing of a held report goes into the register. Correct the report in EarthRanger and it clears itself at the next fetch; a superuser may instead link it or set it aside, which is logged. Below it, **Register checks** lists records that contradict themselves or white rhino biology (calf of a mother under five years, calves less than 16 months apart, dead without a mortality record, calf code that does not match mother or year, due for notching, not seen for 90 days).
+- **To review**: reports that were **held back** from the register because they cannot be trusted, each with the reason: no rhino recorded, no GPS, GPS outside the reserve, a time in the future, a code not in the register, a rhino twice in one report, a sighting before birth or after death or removal, the same rhino at the same place within five minutes (a duplicate), or a rhino that would have had to move faster than the limit under Settings. Nothing of a held report goes into the register. Correct the report in EarthRanger and it clears itself at the next fetch; a superuser, or anyone who may add and change rhino reports in EarthRanger, may instead link it or set it aside, which is logged. Each line shows who created the report in EarthRanger. Below it, **Register checks** lists records that contradict themselves or white rhino biology (calf of a mother under five years, calves less than 16 months apart, dead without a mortality record, calf code that does not match mother or year, due for notching, not seen for 90 days).
 - **Change log**: who changed what, when, and what it was before.
+- **Report quality** (superusers): the faults of each report against the person who created it in EarthRanger, a score per person, and the list of faulty reports to take up with them.
 - **Settings** (superusers): reserve name, time zone, which EarthRanger forms hold sightings and deaths, the rhino dropdown, the fetch interval, the speed limit for the movement check, the notching class and calf code pattern, the backup folder, hour and number kept, the idle sign-out, the reserve boundary, **Back up now** and **Test the EarthRanger connection**.
 
 ### The EarthRanger connection
@@ -130,7 +134,8 @@ Rhino Manager looks for new releases in the `release` folder of its public repos
 Rhino Manager listens only on this PC (127.0.0.1:8790). A program on the same PC may call `POST /api/<action>` with `Authorization: Bearer <the person's ER token>` instead of a Rhino Manager session. EarthRanger's answer for that token decides what it gets.
 
 Read actions: `me`, `summary`, `list`, `rhino`, `sightings`, `family`, `review`, `codes`, `sync`.
-Change actions (superusers only): `add`, `update`, `notch`, `immobilisation`, `mortality`, `removal`, `reinstate`, `change_code`, `delete`, `review_resolve`, `review_resolve_many`, `er_list`, `audit`, `er_changes`, `backup`.
+Review actions (people who may add and change rhino reports): `review_resolve`, `review_resolve_many`.
+Change actions (superusers only): `add`, `update`, `notch`, `immobilisation`, `mortality`, `removal`, `reinstate`, `change_code`, `delete`, `quality`, `quality_issues`, `quality_take_up`, `er_list`, `audit`, `er_changes`, `backup`.
 
 ## Language
 

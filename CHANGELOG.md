@@ -2,6 +2,15 @@
 
 Versions are numbered major.minor.patch. The first number changes when a register must be converted or the way of working changes; the second when features are added; the third for fixes.
 
+## 1.3.0
+
+- **Accounts several people use ask who is signing in.** An account with PIN profiles in EarthRanger (an operations room, a gate) is asked for the person's own name and PIN after the password, as in EarthRanger. The session and the change log then stand in the name of the person, not of the account. It works for any reserve without setting anything. Such an account cannot sign in while EarthRanger is unreachable.
+- **A third level of rights: review.** An account that may view, add and change rhino reports in EarthRanger may now press **Check all again** and link, accept or set aside held reports. Before, only superusers could. Changing rhinos, settings and EarthRanger stays with superusers.
+- **Created by** on the To review page: who made the report in EarthRanger, from the report's history there, in bold when it is not the person named as the reporter.
+- New page **Report quality** (superusers): each person's reports, how many had a fault of capture (no rhino, no usable position, time in the future, no observer, a rhino twice, an unreadable condition score), a score, and the list of those reports. A fault stays on record after the report is corrected, with who corrected it. Faulty reports can be noted as taken up with the person, and the list can be downloaded.
+- The first fetch after this update reads every report once, to learn who created each one.
+- The register gains a table for report quality. Registers made by earlier versions open as they are; nothing needs converting.
+
 ## 1.2.1
 
 - A fetch or **Check all again** no longer ends in "Rhino Manager answered 502" when the app is reached through a gateway. A gateway gives up on a request that takes long, while the program works on; the page now follows the program's own progress to the end and shows the real outcome.
