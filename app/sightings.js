@@ -15,7 +15,7 @@
  */
 const { cfg, db, erFor, log, state } = require('./context.js');
 const { contains } = require('./boundary.js');
-const { need, str, num, oneOf, plain, isMissing } = require('./check.js');
+const { Refuse, need, str, num, oneOf, plain, isMissing } = require('./check.js');
 const { ownerOf, addCode, KIND: CODE_KIND } = require('./codes.js');
 const { nowText } = require('./db.js');
 const { t } = require('./text.js');
@@ -57,7 +57,7 @@ const MAX_PRESENT = 20;
 /** The most review lines decided in one go. */
 const MAX_BULK = 2000;
 const REVIEW_STATE = { OPEN: 'open', RESOLVED: 'resolved', IGNORED: 'ignored' };
-const DECISION = { LINK: 'link', IGNORE: 'ignore' };
+const DECISION = { LINK: 'link', IGNORE: 'ignore', ACCEPT: 'accept' };
 const MAX_LIST = 5000;
 const DEFAULT_LIST = 200;
 const METRES_PER_DEG = 111320;
@@ -806,12 +806,16 @@ function resolveReview(who, body) {
     const line = db().get('SELECT * FROM sighting_review WHERE id = ?', id);
     need(line, 'err.noReviewLine');
     need(line.state === REVIEW_STATE.OPEN, 'err.reviewDone');
-    const decision = oneOf(body.decision, [DECISION.LINK, DECISION.IGNORE], 'err.badDecision');
+    const decision = oneOf(body.decision, Object.values(DECISION), 'err.badDecision');
     const note = str(body.note, 500);
-    const newState = decision === DECISION.LINK ? REVIEW_STATE.RESOLVED : REVIEW_STATE.IGNORED;
+    const newState = decision === DECISION.IGNORE ? REVIEW_STATE.IGNORED : REVIEW_STATE.RESOLVED;
+    let accepted = [];
     db().tx(() => {
         if (decision === DECISION.LINK) {
             linkReviewLine(line, body);
+        }
+        if (decision === DECISION.ACCEPT) {
+            accepted = acceptReviewLine(line);
         }
         if (decision === DECISION.LINK && body.remember === true) {
             rememberId(line, Number(body.rhino_id));
@@ -831,7 +835,11 @@ function resolveReview(who, body) {
             action: 'review sighting: ' + decision,
             entity: 'sighting_review',
             entityId: id,
-            after: { rhino_id: body.rhino_id || null, er_serial: line.er_serial },
+            after: {
+                rhino_id: body.rhino_id || null,
+                rhinos: accepted,
+                er_serial: line.er_serial
+            },
             reason: note
         });
     });
@@ -862,16 +870,47 @@ function resolveMany(who, body) {
     }
     let done = 0;
     let skipped = 0;
+    let unknown = 0;
     ids.forEach(id => {
         const line = db().get('SELECT state FROM sighting_review WHERE id = ?', id);
-        if (line && line.state === REVIEW_STATE.OPEN) {
+        if (!line || line.state !== REVIEW_STATE.OPEN) {
+            skipped += 1;
+            return;
+        }
+        try {
             resolveReview(who, Object.assign({}, body, { id }));
             done += 1;
-        } else {
-            skipped += 1;
+        } catch (err) {
+            // accepting as recorded leaves a line whose rhinos are not all known; anything
+            // else stops the whole request
+            if (body.decision !== DECISION.ACCEPT || !(err instanceof Refuse)) {
+                throw err;
+            }
+            unknown += 1;
         }
     });
-    return { data: { done, skipped } };
+    return { data: { done, skipped, unknown } };
+}
+
+/**
+ * Take a held report into the register as it was recorded: every rhino the line names is
+ * tied to the sighting. Refused when a recorded ID is not in the register.
+ *
+ * @param {Object} line The review line.
+ * @returns {string[]} The names of the rhinos tied to the sighting.
+ */
+function acceptReviewLine(line) {
+    const recorded = String(line.code_seen || '')
+        .split(/\s+/)
+        .filter(Boolean);
+    need(recorded.length > 0, 'err.acceptNoIds');
+    const owners = recorded.map(code => ownerOf(code));
+    const missing = recorded.filter((code, i) => !owners[i]);
+    need(missing.length === 0, 'err.acceptUnknown', { ids: missing.join(', ') });
+    owners.forEach((rhino, i) => {
+        linkReviewLine(Object.assign({}, line, { code_seen: recorded[i] }), { rhino_id: rhino.id });
+    });
+    return owners.map(rhino => rhino.name);
 }
 
 /**
