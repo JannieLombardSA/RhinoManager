@@ -618,6 +618,21 @@
         recheck: () => syncNow(true)
     });
     const formPages = window.RhinoFormPage({ api, T, esc, $, $all, banner, confirm: confirmEr });
+    const fieldPages = window.RhinoFieldwork({
+        api,
+        T,
+        esc,
+        $,
+        table,
+        stat,
+        form,
+        fmtDate,
+        classTag,
+        rhinoLink,
+        rhinoOptions,
+        loadRhinos,
+        superuser: () => Boolean(state.me && state.me.superuser)
+    });
     const helpPages = window.RhinoHelp({
         api,
         T,
@@ -641,6 +656,7 @@
         import: main => extraPages.importPage(main),
         blackrhino: pageBlackRhino,
         erform: main => formPages.page(main),
+        fieldwork: main => fieldPages.page(main),
         search: pageSearch
     };
 
@@ -1373,26 +1389,38 @@
             groups[key].push(r);
         });
         const drawNode = r => treeNode(r, children);
-        let html = Object.keys(groups)
+        const size = r => 1 + (children[r.id] || []).reduce((n, calf) => n + size(calf), 0);
+        // one card per mother line, the largest families first, laid out in columns
+        const cards = [];
+        Object.keys(groups)
             .sort()
-            .map(key => {
-                const label = key
-                    ? '<p class="ext">' + esc(T('family.outside', { mother: key })) + '</p>'
-                    : '';
+            .forEach(key => {
+                groups[key].forEach(r => {
+                    const label = key ? T('family.outside', { mother: key }) : '';
+                    cards.push({ size: size(r), label, html: '<ul>' + drawNode(r) + '</ul>' });
+                });
+            });
+        cards.sort((a, b) => b.size - a.size);
+        let html = cards
+            .map(card => {
                 return (
-                    '<div class="tree-group">' +
-                    label +
-                    '<ul>' +
-                    groups[key].map(drawNode).join('') +
-                    '</ul></div>'
+                    '<div class="card tree tree-group"><p class="ext">' +
+                    esc(card.label || T('family.line')) +
+                    '<span class="pill">' +
+                    card.size +
+                    '</span></p>' +
+                    card.html +
+                    '</div>'
                 );
             })
             .join('');
         if (others.length > 0) {
             html +=
-                '<div class="tree-group"><p class="ext">' +
+                '<div class="card tree tree-group tree-others"><p class="ext">' +
                 esc(T('family.others')) +
-                '</p><ul>' +
+                '<span class="pill">' +
+                others.length +
+                '</span></p><ul class="chips">' +
                 others.map(drawNode).join('') +
                 '</ul></div>';
         }
@@ -1404,7 +1432,7 @@
             '</div></div><button id="print">' +
             esc(T('button.print')) +
             '</button></div>' +
-            '<div class="card tree">' +
+            '<div class="tree-columns">' +
             html +
             '</div>';
         linkRows(main, '.node');
@@ -1563,6 +1591,10 @@
                         Number(x.id) +
                         '">' +
                         esc(T('button.link')) +
+                        '</button> <button data-acc="' +
+                        Number(x.id) +
+                        '">' +
+                        esc(T('button.accept')) +
                         '</button> <button data-ign="' +
                         Number(x.id) +
                         '">' +
@@ -1572,9 +1604,14 @@
             }
             return cells;
         });
+        const reports = new Set(lines.map(x => x.er_serial)).size;
+        const pill = $('#review-count');
+        pill.textContent = reports;
+        pill.classList.toggle('hidden', reports === 0);
         const body =
             lines.length > 0
-                ? reviewBar(su) +
+                ? reviewCounts(lines, reports) +
+                  reviewBar(su) +
                   table(su ? ['table.blank'].concat(head, ['table.blank']) : head, rows)
                 : '<div class="card muted">' + esc(T('review.none')) + '</div>';
         const findings = (await api('integrity')).data;
@@ -1622,12 +1659,60 @@
                 linkForm(lines.find(x => String(x.id) === button.dataset.link))
             );
         });
+        $all('[data-acc]', main).forEach(button => {
+            button.addEventListener('click', () =>
+                acceptForm(lines.find(x => String(x.id) === button.dataset.acc))
+            );
+        });
         $all('[data-ign]', main).forEach(button => {
             button.addEventListener('click', () => setAsideForm(Number(button.dataset.ign)));
         });
         if (lines.length > 0) {
             wireReviewBar(main, su);
         }
+    }
+
+    /**
+     * How much there is to review, and why: the number of reports, and a button per reason
+     * that shows only the lines held for it.
+     *
+     * @param {Object[]} lines The open review lines.
+     * @param {number} reports How many reports they belong to.
+     * @returns {string} HTML.
+     */
+    function reviewCounts(lines, reports) {
+        const MAX_REASONS = 8;
+        const byReason = new Map();
+        lines.forEach(x => {
+            String(x.reason || '')
+                .split('; ')
+                .filter(Boolean)
+                .forEach(reason => byReason.set(reason, (byReason.get(reason) || 0) + 1));
+        });
+        const chips = Array.from(byReason.entries())
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, MAX_REASONS)
+            .map(entry => {
+                return (
+                    '<button type="button" class="chip" data-reason="' +
+                    esc(entry[0]) +
+                    '">' +
+                    esc(entry[0]) +
+                    ' <span class="pill">' +
+                    entry[1] +
+                    '</span></button>'
+                );
+            })
+            .join('');
+        return (
+            '<div class="card review-counts"><p style="margin-top:0"><b>' +
+            esc(T('review.count', { reports, lines: lines.length })) +
+            '</b> ' +
+            esc(T('review.countHelp')) +
+            '</p><div class="chips">' +
+            chips +
+            '</div></div>'
+        );
     }
 
     /**
@@ -1646,6 +1731,8 @@
             esc(T('review.bulkAside')) +
             '</button><button type="button" id="bulk-link" disabled>' +
             esc(T('review.bulkLink')) +
+            '</button><button type="button" id="bulk-accept" disabled>' +
+            esc(T('review.bulkAccept')) +
             '</button>';
         return (
             '<div class="bulk-bar" id="review-bulk"><input type="search" id="review-filter" ' +
@@ -1665,7 +1752,9 @@
      * @returns {void}
      */
     function wireReviewBar(main, su) {
-        const rows = $all('table tr', main).filter(row => row.querySelector('td'));
+        // only the list of held reports: the register checks below it have a table of their own
+        const list = main.querySelector('table');
+        const rows = $all('tr', list).filter(row => row.querySelector('td'));
         const shown = () => rows.filter(row => !row.classList.contains('hidden'));
         const ticked = () =>
             shown()
@@ -1680,6 +1769,7 @@
             $('#pick-count').textContent = T('review.picked', { n, of: shown().length });
             $('#bulk-aside').disabled = n === 0;
             $('#bulk-link').disabled = n === 0;
+            $('#bulk-accept').disabled = n === 0;
         };
         $('#review-filter').addEventListener('input', event => {
             const words = event.target.value.toLowerCase();
@@ -1688,18 +1778,29 @@
             });
             count();
         });
+        $all('.review-counts .chip', main).forEach(chip => {
+            chip.addEventListener('click', () => {
+                const filter = $('#review-filter');
+                filter.value = filter.value === chip.dataset.reason ? '' : chip.dataset.reason;
+                filter.dispatchEvent(new window.Event('input'));
+            });
+        });
         if (!su) {
             return;
         }
         $('#pick-all').addEventListener('change', event => {
             shown().forEach(row => {
-                row.querySelector('.pick').checked = event.target.checked;
+                const box = row.querySelector('.pick');
+                if (box) {
+                    box.checked = event.target.checked;
+                }
             });
             count();
         });
         $all('.pick', main).forEach(box => box.addEventListener('change', count));
         $('#bulk-aside').addEventListener('click', () => bulkForm('ignore', ticked()));
         $('#bulk-link').addEventListener('click', () => bulkForm('link', ticked()));
+        $('#bulk-accept').addEventListener('click', () => bulkForm('accept', ticked()));
         count();
     }
 
@@ -1722,9 +1823,15 @@
             });
             fields.push({ k: 'remember', l: 'field.rememberId', t: 'check' });
         }
-        const title = T(decision === 'link' ? 'review.bulkLinkTitle' : 'review.bulkAsideTitle', {
-            n: ids.length
-        });
+        if (decision === 'accept') {
+            fields.unshift({ t: 'note', text: T('review.acceptNote') });
+        }
+        const titles = {
+            link: 'review.bulkLinkTitle',
+            accept: 'review.bulkAcceptTitle',
+            ignore: 'review.bulkAsideTitle'
+        };
+        const title = T(titles[decision], { n: ids.length });
         form({ title, fields, values: {} }, async values => {
             const done = (
                 await api('review_resolve_many', Object.assign({ ids, decision }, values))
@@ -1734,7 +1841,29 @@
                 await syncNow(true);
             }
             await route();
-            banner(T('review.bulkDone', done), false);
+            banner(
+                T('review.bulkDone', done) +
+                    (done.unknown ? ' ' + T('review.bulkUnknown', done) : ''),
+                false
+            );
+        });
+    }
+
+    /**
+     * The form that takes a held report into the register as it was recorded.
+     *
+     * @param {Object} line The review line.
+     * @returns {void}
+     */
+    function acceptForm(line) {
+        const fields = [
+            { t: 'note', text: T('review.acceptNote') },
+            { k: 'note', l: 'field.whyAccept', req: true }
+        ];
+        const title = T('review.acceptTitle', { serial: line.er_serial, ids: line.code_seen });
+        form({ title, fields, values: {} }, async values => {
+            await api('review_resolve', { id: line.id, decision: 'accept', note: values.note });
+            route();
         });
     }
 
@@ -1901,7 +2030,14 @@
         },
         {
             title: 'settings.g.checks',
-            keys: ['RHINO_MAX_KMH', 'NOTCH_PATTERN', 'NOTCH_FROM_CLASS', 'CALF_CODE_PATTERN']
+            keys: [
+                'RHINO_MAX_KMH',
+                'NOTCH_PATTERN',
+                'NOTCH_FROM_CLASS',
+                'CALF_CODE_PATTERN',
+                'DEHORN_FROM_CLASS',
+                'DEHORN_INTERVAL_MONTHS'
+            ]
         },
         {
             title: 'settings.g.backup',
@@ -1936,7 +2072,8 @@
         'RHINO_BACKUP_HOUR',
         'RHINO_BACKUP_KEEP',
         'SESSION_IDLE_MINUTES',
-        'OFFLINE_DAYS'
+        'OFFLINE_DAYS',
+        'DEHORN_INTERVAL_MONTHS'
     ];
 
     /**
@@ -1991,7 +2128,7 @@
                 '">' +
                 data.languages.map(l => option(l, l, l === value)).join('') +
                 '</select>';
-        } else if (key === 'NOTCH_FROM_CLASS') {
+        } else if (key === 'NOTCH_FROM_CLASS' || key === 'DEHORN_FROM_CLASS') {
             input =
                 '<select name="' +
                 key +

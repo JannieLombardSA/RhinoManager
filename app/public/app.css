@@ -188,7 +188,7 @@ button.big {
 }
 button:disabled {
     opacity: 0.55;
-    cursor: wait;
+    cursor: not-allowed;
 }
 input,
 select,
@@ -876,7 +876,7 @@ dl.facts dd {
     padding-left: 26px;
     position: relative;
 }
-.tree > .tree-group > ul {
+.tree.tree-group > ul {
     padding-left: 0;
 }
 .tree li {
@@ -924,8 +924,26 @@ dl.facts dd {
     color: var(--muted);
     background: rgba(255, 255, 255, 0.6);
 }
+.tree-columns {
+    columns: 3 340px;
+    column-gap: 16px;
+}
 .tree-group {
-    margin-bottom: 18px;
+    break-inside: avoid;
+    margin-bottom: 16px;
+    padding: 14px 16px;
+}
+.tree-others {
+    column-span: all;
+}
+.tree ul.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding-left: 0;
+}
+.tree .ext .pill {
+    margin-left: 8px;
 }
 .ext {
     font-size: 12px;
@@ -1437,6 +1455,9 @@ select[multiple] {
     flex-wrap: wrap;
     align-items: center;
     margin: 0 0 12px;
+    padding: 10px 14px;
+    background: var(--panel);
+    border-radius: var(--radius);
 }
 .bulk-bar input[type='search'] {
     flex: 1 1 240px;
@@ -1708,4 +1729,18 @@ details.fold > summary {
 }
 details.fold[open] > summary {
     margin-bottom: 10px;
+}
+
+.review-counts {
+    margin-bottom: 12px;
+}
+.review-counts .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+button.chip {
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 13px;
 }
