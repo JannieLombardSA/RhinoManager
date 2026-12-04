@@ -308,5 +308,6 @@ The folder `demo` holds an invented register (`demo-register.json`) and an inven
 | The page does not open | Start Rhino Manager again. If it still fails, run `app\run-with-window.cmd` to see its messages |
 | "Could not reach EarthRanger" with a reason | Check the internet connection; then Settings > Test the EarthRanger connection |
 | A form is marked as missing | Settings > EarthRanger: choose the forms that hold sightings |
+| "Rhino Manager answered 502" (or 504) | A gateway between you and the program gave up waiting. From 1.2.1 a fetch carries on and shows its outcome all the same. If it appears elsewhere, try again; if it keeps appearing, the program or the gateway is not running |
 | Sightings all go to review | The register is empty or the notch numbers in the reports do not match it: see the reasons on the To review page. If the rhinos were added after the reports were fetched, press Check all again there |
 | Signed out unexpectedly | You were idle longer than the limit under Settings |
