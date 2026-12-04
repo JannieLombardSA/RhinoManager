@@ -77,6 +77,8 @@ const STOP_WORDS = [
     'has', 'have', 'last', 'list', 'find', 'any', 'every'
 ];
 const YEAR_PATTERN = /^(19|20)\d{2}$/;
+/** Other words for a field in a field:value search. */
+const FIELD_ALIASES = { notch: 'code', id: 'code' };
 const AGE_CLASS_PATTERN = /^[a-f]$/;
 
 /**
@@ -175,7 +177,9 @@ function understand(query) {
     // field:value pairs first, e.g. code:237 place:"piets dam"
     const pairs = Array.from(raw.matchAll(/(\w+):(?:"([^"]*)"|(\S+))/g));
     pairs.forEach(pair => {
-        filters.fields[pair[1]] = pair[2] === undefined ? pair[3] : pair[2];
+        // notch:237 and id:237 mean the same as code:237
+        const field = FIELD_ALIASES[pair[1].toLowerCase()] || pair[1];
+        filters.fields[field] = pair[2] === undefined ? pair[3] : pair[2];
     });
     const rest = raw.replace(/(\w+):(?:"([^"]*)"|(\S+))/g, ' ');
     const tokens = rest.split(/[\s,;]+/).filter(Boolean);

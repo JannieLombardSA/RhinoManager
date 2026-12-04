@@ -26,6 +26,11 @@ const DEFAULTS = {
     RESERVE_BOUNDS: null,
     /** Code of a calf too small to notch: {mother} is the mother's notch, {year} the birth year. */
     CALF_CODE_PATTERN: '{mother}-C-{year}',
+    /**
+     * The reserve's ear-notch pattern (a key of notch.js PATTERNS, e.g. 'botswana'); a notch
+     * number that cannot be cut under it is pointed out. Empty: no check.
+     */
+    NOTCH_PATTERN: '',
     /** The youngest age class that may be notched without giving a reason. */
     NOTCH_FROM_CLASS: 'D',
     /** Folder for the nightly encrypted copy (the shared OneDrive folder); empty: no copy. */

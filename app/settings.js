@@ -17,6 +17,7 @@ const { setOffset } = require('./db.js');
 const text = require('./text.js');
 
 const LANG_DIR = path.join(__dirname, 'lang');
+const { PATTERNS } = require('./notch.js');
 const AGE_CLASSES = ['A', 'B', 'C', 'D', 'E', 'F'];
 /** The settings that can be changed, each with the check that makes it safe. */
 const EDITABLE = {
@@ -33,6 +34,7 @@ const EDITABLE = {
     RHINO_MORTALITY_EVENT_TYPE: value => textOf(value, 80, false),
     RHINO_ER_CHOICE_FIELD: value => matching(value, /^[a-z0-9_]{2,60}$/),
     NOTCH_FROM_CLASS: value => oneOf(value, AGE_CLASSES),
+    NOTCH_PATTERN: value => oneOf(value || '', [''].concat(Object.keys(PATTERNS))),
     RHINO_ONBEHALF_ACCOUNTS: value => nameList(value),
     RHINO_PRESENT_LABEL: value => matching(String(value || '').trim(), /^[A-Za-z][A-Za-z ]{1,30}$/),
     RHINO_PLUGIN_BREPP: value => value === true,
@@ -215,7 +217,8 @@ function read() {
             last_backup: db().meta('last_backup')
         },
         languages: languages(),
-        age_classes: AGE_CLASSES
+        age_classes: AGE_CLASSES,
+        notch_patterns: Object.keys(PATTERNS)
     };
 }
 
