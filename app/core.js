@@ -52,7 +52,7 @@ const erform = require('./erform.js');
 const quality = require('./quality.js');
 const update = require('./update.js');
 
-const MANAGER_VERSION = '1.3.0';
+const MANAGER_VERSION = '1.4.0';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,

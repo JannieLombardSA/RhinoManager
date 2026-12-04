@@ -7,7 +7,12 @@
  * cut under one pattern cannot always be cut under another. The values below are those of
  * the diagrams in the WWF Rhino Monitoring Handbook ("Various ear notch patterns used
  * across African rhino range state"). A value listed twice is a position that can be
- * notched twice.
+ * notched twice. "botswana_2007" is the sample in Monitoring Botswana Rhino (Kalahari
+ * Conservation Society, 2007), which gives the positions 1, 3 and 5 and one notch each.
+ *
+ * A blend is for a reserve that holds rhinos notched under another pattern, after an
+ * introduction: the numbers of every pattern in the blend are accepted, and new numbers
+ * are given out under the reserve's own pattern only.
  *
  * @module notch
  */
@@ -15,6 +20,7 @@
 /** Position values per pattern; left ear first, then right ear. */
 const PATTERNS = {
     botswana: [1, 1, 2, 4, 100, 10, 10, 20, 40, 200],
+    botswana_2007: [1, 3, 5, 100, 10, 30, 50, 200],
     kruger: [1, 2, 4, 100, 10, 20, 40, 200],
     kwazulu_natal: [1, 2, 4, 100, 10, 20, 40, 200],
     eastern_cape: [1, 2, 4, 8, 100, 10, 20, 40, 80, 200],
@@ -22,6 +28,15 @@ const PATTERNS = {
     namibia: [1, 1, 3, 5, 100, 10, 10, 30, 50, 200],
     zimbabwe: [1, 1, 3, 5, 100, 800, 10, 10, 30, 50, 200, 400]
 };
+/** Blends: the reserve's own pattern (home) and the patterns of rhinos brought in. */
+const BLENDS = {
+    botswana_south_africa: { home: 'botswana', also: ['kruger', 'kwazulu_natal', 'eastern_cape'] },
+    kruger_botswana: { home: 'kruger', also: ['botswana'] },
+    kwazulu_natal_botswana: { home: 'kwazulu_natal', also: ['botswana'] },
+    eastern_cape_botswana: { home: 'eastern_cape', also: ['botswana'] }
+};
+/** Every choice for the setting: the patterns, then the blends. */
+const CHOICES = Object.keys(PATTERNS).concat(Object.keys(BLENDS));
 const PLAIN_NUMBER = /^\d{1,4}$/;
 const sums = {};
 
@@ -56,17 +71,44 @@ function isNumber(text) {
 }
 
 /**
- * True when a notch number can be cut under a pattern.
+ * The single patterns a choice stands for: itself, or every pattern of a blend.
  *
- * @param {string} pattern A key of PATTERNS; an unknown or empty pattern fits everything.
+ * @param {string} choice A key of PATTERNS or BLENDS.
+ * @returns {string[]} Keys of PATTERNS; empty for an unknown or empty choice.
+ */
+function patternsOf(choice) {
+    if (PATTERNS[choice]) {
+        return [choice];
+    }
+    return BLENDS[choice] ? [BLENDS[choice].home].concat(BLENDS[choice].also) : [];
+}
+
+/**
+ * The pattern new notch numbers are given out under: the reserve's own.
+ *
+ * @param {string} choice A key of PATTERNS or BLENDS.
+ * @returns {string|null} A key of PATTERNS; null for an unknown or empty choice.
+ */
+function homeOf(choice) {
+    if (PATTERNS[choice]) {
+        return choice;
+    }
+    return BLENDS[choice] ? BLENDS[choice].home : null;
+}
+
+/**
+ * True when a notch number can be cut under a pattern, or under any pattern of a blend.
+ *
+ * @param {string} choice A key of PATTERNS or BLENDS; an unknown or empty one fits everything.
  * @param {string} number The notch number.
  * @returns {boolean} True when it fits.
  */
-function fits(pattern, number) {
-    if (!PATTERNS[pattern]) {
+function fits(choice, number) {
+    const patterns = patternsOf(choice);
+    if (patterns.length === 0) {
         return true;
     }
-    return isNumber(number) && possible(pattern).has(Number(number));
+    return isNumber(number) && patterns.some(p => possible(p).has(Number(number)));
 }
 
 /**
@@ -79,4 +121,4 @@ function patternsFitting(numbers) {
     return Object.keys(PATTERNS).filter(pattern => numbers.every(n => fits(pattern, n)));
 }
 
-module.exports = { PATTERNS, isNumber, fits, patternsFitting };
+module.exports = { PATTERNS, BLENDS, CHOICES, isNumber, fits, homeOf, patternsOf, patternsFitting };

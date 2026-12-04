@@ -16,7 +16,7 @@
 const { db, cfg } = require('./context.js');
 const { need, optDate, str, num } = require('./check.js');
 const { ageMonths, ageClass, classStartMonths, today } = require('./db.js');
-const { PATTERNS, fits } = require('./notch.js');
+const { fits, homeOf } = require('./notch.js');
 const { t } = require('./text.js');
 
 /** A rhino this many months short of the notching class is listed as "soon". */
@@ -62,13 +62,15 @@ function dueFor(months, fromMonths) {
 }
 
 /**
- * The lowest notch numbers no rhino has ever had, under the reserve's ear-notch pattern.
+ * The lowest notch numbers no rhino has ever had, under the reserve's own ear-notch pattern.
+ * With a blend set, numbers are given out under the reserve's own pattern only, and a number
+ * a rhino brought in already carries is never given out again.
  *
  * @returns {string[]} Notch numbers; empty when no pattern is set.
  */
 function freeNumbers() {
-    const pattern = cfg('NOTCH_PATTERN');
-    if (!PATTERNS[pattern]) {
+    const pattern = homeOf(cfg('NOTCH_PATTERN'));
+    if (!pattern) {
         return [];
     }
     const used = new Set(
@@ -127,6 +129,7 @@ function toNotch() {
     return {
         from_class: fromClass,
         pattern: cfg('NOTCH_PATTERN') || null,
+        home_pattern: homeOf(cfg('NOTCH_PATTERN')),
         rhinos,
         free_numbers: freeNumbers()
     };

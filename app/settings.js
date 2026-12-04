@@ -17,7 +17,7 @@ const { setOffset } = require('./db.js');
 const text = require('./text.js');
 
 const LANG_DIR = path.join(__dirname, 'lang');
-const { PATTERNS } = require('./notch.js');
+const { CHOICES: NOTCH_CHOICES } = require('./notch.js');
 const AGE_CLASSES = ['A', 'B', 'C', 'D', 'E', 'F'];
 /** The settings that can be changed, each with the check that makes it safe. */
 const EDITABLE = {
@@ -36,7 +36,7 @@ const EDITABLE = {
     NOTCH_FROM_CLASS: value => oneOf(value, AGE_CLASSES),
     DEHORN_FROM_CLASS: value => oneOf(value, AGE_CLASSES),
     DEHORN_INTERVAL_MONTHS: value => numberIn(value, 0, 120),
-    NOTCH_PATTERN: value => oneOf(value || '', [''].concat(Object.keys(PATTERNS))),
+    NOTCH_PATTERN: value => oneOf(value || '', [''].concat(NOTCH_CHOICES)),
     RHINO_ONBEHALF_ACCOUNTS: value => nameList(value),
     RHINO_PRESENT_LABEL: value => matching(String(value || '').trim(), /^[A-Za-z][A-Za-z ]{1,30}$/),
     RHINO_PLUGIN_BREPP: value => value === true,
@@ -220,7 +220,7 @@ function read() {
         },
         languages: languages(),
         age_classes: AGE_CLASSES,
-        notch_patterns: Object.keys(PATTERNS)
+        notch_patterns: NOTCH_CHOICES
     };
 }
 
