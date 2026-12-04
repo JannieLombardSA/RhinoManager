@@ -75,7 +75,7 @@ window.RhinoFieldwork = function fieldwork(deps) {
         ]);
         const free = data.free_numbers.length
             ? T('fieldwork.freeNumbers', {
-                  pattern: T('notchPattern.' + data.pattern),
+                  pattern: T('notchPattern.' + (data.home_pattern || data.pattern)),
                   numbers: data.free_numbers.join(', ')
               })
             : T('fieldwork.noPattern');

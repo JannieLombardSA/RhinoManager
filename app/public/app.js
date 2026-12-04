@@ -2212,8 +2212,13 @@
             esc(T('er.title')) +
             '</h1><div class="muted">' +
             esc(T('er.intro', { field: plan.field })) +
-            '</div></div></div>' +
+            '</div></div><div class="row"><button type="button" id="er-form">' +
+            esc(T('erform.open')) +
+            '</button></div></div>' +
             body;
+        $('#er-form').addEventListener('click', () => {
+            location.hash = '#/erform';
+        });
         if ($('#apply')) {
             $('#apply').addEventListener('click', () => applyPlan(plan.confirm));
         }
