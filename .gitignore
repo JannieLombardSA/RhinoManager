@@ -1,0 +1,11 @@
+# a reserve's own data never goes into the repository
+data/
+seed-*.json
+*.rmbak
+tests/reserve-checks.js
+tools/build_seed_*
+
+# release output and keys
+*.key
+
+node_modules/
