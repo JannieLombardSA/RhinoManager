@@ -2,6 +2,15 @@
 
 Versions are numbered major.minor.patch. The first number changes when a register must be converted or the way of working changes; the second when features are added; the third for fixes.
 
+## 1.2.0
+
+- **Statistics** rebuilt. Choose a period with one click and see it in pictures: how often each rhino was seen (those not seen in red), reports per month, the time of day, who recorded, the places named most often and why reports are held, with the period summed up in a few sentences at the top. The full tables are still there, folded away at the bottom.
+- **Long lists come in pages** of 50, with Previous and Next and a choice of rows per page: Sightings (which drew up to 1 000 lines at once), To review, the statistics tables and the ER list. Sorting, filtering and printing cover all pages.
+- **To review** is easier to work through: the buttons at the top are now the kinds of fault (not the wording of single lines) and can be switched on and off, and **Select all that match** selects every line that fits the filter, on all pages.
+- Text that sits on the dark background outside a card is now light, so it can be read: the lines under headings on Statistics, Sightings, To review and the method note under the map.
+- Times of the last fetch and in the change log are shown at the reserve's own time, not in UTC.
+- The search box on the Animals page is wide enough for its hint.
+
 ## 1.1.0
 
 - New page **Notch & dehorn**.
