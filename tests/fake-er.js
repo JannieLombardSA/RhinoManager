@@ -1,0 +1,229 @@
+'use strict';
+/**
+ * A pretend EarthRanger for testing Rhino Manager without touching the real one.
+ *
+ * Users (password "pw" for all): jan is a superuser, sam may view rhino reports, joe has no
+ * rhino rights. Test-only addresses: /test/log shows every call and the dropdown;
+ * /test/add_event adds a report.
+ *
+ * Usage: PORT=9911 node tests/fake-er.js
+ *
+ * @module fake-er
+ */
+const http = require('http');
+
+const PASSWORD = 'pw';
+const USERS = {
+    jan: {
+        username: 'jan',
+        first_name: 'Jan',
+        last_name: 'Tester',
+        is_superuser: true,
+        permissions: {}
+    },
+    sam: {
+        username: 'sam',
+        first_name: 'Sam',
+        last_name: 'Viewer',
+        is_superuser: false,
+        permissions: { rhino_monitoring: ['view'] }
+    },
+    joe: {
+        username: 'joe',
+        first_name: 'Joe',
+        last_name: 'Nobody',
+        is_superuser: false,
+        permissions: {}
+    }
+};
+const TYPES = [
+    { id: 'et-new', value: 'rhino_sighting' },
+    { id: 'et-old', value: 'rep_whiterhinorecord' }
+];
+const tokens = {};
+/** The new rhino dropdown does not exist yet, as on the live EarthRanger before setup. */
+const choices = [];
+const events = [];
+const calls = [];
+let counter = 0;
+
+/**
+ * Send a JSON answer.
+ *
+ * @param {http.ServerResponse} res The response.
+ * @param {number} status HTTP status.
+ * @param {Object} obj The answer.
+ * @returns {void}
+ */
+function send(res, status, obj) {
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(obj));
+}
+
+/**
+ * Give a token for a username and password.
+ *
+ * @param {http.ServerResponse} res The response.
+ * @param {string} body The form body.
+ * @returns {void}
+ */
+function signIn(res, body) {
+    const form = new URLSearchParams(body);
+    const user = form.get('username');
+    if (!USERS[user] || form.get('password') !== PASSWORD) {
+        send(res, 400, { error: 'invalid_grant' });
+        return;
+    }
+    counter += 1;
+    const token = 'tok' + counter + user;
+    tokens[token] = user;
+    send(res, 200, { access_token: token });
+}
+
+/**
+ * Answer a call to the dropdown (choices) addresses.
+ *
+ * @param {Object} call The call: req, res, url, body, me.
+ * @returns {void}
+ */
+function choicesCall(call) {
+    const { req, res, url, body, me } = call;
+    if (req.method === 'GET') {
+        const field = url.searchParams.get('field');
+        const found = choices.filter(c => c.field === field);
+        if (found.length === 0) {
+            // like the live EarthRanger: a dropdown with no values is "not a valid choice"
+            send(res, 400, {
+                field: ['Select a valid choice. ' + field + ' is not one of the available choices.']
+            });
+            return;
+        }
+        send(res, 200, { data: { results: found, next: null } });
+        return;
+    }
+    if (!me.is_superuser) {
+        send(res, 403, {});
+        return;
+    }
+    if (req.method === 'POST') {
+        counter += 1;
+        const choice = Object.assign(JSON.parse(body), { id: 'c' + counter });
+        choices.push(choice);
+        send(res, 201, { data: choice });
+        return;
+    }
+    const choice = choices.find(c => c.id === url.pathname.split('/')[4]);
+    Object.assign(choice, JSON.parse(body));
+    send(res, 200, { data: choice });
+}
+
+/**
+ * Answer a list one page at a time, giving the next page as a full address, as ER does.
+ *
+ * @param {http.IncomingMessage} req The request.
+ * @param {http.ServerResponse} res The response.
+ * @param {Object[]} all Everything in the list.
+ * @returns {void}
+ */
+function sendPage(req, res, all) {
+    const url = new URL(req.url, 'http://' + req.headers.host);
+    const size = 2;
+    const page = Number(url.searchParams.get('page') || 1);
+    let next = null;
+    if (page * size < all.length) {
+        url.searchParams.set('page', String(page + 1));
+        next = url.toString();
+    }
+    const results = all.slice((page - 1) * size, page * size);
+    send(res, 200, { data: { count: all.length, results, next } });
+}
+
+/**
+ * Add a report, or replace the report with the same id (a report corrected in EarthRanger).
+ *
+ * @param {Object} event The report.
+ * @returns {void}
+ */
+function addEvent(event) {
+    // like EarthRanger: every report carries the time it was last changed
+    event.updated_at = new Date().toISOString();
+    const at = events.findIndex(e => e.id === event.id);
+    if (at >= 0) {
+        events[at] = event;
+    } else {
+        events.push(event);
+    }
+}
+
+/**
+ * Answer one request.
+ *
+ * @param {http.IncomingMessage} req The request.
+ * @param {http.ServerResponse} res The response.
+ * @param {string} body The request body.
+ * @returns {void}
+ */
+function answer(req, res, body) {
+    const url = new URL(req.url, 'http://localhost');
+    const route = url.pathname;
+    calls.push(req.method + ' ' + route);
+    if (route === '/oauth2/token/') {
+        signIn(res, body);
+        return;
+    }
+    if (route === '/test/log') {
+        send(res, 200, { log: calls, choices });
+        return;
+    }
+    if (route === '/test/add_event') {
+        addEvent(JSON.parse(body));
+        send(res, 200, { ok: true });
+        return;
+    }
+    const user = tokens[(req.headers.authorization || '').replace('Bearer ', '')];
+    if (!user) {
+        send(res, 401, { detail: 'not signed in' });
+        return;
+    }
+    const me = USERS[user];
+    if (route === '/api/v1.0/user/me/') {
+        // like the live EarthRanger: "me" without the closing slash, as the LL gateway calls it
+        send(res, 400, { status: { code: 400, detail: 'Bad request' } });
+    } else if (route === '/api/v1.0/user/me') {
+        send(res, 200, { data: me });
+    } else if (route.indexOf('/api/v1.0/choices/') === 0) {
+        choicesCall({ req, res, url, body, me });
+    } else if (route === '/api/v2.0/activity/eventtypes/' && req.method === 'POST') {
+        const form = JSON.parse(body);
+        if (!me.is_superuser || TYPES.some(type => type.value === form.value)) {
+            send(res, 400, { value: ['event type with this value already exists.'] });
+            return;
+        }
+        TYPES.push(Object.assign(form, { id: 'et-' + TYPES.length }));
+        send(res, 201, { data: form });
+    } else if (route === '/api/v1.0/activity/events/categories/') {
+        send(res, 200, { data: [{ value: 'monitoring', display: 'Monitoring' }] });
+    } else if (route === '/api/v2.0/activity/eventtypes/') {
+        send(res, 200, { data: TYPES });
+    } else if (route === '/api/v1.0/activity/events/') {
+        const type = TYPES.find(x => x.id === url.searchParams.get('event_type'));
+        sendPage(
+            req,
+            res,
+            events.filter(e => e.event_type === type.value)
+        );
+    } else {
+        send(res, 404, { detail: 'not here' });
+    }
+}
+
+const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', chunk => {
+        body += chunk;
+    });
+    req.on('end', () => answer(req, res, body));
+});
+server.listen(Number(process.env.PORT || 9911), '127.0.0.1', () => {
+    process.stdout.write('pretend EarthRanger on port ' + server.address().port + '\n');
+});
