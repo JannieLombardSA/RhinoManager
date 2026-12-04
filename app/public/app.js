@@ -319,7 +319,7 @@
                 body: JSON.stringify(body || {})
             });
         } catch {
-            throw new Error(T('msg.notRunning'));
+            throw Object.assign(new Error(T('msg.notRunning')), { cut: true });
         }
         let answer = {};
         try {
@@ -335,7 +335,13 @@
             setLink(false);
         }
         if (!answer.ok) {
-            throw new Error(answer.error || T('msg.answered', { status: res.status }));
+            // no answer of the program's own: something between here and it gave up, for
+            // example a gateway that waited too long. The program may still be at work.
+            const cut = answer.ok === undefined;
+            throw Object.assign(
+                new Error(answer.error || T('msg.answered', { status: res.status })),
+                { cut }
+            );
         }
         if (answer.warnings && answer.warnings.length > 0) {
             banner(answer.warnings.join(' '), false);
@@ -3128,30 +3134,61 @@
     async function syncNow(full) {
         const POLL_MS = 400;
         const CLOSE_AFTER_MS = 1800;
+        const GIVE_UP_MS = 15000;
         showProgress(T(full === true ? 'msg.rechecking' : 'msg.fetching'));
-        let finished = false;
-        const run = api('sync', { full: full === true }).finally(() => {
-            finished = true;
-        });
-        while (!finished) {
+        let before = 0;
+        try {
+            before = (await api('sync_status')).data.runs || 0;
+        } catch (err) {
+            console.warn('progress could not be read', err);
+        }
+        const asked = Date.now();
+        // the request may be cut off on its way (a gateway that waits only so long) while
+        // the program works on: the outcome is then read from the program's own progress
+        const outcome = { finished: false, counts: null, error: null, cut: false };
+        api('sync', { full: full === true })
+            .then(
+                answer => {
+                    outcome.counts = answer.data;
+                },
+                err => {
+                    outcome.error = err.message;
+                    outcome.cut = err.cut === true;
+                }
+            )
+            .finally(() => {
+                outcome.finished = true;
+            });
+        let status = { running: false, runs: before };
+        // after a cut: wait for the fetch this request started, unless it never started
+        const waiting = () => {
+            const started = status.runs > before;
+            const hope = started || Date.now() - asked < GIVE_UP_MS;
+            return outcome.cut && hope && (!started || status.running);
+        };
+        while (!outcome.finished || waiting()) {
             await new Promise(resolve => setTimeout(resolve, POLL_MS));
             try {
-                const status = (await api('sync_status')).data;
-                if (!finished && status.running) {
+                status = (await api('sync_status')).data;
+                if (status.running) {
                     updateProgress(status.percent, status.step);
                 }
             } catch (err) {
                 console.warn('progress could not be read', err);
             }
         }
-        try {
-            const counts = (await run).data;
-            updateProgress(100, T('msg.fetched', counts));
-            banner(T('msg.fetched', counts), false);
+        if (outcome.cut && status.runs > before && status.result) {
+            outcome.counts = status.result;
+        } else if (outcome.cut && status.runs > before && status.error) {
+            outcome.error = status.error;
+        }
+        if (outcome.counts) {
+            updateProgress(100, T('msg.fetched', outcome.counts));
+            banner(T('msg.fetched', outcome.counts), false);
             setTimeout(hideProgress, CLOSE_AFTER_MS);
-        } catch (err) {
-            failProgress(err.message);
-            banner(err.message, true);
+        } else {
+            failProgress(outcome.error);
+            banner(outcome.error, true);
         }
     }
 
