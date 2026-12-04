@@ -920,13 +920,15 @@ async function testEmbedding(people) {
 }
 
 /**
- * A minimal .xlsx workbook with one sheet, for the import test.
+ * A minimal .xlsx workbook with one sheet, or two, for the import test.
  *
  * @param {string[][]} rows Rows of cells; a cell starting with "=date:" holds an Excel date
  *     number shown as a date.
+ * @param {string[][]} [register] Rows of a second sheet named Register; the first is then
+ *     named Summary.
  * @returns {string} The workbook in base64.
  */
-function workbook(rows) {
+function workbook(rows, register) {
     const { writeZip } = require(path.join(ROOT, 'app', 'zip.js'));
     const strings = [];
     const cellXml = (value, r, c) => {
@@ -937,9 +939,9 @@ function workbook(rows) {
         strings.push(value);
         return '<c r="' + ref + '" t="s"><v>' + (strings.length - 1) + '</v></c>';
     };
-    const sheet =
+    const sheetXml = sheetRows =>
         '<worksheet><sheetData>' +
-        rows
+        sheetRows
             .map(
                 (row, r) =>
                     '<row r="' +
@@ -950,16 +952,31 @@ function workbook(rows) {
             )
             .join('') +
         '</sheetData></worksheet>';
+    const sheet = sheetXml(rows);
+    const second = register ? sheetXml(register) : null;
     const items = strings.map(v => '<si><t>' + v + '</t></si>').join('');
     const shared = '<sst>' + items + '</sst>';
     const styles =
         '<styleSheet><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs>' +
         '</styleSheet>';
-    return writeZip([
+    const files = [
         { name: 'xl/worksheets/sheet1.xml', data: Buffer.from(sheet) },
         { name: 'xl/sharedStrings.xml', data: Buffer.from(shared) },
         { name: 'xl/styles.xml', data: Buffer.from(styles) }
-    ]).toString('base64');
+    ];
+    if (second) {
+        const rel = n => '<Relationship Id="rId' + n + '" Target="worksheets/sheet' + n + '.xml"/>';
+        const book =
+            '<workbook><sheets><sheet name="Summary" sheetId="1" r:id="rId1"/>' +
+            '<sheet name="Register" sheetId="2" r:id="rId2"/></sheets></workbook>';
+        files.push({ name: 'xl/worksheets/sheet2.xml', data: Buffer.from(second) });
+        files.push({ name: 'xl/workbook.xml', data: Buffer.from(book) });
+        files.push({
+            name: 'xl/_rels/workbook.xml.rels',
+            data: Buffer.from('<Relationships>' + rel(1) + rel(2) + '</Relationships>')
+        });
+    }
+    return writeZip(files).toString('base64');
 }
 
 /**
@@ -1098,7 +1115,9 @@ async function testImportAnalysis(people) {
     let res = await people.jan('import_preview', { file: own });
     const found = res.j.data;
     const map = found.mapping;
-    const worked = found.notes.map(n => n.row + ':' + n.text).join(' | ');
+    const worked = found.notes
+        .map(group => group.items.map(n => n.row + ':' + n.text).join(' | '))
+        .join(' | ');
     check(
         'yes/no status columns and the accuracy column are recognised',
         map.in_population === 7 && map.presumed === 8 && map.dob_accuracy === 4,
@@ -1162,6 +1181,59 @@ async function testImportAnalysis(people) {
     };
     res = await people.jan('import_preview', { file: orphan });
     check('orphan read from the notes', res.j.ok && res.j.data.summary.orphans === 1, res.j);
+    const titled = {
+        name: 'titled.csv',
+        data: Buffer.from('My rhinos;;\n;;\nName;Sex;Born\nZed Three;F;2012').toString('base64')
+    };
+    res = await people.jan('import_preview', { file: titled });
+    check(
+        'headings found below a title row, with the spreadsheet’s row numbers',
+        res.j.ok && res.j.data.heading_row === 3 && res.j.data.rows === 1,
+        res.j
+    );
+    const totals = {
+        name: 'totals.csv',
+        data: Buffer.from('Class;Age;Total\nA;0-3 months;3\nB;3-12 months;4').toString('base64')
+    };
+    res = await people.jan('import_preview', { file: totals });
+    check('a table that is no list of rhinos is refused', !res.j.ok, res.j);
+    const book = {
+        name: 'book.xlsx',
+        data: workbook(
+            [
+                ['As at', '2026-12-04'],
+                ['Class', 'Age', 'Unknown sex', 'Total'],
+                ['A', '0-3 months', '1', '1'],
+                ['Total', '', '1', '1']
+            ],
+            [
+                ['Name', 'Notch', 'Sex', 'Born', 'Born (as recorded)', 'Status', 'Notes'],
+                ['Bok Cow', '347', 'F', '2007-01-01', '2006/07', 'Alive', ''],
+                ['Bok Calf', '—', 'M', 'M', 'Dec 2025', 'Orphan (in care)', ''],
+                ['Bok Gone', '—', 'M', '2024-02-29', '', 'Died', 'presumed died 2025']
+            ]
+        )
+    };
+    res = await people.jan('import_preview', { file: book });
+    const second = res.j.data || {};
+    check(
+        'the sheet that holds the list is found in a workbook with several sheets',
+        res.j.ok && second.sheet === 'Register' && second.rows === 3 && !second.sheets[0].list,
+        res.j
+    );
+    check(
+        'dates as written down give the precision and stand in for a broken date',
+        res.j.ok &&
+            second.summary.precision.estimate === 1 &&
+            second.summary.precision.month === 1 &&
+            second.problem_count === 0,
+        second.summary
+    );
+    check(
+        'died with "presumed" in the notes is presumed dead; an orphan status is alive',
+        res.j.ok && second.summary.status.presumed_dead === 1 && second.summary.orphans === 1,
+        second.summary
+    );
     const notch = require('../app/notch.js');
     check('365 can be cut under the Botswana pattern', notch.fits('botswana', '365'));
     check('399 cannot', !notch.fits('botswana', '399') && notch.fits('', '399'));
