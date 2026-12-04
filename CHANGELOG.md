@@ -2,6 +2,13 @@
 
 Versions are numbered major.minor.patch. The first number changes when a register must be converted or the way of working changes; the second when features are added; the third for fixes.
 
+## 1.4.0
+
+- **Ear-notch patterns:** the sample from the 2007 guide *Monitoring Botswana Rhino* is added as "Botswana, 2007 guide (1-3-5)", next to the Botswana pattern of the WWF handbook (1-1-2-4).
+- **Blends for introductions between South Africa and Botswana:** "Botswana, with rhinos brought in from South Africa" and the three South African patterns "with rhinos brought in from Botswana". Numbers of either country are accepted; new numbers are given out under the reserve's own pattern only.
+- The user manual lists the values of each pattern and where the two Botswana sources differ.
+- The **sighting form for EarthRanger** (the form builder) now has a button at the top of the ER list page. It was only reachable from a button in the Updates card under Settings.
+
 ## 1.3.0
 
 - **Accounts several people use ask who is signing in.** An account with PIN profiles in EarthRanger (an operations room, a gate) is asked for the person's own name and PIN after the password, as in EarthRanger. The session and the change log then stand in the name of the person, not of the account. It works for any reserve without setting anything. Such an account cannot sign in while EarthRanger is unreachable.
