@@ -16,7 +16,7 @@
 const { cfg, db, erFor, log, state } = require('./context.js');
 const { contains } = require('./boundary.js');
 const { need, str, num, oneOf, plain, isMissing } = require('./check.js');
-const { ownerOf } = require('./codes.js');
+const { ownerOf, addCode, KIND: CODE_KIND } = require('./codes.js');
 const { nowText } = require('./db.js');
 const { t } = require('./text.js');
 
@@ -518,10 +518,18 @@ function storeEvent(event, form) {
         facts.er_serial,
         facts.er_id || ''
     );
-    if (have && have.er_updated && have.er_updated === facts.er_updated) {
+    const held = Boolean(
+        db().get(
+            "SELECT 1 FROM sighting_review WHERE er_serial = ? AND state = 'open'",
+            facts.er_serial
+        )
+    );
+    if (have && have.er_updated && have.er_updated === facts.er_updated && !held) {
         // the same report, unchanged in EarthRanger since it was stored: nothing to add
         return { linked: 0, review: 0, already: 1 };
     }
+    // a held report is checked again even when EarthRanger did not change it: the register
+    // may have changed since, for example when the rhino it names was added
     const found = inspect(facts, rhinosIn(event));
     db().run("DELETE FROM sighting_review WHERE er_serial = ? AND state = 'open'", facts.er_serial);
     const decided = db().get(
@@ -549,7 +557,13 @@ function storeEvent(event, form) {
         return { linked: 0, review: 1 };
     }
     saveSighting(facts, found.matched, presentIn(event));
-    return { linked: found.matched.length, review: 0, updated: have ? 1 : 0, fresh: have ? 0 : 1 };
+    return {
+        linked: found.matched.length,
+        review: 0,
+        released: held ? 1 : 0,
+        updated: have && !held ? 1 : 0,
+        fresh: have ? 0 : 1
+    };
 }
 
 /**
@@ -657,6 +671,7 @@ async function fetchAndStore(who, full) {
         fresh: 0,
         updated: 0,
         already: 0,
+        released: 0,
         forms: types.map(type => type.value)
     };
     need(types.length > 0, 'err.noSightingForms', { forms: wanted.join(', ') });
@@ -705,6 +720,7 @@ function storeAll(events, form, counts) {
             counts.fresh += result.fresh || 0;
             counts.updated += result.updated || 0;
             counts.already += result.already || 0;
+            counts.released += result.released || 0;
         });
 }
 
@@ -797,6 +813,9 @@ function resolveReview(who, body) {
         if (decision === DECISION.LINK) {
             linkReviewLine(line, body);
         }
+        if (decision === DECISION.LINK && body.remember === true) {
+            rememberId(line, Number(body.rhino_id));
+        }
         db().run(
             'UPDATE sighting_review ' +
                 'SET state = ?, resolved_by = ?, resolved_at = ?, resolution = ? ' +
@@ -832,6 +851,15 @@ function resolveMany(who, body) {
     need(ids.length > 0 && ids.every(Number.isInteger), 'err.chooseLines');
     need(ids.length <= MAX_BULK, 'err.tooManyLines', { max: MAX_BULK });
     need(str(body.note, 500), 'err.bulkNeedsReason');
+    if (body.remember === true) {
+        const recorded = new Set(
+            ids.map(id => {
+                const line = db().get('SELECT code_seen FROM sighting_review WHERE id = ?', id);
+                return line ? String(line.code_seen || '').trim() : '';
+            })
+        );
+        need(recorded.size === 1, 'err.rememberOneId');
+    }
     let done = 0;
     let skipped = 0;
     ids.forEach(id => {
@@ -844,6 +872,24 @@ function resolveMany(who, body) {
         }
     });
     return { data: { done, skipped } };
+}
+
+/**
+ * Keep the ID a held report recorded as an old ID of the rhino it was linked to, so that
+ * other reports recording it find the rhino by themselves.
+ *
+ * @param {Object} line The review line.
+ * @param {number} rhinoId The rhino it was linked to.
+ * @returns {void}
+ */
+function rememberId(line, rhinoId) {
+    const recorded = String(line.code_seen || '').trim();
+    need(recorded && recorded.indexOf(' ') < 0, 'err.rememberOneId');
+    const owner = ownerOf(recorded);
+    need(!owner || owner.id === rhinoId, 'err.codeTaken', { code: recorded });
+    if (!owner) {
+        addCode({ rhinoId, code: recorded, kind: CODE_KIND.LEGACY, note: t('review.remembered') });
+    }
 }
 
 /**
