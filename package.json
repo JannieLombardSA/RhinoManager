@@ -1,7 +1,7 @@
 {
     "name": "rhino-manager",
-    "version": "1.0.0",
-    "description": "Rhino register for reserves that use EarthRanger: animals, ID codes, family, notching, mortalities and sightings, with rights from EarthRanger.",
+    "version": "1.0.1",
+    "description": "Rhino register for reserves that use EarthRanger: animals, notch numbers and IDs, family, notching, mortalities and sightings, with rights from EarthRanger.",
     "private": true,
     "license": "GPL-3.0-or-later",
     "main": "app/server.js",
