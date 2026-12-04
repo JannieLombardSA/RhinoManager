@@ -1872,7 +1872,7 @@
         },
         {
             title: 'settings.g.checks',
-            keys: ['RHINO_MAX_KMH', 'NOTCH_FROM_CLASS', 'CALF_CODE_PATTERN']
+            keys: ['RHINO_MAX_KMH', 'NOTCH_PATTERN', 'NOTCH_FROM_CLASS', 'CALF_CODE_PATTERN']
         },
         {
             title: 'settings.g.backup',
@@ -1968,6 +1968,16 @@
                 key +
                 '">' +
                 data.age_classes.map(c => option(c, c, c === value)).join('') +
+                '</select>';
+        } else if (key === 'NOTCH_PATTERN') {
+            input =
+                '<select name="' +
+                key +
+                '">' +
+                option('', T('notchPattern.none'), !value) +
+                data.notch_patterns
+                    .map(p => option(p, T('notchPattern.' + p), p === value))
+                    .join('') +
                 '</select>';
         } else if (LIST_SETTINGS.indexOf(key) >= 0) {
             input =

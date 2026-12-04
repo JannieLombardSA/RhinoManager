@@ -215,61 +215,110 @@ window.RhinoExtraPages = function extraPages(deps) {
     /* ---------- import from a spreadsheet ---------- */
 
     /**
-     * Show what the program made of the spreadsheet: the column match, a sample, the
-     * problems, and the button to load it when it is clean.
+     * The file in a few sentences: how many rhinos, how they were read and which IDs they get.
+     *
+     * @param {Object} found From import_preview.
+     * @returns {string} HTML.
+     */
+    function summaryLines(found) {
+        const sum = found.summary;
+        const parts = (counts, prefix) => {
+            return Object.keys(counts)
+                .map(key => counts[key] + ' ' + T(prefix + key).toLowerCase())
+                .join(', ');
+        };
+        const lines = [
+            T('import.sum.status', { n: found.rows, parts: parts(sum.status, 'status.') }),
+            T('import.sum.sex', { parts: parts(sum.sex, 'sex.') }),
+            T('import.sum.dob', { parts: parts(sum.precision, 'import.dob.') }),
+            T('import.sum.ids', sum.ids),
+            T('import.sum.mothers', {
+                known: sum.mothers.known || 0,
+                outside: sum.mothers.outside || 0
+            })
+        ];
+        if (sum.orphans) {
+            lines.push(T('import.sum.orphans', { n: sum.orphans }));
+        }
+        if (sum.notch_fits.length) {
+            const names = sum.notch_fits.map(name => T('notchPattern.' + name)).join(', ');
+            lines.push(T('import.sum.notchFits', { patterns: names }));
+        } else if (sum.ids.notch) {
+            lines.push(T('import.sum.notchNoFit'));
+        }
+        return '<ul class="plain">' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>';
+    }
+
+    /**
+     * The file's columns, each with the field it was taken for and how its values were read.
+     *
+     * @param {Object} found From import_preview.
+     * @returns {string} HTML.
+     */
+    function columnRows(found) {
+        const option = (field, chosen) => {
+            const label = field ? T('import.field.' + field) : T('import.notUsed');
+            return (
+                '<option value="' +
+                field +
+                '"' +
+                (chosen ? ' selected' : '') +
+                '>' +
+                esc(label) +
+                '</option>'
+            );
+        };
+        return found.columns.map((column, i) => {
+            const select =
+                '<select data-col="' +
+                i +
+                '">' +
+                option('', !column.field) +
+                found.fields.map(f => option(f, column.field === f)).join('') +
+                '</select>';
+            const values = column.values
+                .map(v => {
+                    const shown = v.value === '' ? T('import.emptyCell') : v.value;
+                    return esc(shown + ' (' + v.n + ') → ' + v.meaning);
+                })
+                .join('<br>');
+            return [esc(column.heading), select, values || '<span class="muted">–</span>'];
+        });
+    }
+
+    /**
+     * Show what the program made of the spreadsheet: the file in numbers, each column and
+     * how it was read, what was worked out, the problems, and the button to load it when
+     * it is clean.
      *
      * @param {Object} found From import_preview.
      * @returns {void}
      */
     function showPreview(found) {
-        const option = (index, heading, chosen) => {
-            return (
-                '<option value="' +
-                index +
-                '"' +
-                (chosen ? ' selected' : '') +
-                '>' +
-                esc(heading) +
-                '</option>'
-            );
-        };
-        const matches = found.fields
-            .map(field => {
-                return (
-                    '<label><span>' +
-                    esc(T('import.field.' + field)) +
-                    '</span><select data-field="' +
-                    field +
-                    '">' +
-                    option('', T('import.notInFile'), found.mapping[field] === undefined) +
-                    found.headings
-                        .map((h, i) => option(i, h, found.mapping[field] === i))
-                        .join('') +
-                    '</select></label>'
-                );
-            })
-            .join('');
         const sample = found.sample.map(r => {
             return [
                 r.name,
                 T('sex.' + r.sex),
-                r.dob || '',
+                r.dob ? r.dob + ' (' + T('precision.' + r.dob_precision) + ')' : '',
                 r.mother,
-                r.code,
+                r.ids.join(', '),
                 T('status.' + r.status)
             ].map(esc);
         });
-        const problems = found.problems.map(p => [p.row, esc(p.name), esc(p.text)]);
+        const rowsOf = list => list.map(p => [p.row, esc(p.name), esc(p.text)]);
         const clean = found.problem_count === 0;
         $('#import-result').innerHTML =
             '<div class="card"><h3 style="margin-top:0">' +
-            esc(T('import.match')) +
+            esc(T('import.analysis')) +
             '</h3>' +
-            '<p class="muted small">' +
+            summaryLines(found) +
+            '</div><h3>' +
+            esc(T('import.match')) +
+            '</h3><p class="muted small">' +
             esc(T('import.matchHelp')) +
-            '</p><div class="grid g3">' +
-            matches +
-            '</div></div><h3>' +
+            '</p>' +
+            table(['import.col.column', 'import.col.field', 'import.col.read'], columnRows(found)) +
+            '<h3>' +
             esc(T('import.sample', { n: found.rows })) +
             '</h3>' +
             table(
@@ -278,11 +327,19 @@ window.RhinoExtraPages = function extraPages(deps) {
                     'import.field.sex',
                     'import.field.dob',
                     'import.field.mother',
-                    'import.field.code',
+                    'import.col.ids',
                     'import.field.status'
                 ],
                 sample
             ) +
+            (found.note_count
+                ? '<h3>' +
+                  esc(T('import.notes', { n: found.note_count })) +
+                  '</h3><p class="muted small">' +
+                  esc(T('import.notesHelp')) +
+                  '</p>' +
+                  table(['import.col.row', 'table.rhino', 'import.col.note'], rowsOf(found.notes))
+                : '') +
             '<h3>' +
             esc(clean ? T('import.clean') : T('import.problems', { n: found.problem_count })) +
             '</h3>' +
@@ -291,7 +348,10 @@ window.RhinoExtraPages = function extraPages(deps) {
                 : '<p class="muted small">' +
                   esc(T('import.problemsHelp')) +
                   '</p>' +
-                  table(['import.col.row', 'table.rhino', 'import.col.problem'], problems)) +
+                  table(
+                      ['import.col.row', 'table.rhino', 'import.col.problem'],
+                      rowsOf(found.problems)
+                  )) +
             '<div class="row end" style="margin-top:14px">' +
             '<button type="button" class="primary" id="import-load"' +
             (clean ? '' : ' disabled') +
@@ -313,7 +373,7 @@ window.RhinoExtraPages = function extraPages(deps) {
         const mapping = {};
         $all('#import-result select').forEach(select => {
             if (select.value !== '') {
-                mapping[select.dataset.field] = Number(select.value);
+                mapping[select.value] = Number(select.dataset.col);
             }
         });
         return mapping;
