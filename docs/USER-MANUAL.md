@@ -18,7 +18,21 @@ The register is one encrypted file. Nothing about rhinos is sent to any other se
 |---|---|
 | May not view rhino reports | Cannot sign in |
 | May view rhino reports | Sees everything; changes nothing |
+| May view, add and change rhino reports | As above, and may review: fetch everything again (**Check all again**) and link, accept or set aside the reports held on the To review page. Does not change rhinos, settings or EarthRanger, and does not see Report quality |
 | Superuser | Sees and changes everything, including Settings |
+
+The rhino reports are the report category `rhino_monitoring` in EarthRanger. In EarthRanger's administration these rights sit in the permission sets the account belongs to.
+
+### Accounts several people use
+
+An account with PIN profiles in EarthRanger (an operations room or a gate, where each person has a profile and a PIN under one shared account) is asked a second question after the password: **Who is signing in?** Choose your own name and give your own PIN, exactly as in EarthRanger.
+
+- The session, the change log and everything done then stand in the name of the person, not of the account.
+- The PINs are read from EarthRanger and compared inside Rhino Manager; they are never sent to the browser and never kept.
+- Five wrong PINs for one name block that name for 15 minutes.
+- The account itself can be chosen too, with the account's own PIN.
+- Such an account cannot sign in while EarthRanger cannot be reached, because the PIN cannot be checked then.
+- This happens by itself for every account that has profiles; nothing needs setting.
 
 Rights are asked from EarthRanger again every few minutes, so a change there takes effect without anything being done here.
 
@@ -198,6 +212,33 @@ Each line is written to the change log with that reason.
 
 Below the held reports: records in the register that contradict themselves or white rhino biology, such as a calf of a mother under five years, calves less than 16 months apart, a death without a mortality record, a calf ID that does not fit mother or year, a rhino due for notching, or one not seen for 90 days. Open the rhino and correct it; the finding goes away by itself.
 
+## 10a. Report quality (superusers)
+
+Every rhino report fetched from EarthRanger is checked, and what was wrong with it is kept against **the person who created it**. The creator is read from the report's history in EarthRanger (the entry that added the report). It is the PIN profile when one was used, and is not always the person named as the reporter. The To review page shows it as **Created by**, in bold when it differs from the reporter.
+
+| Counted towards the score | Listed, not counted |
+|---|---|
+| No rhino recorded | Notch number or ID not in the register, or dates that do not fit it |
+| Position missing or outside the reserve | A duplicate or impossible move |
+| Time in the future | |
+| Observer not recorded (a shared account with no observer chosen) | |
+| The same rhino twice in one report | |
+| A condition score that cannot be read | |
+
+The second column is not counted because the register may be the one at fault, for example an old calf ID that was valid when the report was made.
+
+- **Score**: the share of a person's reports without a counted fault.
+- A fault **stays on the person's record** after the report is corrected in EarthRanger. The page then shows who corrected it and when.
+- Click a name for that person's faulty reports. **Only those still wrong** leaves out the corrected ones. **Download this list (CSV)** gives the list for a meeting or a file.
+- **Note as taken up** records that the report was discussed with the person, with what was said. The note is written to the change log.
+- Choose a period at the top to score a month or a shift cycle.
+
+Limits to know:
+
+- The faults are those the report had when Rhino Manager first saw it. A report corrected in EarthRanger before Rhino Manager ever fetched it shows as clean.
+- The first fetch after updating to 1.3.0 reads every report once to fill this page. Until then the page says how many reports have no creator yet.
+- Reports made before EarthRanger kept a history have no creator.
+
 ## 11. Map
 
 Choose what to show, the rhinos (none chosen means all together) and the period, then **Draw**. **Save picture** saves the map as an image.
@@ -238,6 +279,7 @@ The light next to your name is green when EarthRanger can be reached and red whe
 
 - With a red light you can still view, search, use the map and the statistics, and read the manuals.
 - Nothing can be changed and no new sightings arrive until the light is green again.
+- An account several people use (one that asks for a name and PIN) cannot sign in while the connection is down.
 - If you are not signed in when the connection is down, sign in with the name and password you last used here. That works for a number of days after your last sign-in through EarthRanger (14 unless changed under Settings), and gives viewing only.
 
 ## 11c. What changes EarthRanger
@@ -307,6 +349,8 @@ The folder `demo` holds an invented register (`demo-register.json`) and an inven
 |---|---|
 | The page does not open | Start Rhino Manager again. If it still fails, run `app\run-with-window.cmd` to see its messages |
 | "Could not reach EarthRanger" with a reason | Check the internet connection; then Settings > Test the EarthRanger connection |
+| "That PIN is not right" | Use your own EarthRanger PIN, the one you use in EarthRanger itself. After five wrong tries wait 15 minutes |
+| "EarthRanger does not let Rhino Manager check the PIN" | EarthRanger did not give the profile's PIN. Tell the person who looks after EarthRanger |
 | A form is marked as missing | Settings > EarthRanger: choose the forms that hold sightings |
 | "Rhino Manager answered 502" (or 504) | A gateway between you and the program gave up waiting. From 1.2.1 a fetch carries on and shows its outcome all the same. If it appears elsewhere, try again; if it keeps appearing, the program or the gateway is not running |
 | Sightings all go to review | The register is empty or the notch numbers in the reports do not match it: see the reasons on the To review page. If the rhinos were added after the reports were fetched, press Check all again there |

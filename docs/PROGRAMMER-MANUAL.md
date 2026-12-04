@@ -31,6 +31,7 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 | `app/fieldwork.js`, `app/public/fieldwork-page.js` | The lists of rhinos to notch and to dehorn, and the dehorning records (table `dehorning`, each tied to its `immobilisation`) |
 | `app/notch.js` | Ear-notch patterns by range state, and which numbers each can cut |
 | `app/sightings.js` | Fetching reports, the intake checks, the review list |
+| `app/quality.js`, `app/public/quality-page.js` | The faults of each ER report against the person who created it (table `report_quality`), the scores and the notes |
 | `app/integrity.js` | Checks of the register against itself |
 | `app/erlist.js` | Keeping EarthRanger's rhino dropdown in step, with a confirmed plan |
 | `app/spatial.js` | Map analyses (methods and references in its header) |
@@ -65,7 +66,10 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 Every request is `POST /api/<action>` with a JSON body and the session in `X-Session` (or `Authorization: Bearer <EarthRanger token>` from a program on the same PC).
 
 - Read actions are in `READ` in `core.js`; anyone who may view rhino reports may use them.
-- Change actions are in `WRITE`; superusers only.
+- Review actions are in `REVIEW`; for people who may view, add and change reports of the rhino category (`reviewRhino` from `ER.me()`). A full fetch (`sync` with `full: true`) needs the same right.
+- Change actions are in `WRITE`; superusers only. Reads meant for superusers (the change log, report quality) are there too.
+
+Sign-in has two steps for an account with PIN profiles. `/api/signin` checks the password with EarthRanger, reads `/api/v1.0/user/me/profiles` and, when there are profiles, answers `{ choose, pending, profiles }` without a session. `/api/signin_pin` takes `{ pending, profile, pin }`, compares the PIN with the one EarthRanger gave (never sent to the browser), and opens a session that carries the profile id. Every ER call of that session sends the profile in the `USER-PROFILE` header (`PROFILE_HEADER`), so EarthRanger answers and records as that person. When EarthRanger lists no permissions for the profile itself, those of the account count.
 
 To add one: write the function in the module it belongs to, validate every input with `check.js`, write a change-log line with `db().audit(...)` inside `db().tx(...)` when it changes anything, add it to `READ` or `WRITE`, add its words to the language file, and add a test.
 
@@ -88,6 +92,12 @@ To add one: write the function in the module it belongs to, validate every input
 ### Design review against Dawson (2012)
 
 The tables were reviewed against Dawson, *Relational Databases: Design and Use* (2012). Sound: the many-to-many link between sightings and rhinos (`sighting_rhino`), observers in their own table, age class derived from date of birth. Still to restructure, with a migration: a rhino's status is stored and also implied by its mortality or removal record; held reports repeat report-level facts on every line; deleting a rhino cascades to its records and should be refused while records exist.
+
+### Who created a report, and its faults
+
+`er.events()` asks for the report's history (`include_updates=true`). `historyOf()` in `sightings.js` takes the creator from the `add_event` entry (the oldest entry when there is none) and the last editor from the newest later entry. `storeEvent()` calls `quality.record()` for every report, before anything else, with the problems `inspect(facts, seen, true)` finds; the third argument leaves out the check against the rhino's other sightings. `first_kinds` is written once and never changed; `kinds` follows the report. A report whose counted faults are gone gets `corrected_at` and `corrected_by`. The kinds that count are `COUNTED` in `quality.js`.
+
+The meta value `quality_from` is set by the first fetch that read histories; while it is missing, a fetch reads every report.
 
 ## 6. Language
 
