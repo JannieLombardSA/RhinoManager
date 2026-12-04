@@ -19,6 +19,7 @@ const { Refuse, need, str, num, oneOf, plain, isMissing } = require('./check.js'
 const { ownerOf, addCode, KIND: CODE_KIND } = require('./codes.js');
 const { nowText } = require('./db.js');
 const { t } = require('./text.js');
+const quality = require('./quality.js');
 
 /** Field names that hold a rhino's code in a list of rhinos (new form, and later forms). */
 const CODE_FIELDS = ['Line_2_Ear_Notch_Number', 'll_rhino_id', 'rhino_id'];
@@ -267,7 +268,50 @@ function factsOf(event, form) {
         record_type: str(details.rhinosightingrep_visual || details.sighting_type, 40),
         activity: str(details.rhinosightingrep_activity, 40),
         reported_by: reporter.name || reporter.username || null,
+        created_by: historyOf(event).created_name,
         er_updated: event.updated_at || null
+    };
+}
+
+/**
+ * A person in a report's history, as a name.
+ *
+ * @param {Object|null} user The user of an update.
+ * @returns {{username: (string|null), name: (string|null)}} Username and name.
+ */
+function personOf(user) {
+    const person = user || {};
+    const name = [person.first_name, person.last_name].filter(Boolean).join(' ').trim();
+    return { username: person.username || null, name: name || person.username || null };
+}
+
+/**
+ * Who created a report in EarthRanger and who changed it last, from the report's history
+ * there ("updates"). The creator is whoever made the entry that added the report; that is
+ * the PIN profile when one was used, and is not always the person named as the reporter.
+ *
+ * @param {Object} event An ER event.
+ * @returns {{created_by: (string|null), created_name: (string|null),
+ *     created_at: (string|null), last_by: (string|null), last_name: (string|null),
+ *     last_at: (string|null), edits: number}} The history in short.
+ */
+function historyOf(event) {
+    const updates = (Array.isArray(event.updates) ? event.updates : [])
+        .filter(update => update && update.time)
+        .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+    const first = updates.find(update => update.type === 'add_event') || updates[0] || null;
+    const later = updates.filter(update => update !== first);
+    const last = later.length > 0 ? later[later.length - 1] : null;
+    const creator = personOf(first && first.user);
+    const editor = personOf(last && last.user);
+    return {
+        created_by: creator.username,
+        created_name: creator.name,
+        created_at: first ? localTime(first.time) : null,
+        last_by: editor.username,
+        last_name: editor.name,
+        last_at: last ? localTime(last.time) : null,
+        edits: later.length
     };
 }
 
@@ -283,10 +327,11 @@ function factsOf(event, form) {
 function toReview(facts, code, found) {
     db().run(
         'INSERT INTO sighting_review ' +
-            '(er_serial, er_id, time, lat, lon, location, code_seen, reason, kinds, reported_by) ' +
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+            '(er_serial, er_id, time, lat, lon, location, code_seen, reason, kinds, reported_by, ' +
+            'created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
             'ON CONFLICT(er_serial, code_seen) ' +
-            'DO UPDATE SET reason = excluded.reason, kinds = excluded.kinds, time = excluded.time',
+            'DO UPDATE SET reason = excluded.reason, kinds = excluded.kinds, ' +
+            'time = excluded.time, created_by = excluded.created_by',
         facts.er_serial,
         facts.er_id,
         facts.time,
@@ -296,7 +341,8 @@ function toReview(facts, code, found) {
         code || '',
         found.reasons.join('; '),
         found.kinds.join(','),
-        facts.reported_by
+        facts.reported_by,
+        facts.created_by
     );
 }
 
@@ -447,9 +493,11 @@ function dayOffset(time, days) {
  *
  * @param {Object} facts The report's facts.
  * @param {Array<{code: string, condition: *}>} seen The rhinos as recorded.
+ * @param {boolean} [capture] True to leave out the check against the rhino's other sightings,
+ *     which says nothing about how the report was captured.
  * @returns {{problems: Object[], matched: Object[]}} Problems by code, and the rhinos matched.
  */
-function inspect(facts, seen) {
+function inspect(facts, seen, capture) {
     const problems = [];
     const matched = [];
     const all = seen.map(s => s.code).join(' ');
@@ -486,7 +534,7 @@ function inspect(facts, seen) {
             kind = KIND.CONDITION;
             doubt = t('review.badCondition', { value: rec.condition });
         }
-        if (!doubt && facts.lat !== null && facts.lon !== null) {
+        if (!doubt && !capture && facts.lat !== null && facts.lon !== null) {
             kind = KIND.MOVEMENT;
             doubt = doubtAboutMovement(rhino, facts);
         }
@@ -513,6 +561,8 @@ function storeEvent(event, form) {
     if (!facts.time) {
         return { linked: 0, review: 0, skipped: 'no time' };
     }
+    const seen = rhinosIn(event);
+    quality.record(facts, historyOf(event), inspect(facts, seen, true).problems);
     const have = db().get(
         'SELECT id, er_updated FROM sighting WHERE er_serial = ? OR er_id = ?',
         facts.er_serial,
@@ -526,11 +576,16 @@ function storeEvent(event, form) {
     );
     if (have && have.er_updated && have.er_updated === facts.er_updated && !held) {
         // the same report, unchanged in EarthRanger since it was stored: nothing to add
+        db().run(
+            'UPDATE sighting SET created_by = ? WHERE id = ? AND created_by IS NULL',
+            facts.created_by,
+            have.id
+        );
         return { linked: 0, review: 0, already: 1 };
     }
     // a held report is checked again even when EarthRanger did not change it: the register
     // may have changed since, for example when the rhino it names was added
-    const found = inspect(facts, rhinosIn(event));
+    const found = inspect(facts, seen);
     db().run("DELETE FROM sighting_review WHERE er_serial = ? AND state = 'open'", facts.er_serial);
     const decided = db().get(
         "SELECT 1 FROM sighting_review WHERE er_serial = ? AND state <> 'open'",
@@ -664,7 +719,10 @@ async function fetchAndStore(who, full) {
     const er = erFor(who);
     const wanted = cfg('RHINO_SIGHTING_TYPES');
     const types = (await er.eventTypes()).filter(type => wanted.indexOf(type.value) >= 0);
-    const since = full ? null : db().meta('last_sync_from');
+    // the first fetch after report histories were added reads every report once, so that
+    // each one gets its creator and its faults
+    const everything = full || !db().meta('quality_from');
+    const since = everything ? null : db().meta('last_sync_from');
     const started = new Date(Date.now() - OVERLAP_MS).toISOString();
     const out = {
         events: 0,
@@ -699,6 +757,7 @@ async function fetchAndStore(who, full) {
     db().tx(() => {
         db().setMeta('last_sync', nowText());
         db().setMeta('last_sync_from', started);
+        db().setMeta('quality_from', db().meta('quality_from') || started);
     });
     return out;
 }
@@ -947,8 +1006,8 @@ function linkReviewLine(line, body) {
     if (!sighting) {
         const made = db().run(
             'INSERT INTO sighting (er_serial, er_id, time, lat, lon, location, reported_by, ' +
-                'imported_at) ' +
-                'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                'created_by, imported_at) ' +
+                'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
             line.er_serial,
             line.er_id,
             line.time,
@@ -956,6 +1015,7 @@ function linkReviewLine(line, body) {
             line.lon,
             line.location,
             line.reported_by,
+            line.created_by,
             nowText()
         );
         sighting = { id: Number(made.lastInsertRowid) };
@@ -981,6 +1041,7 @@ module.exports = {
     resolveMany,
     presentIn,
     localTime,
+    historyOf,
     KIND,
     REVIEW_STATE
 };

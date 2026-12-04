@@ -10,6 +10,8 @@
  * WHO MAY DO WHAT (decided by EarthRanger, never by this file)
  *   View the register and sightings: the person's ER account may view rhino reports
  *       (rhino_monitoring), or is a superuser.
+ *   Review reports (fetch everything again, link, accept or set aside held reports): the
+ *       person's ER account may also add and change reports of that category.
  *   Change the register: the person's ER account is a superuser.
  *   Every change in ER is made with the person's own token, so ER can still refuse it.
  *
@@ -47,9 +49,10 @@ const help = require('./help.js');
 const stats = require('./stats.js');
 const importer = require('./import.js');
 const erform = require('./erform.js');
+const quality = require('./quality.js');
 const update = require('./update.js');
 
-const MANAGER_VERSION = '1.2.1';
+const MANAGER_VERSION = '1.3.0';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
@@ -117,6 +120,7 @@ function viewOnly(person) {
         name: person.name,
         superuser: false,
         viewRhino: true,
+        reviewRhino: false,
         offline: true
     };
 }
@@ -147,8 +151,10 @@ const READ = {
         data: {
             user: c.who.user,
             name: c.me.name || c.who.name,
+            account: c.who.account || null,
             superuser: c.me.superuser,
             can_view: true,
+            can_review: c.me.reviewRhino === true,
             can_change: c.me.superuser,
             online: !c.me.offline,
             manager: MANAGER_VERSION,
@@ -193,8 +199,17 @@ const READ = {
         )
     }),
     sync: async (c, body) => ({
-        data: await sightings.syncSightings(c.who, body.full === true && c.me.superuser)
+        data: await sightings.syncSightings(c.who, body.full === true && c.me.reviewRhino === true)
     })
+};
+
+/**
+ * Actions for people who may add and change rhino reports in EarthRanger: deciding on the
+ * reports held for review.
+ */
+const REVIEW = {
+    review_resolve: (c, body) => sightings.resolveReview(c.who, body),
+    review_resolve_many: (c, body) => sightings.resolveMany(c.who, body)
 };
 
 /** Actions only EarthRanger superusers may use. */
@@ -209,8 +224,9 @@ const WRITE = {
     reinstate: (c, body) => register.reinstate(c.who, body),
     change_code: (c, body) => register.changeCode(c.who, body),
     delete: (c, body) => register.deleteRecord(c.who, body),
-    review_resolve: (c, body) => sightings.resolveReview(c.who, body),
-    review_resolve_many: (c, body) => sightings.resolveMany(c.who, body),
+    quality: (c, body) => ({ data: quality.scores(body) }),
+    quality_issues: (c, body) => ({ data: quality.issues(body) }),
+    quality_take_up: (c, body) => quality.takeUp(c.who, body),
     erform_plan: async (c, body) => ({ data: await erform.plan(c.who, body) }),
     erform_create: async (c, body) => {
         const made = await erform.create(c.who, body);
@@ -299,7 +315,8 @@ async function api(action, body, auth) {
     }
     const isRead = Object.prototype.hasOwnProperty.call(READ, action);
     const isWrite = Object.prototype.hasOwnProperty.call(WRITE, action);
-    if (!isRead && !isWrite) {
+    const isReview = Object.prototype.hasOwnProperty.call(REVIEW, action);
+    if (!isRead && !isWrite && !isReview) {
         return answer(400, { error: text.t('err.unknownAction') });
     }
     const who = {
@@ -307,6 +324,7 @@ async function api(action, body, auth) {
         name: auth.name,
         tok: auth.tok,
         prof: auth.prof || null,
+        account: auth.account || null,
         offline: auth.offline === true
     };
     try {
@@ -314,15 +332,18 @@ async function api(action, body, auth) {
         if (!me.superuser && !me.viewRhino) {
             return answer(HTTP.FORBIDDEN, { error: text.t('err.mayNotView') });
         }
-        if (me.offline && (isWrite || NEEDS_ER.indexOf(action) >= 0)) {
+        if (me.offline && (isWrite || isReview || NEEDS_ER.indexOf(action) >= 0)) {
             return answer(HTTP.UNAVAILABLE, { error: text.t('err.offline'), offline: true });
         }
         if (isWrite && !me.superuser) {
             return answer(HTTP.FORBIDDEN, { error: text.t('err.superusersOnly') });
         }
+        if (isReview && !me.reviewRhino) {
+            return answer(HTTP.FORBIDDEN, { error: text.t('err.reviewersOnly') });
+        }
         who.user = me.username || who.user;
         who.name = me.name || who.name;
-        const handler = isRead ? READ[action] : WRITE[action];
+        const handler = READ[action] || REVIEW[action] || WRITE[action];
         const out = await handler({ who, me }, body || {});
         if (isRead && action !== 'sync' && !me.offline) {
             sightings.maybeSync(who);

@@ -17,6 +17,8 @@
  *   /api/health        running or not, and the version (no rhino data)
  *   /api/signin        { username, password } -> { session }; the password goes to
  *                      EarthRanger and is never stored
+ *   /api/signin_pin    { pending, profile, pin } -> { session }; the second step for an
+ *                      account several people share: which person, and their own PIN
  *   /api/signout       {} with the session
  *   /api/stop          stop Rhino Manager (from this PC, with the token in data/stop.token)
  *   /api/setup/...     the setup page's questions (from this PC, before setup only)
@@ -36,7 +38,7 @@ const crypto = require('crypto');
 const core = require('./core.js');
 const text = require('./text.js');
 const offline = require('./offline.js');
-const { cfg } = require('./context.js');
+const { cfg, erFor } = require('./context.js');
 const setupweb = require('./setupweb.js');
 const { signIn: erSignIn } = require('./er.js');
 const { createLogger } = require('./log.js');
@@ -105,7 +107,9 @@ const QUIET_ACTIONS = [
     'er_forms',
     'update_status',
     'release_notes',
-    'er_test'
+    'er_test',
+    'quality',
+    'quality_issues'
 ];
 /** The loopback addresses of this PC, in IPv4, IPv6 and mapped form. */
 const LOCAL_ADDRESSES = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
@@ -148,8 +152,11 @@ const stopToken = crypto.randomBytes(24).toString('hex');
 
 /** Sessions live in memory only: a restart signs everyone out. */
 const sessions = new Map();
-/** Wrong-password counts per username. */
+/** Wrong-password and wrong-PIN counts per username. */
 const signinTries = new Map();
+/** People who gave the right password of a shared account and still have to give their PIN. */
+const pendingPins = new Map();
+const PENDING_PIN_MS = 10 * 60000;
 
 /**
  * Read data/settings.json.
@@ -261,6 +268,11 @@ function sweep() {
             signinTries.delete(user);
         }
     });
+    pendingPins.forEach((pending, key) => {
+        if (Date.now() - pending.at > PENDING_PIN_MS) {
+            pendingPins.delete(key);
+        }
+    });
 }
 
 /* ---------- signing in with EarthRanger ---------- */
@@ -332,16 +344,51 @@ async function signIn(body) {
         return reply(HTTP.UNAUTHORISED, text.t('err.wrongPassword'));
     }
     signinTries.delete(user);
-    const sid = newSession({ user, name: user, tok: outcome.token });
+    let shared = { pin: null, profiles: [] };
+    try {
+        shared = await erFor({ tok: outcome.token }).pinProfiles();
+    } catch (err) {
+        log.warn('could not ask EarthRanger for the PIN profiles', err.message);
+        return reply(HTTP.BAD_GATEWAY, text.t('err.erNoAnswer', { reason: err.message }));
+    }
+    if (shared.profiles.length > 0) {
+        // an account several people share: who is it? Never usable while ER is unreachable
+        offline.forgetUser(user);
+        return askForPin(user, outcome.token, shared);
+    }
+    return openSession({ user, name: user, tok: outcome.token }, password);
+}
+
+/**
+ * Open a session for a person EarthRanger accepted, when their rights allow it.
+ *
+ * @param {Object} person { user, name, tok } and, on a PIN profile, prof and account.
+ * @param {string|null} password The password, to allow viewing while EarthRanger is
+ *     unreachable; null for a PIN profile, which never signs in offline.
+ * @returns {Promise<{status: number, body: Object}>} The answer.
+ */
+async function openSession(person, password) {
+    const sid = newSession(person);
     const me = await core.api('me', {}, Object.assign({ sid }, sessions.get(sid)));
     if (!me.body.ok) {
         endSession(sid);
-        log.warn('sign-in refused by rights', { user, reason: me.body.error });
+        log.warn('sign-in refused by rights', { user: person.user, reason: me.body.error });
         return me;
     }
-    sessions.get(sid).name = me.body.data.name || user;
-    offline.remember(user, password, me.body.data);
-    log.info('signed in', { user, superuser: me.body.data.superuser });
+    if (person.prof && String(me.body.data.user).toLowerCase() !== person.user.toLowerCase()) {
+        endSession(sid);
+        log.warn('EarthRanger did not answer as the profile', person.user);
+        return reply(HTTP.FORBIDDEN, text.t('err.profileRefused', { name: person.name }));
+    }
+    sessions.get(sid).name = me.body.data.name || person.name || person.user;
+    if (password) {
+        offline.remember(person.user, password, me.body.data);
+    }
+    log.info('signed in', {
+        user: person.user,
+        account: person.account || undefined,
+        superuser: me.body.data.superuser
+    });
     const answer = {
         ok: true,
         session: sid,
@@ -349,6 +396,94 @@ async function signIn(body) {
         idle_minutes: settings.SESSION_IDLE_MINUTES
     };
     return { status: HTTP.OK, body: answer };
+}
+
+/**
+ * The password of a shared account was right: ask which person it is, and their PIN.
+ *
+ * @param {string} user The account's username.
+ * @param {string} tok The account's token.
+ * @param {{pin: (string|null), profiles: Object[]}} shared The account's PIN and profiles.
+ * @returns {{status: number, body: Object}} The list of people to choose from.
+ */
+function askForPin(user, tok, shared) {
+    const key = crypto.randomBytes(24).toString('base64url');
+    const own = { id: '', username: user, name: text.t('label.mainAccount'), pin: shared.pin };
+    const choices = [own].concat(shared.profiles);
+    pendingPins.set(key, { at: Date.now(), user, tok, choices });
+    return {
+        status: HTTP.OK,
+        body: {
+            ok: true,
+            choose: true,
+            pending: key,
+            account: user,
+            profiles: choices.map(c => ({ id: c.id, name: c.name, pin: c.pin !== null }))
+        }
+    };
+}
+
+/**
+ * True when two PINs are the same, compared without giving away where they differ.
+ *
+ * @param {string} given The PIN typed.
+ * @param {string} right The PIN in EarthRanger.
+ * @returns {boolean} Whether they match.
+ */
+function samePin(given, right) {
+    const a = crypto.createHash('sha256').update(String(given)).digest();
+    const b = crypto.createHash('sha256').update(String(right)).digest();
+    return crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * Handle /api/signin_pin: the second step for a shared account.
+ *
+ * @param {Object} body { pending, profile, pin }.
+ * @returns {Promise<{status: number, body: Object}>} The answer.
+ */
+async function signInWithPin(body) {
+    const pending = pendingPins.get(String(body.pending || ''));
+    if (!pending || Date.now() - pending.at > PENDING_PIN_MS) {
+        return reply(HTTP.UNAUTHORISED, text.t('err.pinTooLate'));
+    }
+    const choice = pending.choices.find(c => c.id === String(body.profile || ''));
+    if (!choice) {
+        return reply(HTTP.BAD_REQUEST, text.t('err.chooseProfile'));
+    }
+    const triesKey = pending.user + '/' + (choice.username || choice.id);
+    if (isBlocked(triesKey)) {
+        return reply(
+            HTTP.TOO_MANY,
+            text.t('err.tooManyPins', { minutes: settings.SIGNIN_BLOCK_MINUTES })
+        );
+    }
+    if (choice.pin === undefined) {
+        return reply(HTTP.FORBIDDEN, text.t('err.pinUnknown', { name: choice.name }));
+    }
+    if (choice.pin !== null && !samePin(String(body.pin || '').trim(), choice.pin)) {
+        countWrongPassword(triesKey);
+        log.warn('wrong PIN', { account: pending.user, profile: choice.username });
+        return reply(HTTP.UNAUTHORISED, text.t('err.wrongPin', { name: choice.name }));
+    }
+    signinTries.delete(triesKey);
+    pendingPins.delete(String(body.pending));
+    if (!choice.id) {
+        return openSession(
+            { user: pending.user, name: pending.user, tok: pending.tok, account: pending.user },
+            null
+        );
+    }
+    return openSession(
+        {
+            user: choice.username,
+            name: choice.name,
+            tok: pending.tok,
+            prof: choice.id,
+            account: pending.user
+        },
+        null
+    );
 }
 
 /**
@@ -684,6 +819,9 @@ async function setupRequest(req, route, body) {
 async function handleApi(req, route, body) {
     if (route === '/api/signin') {
         return signIn(body);
+    }
+    if (route === '/api/signin_pin') {
+        return signInWithPin(body);
     }
     const who = caller(req, body);
     if (route === '/api/signout') {

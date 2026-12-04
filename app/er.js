@@ -21,6 +21,8 @@ const HTTP = { UNAUTHORISED: 401, FORBIDDEN: 403, REDIRECT: 300 };
 const HTTP_BAD_REQUEST = 400;
 /** 200 pages of 100: up to 20,000 reports per form in one fetch. */
 const MAX_EVENT_PAGES = 200;
+/** The ER report category of rhino reports; a person's rights to it decide what they may do. */
+const RHINO_CATEGORY = 'rhino_monitoring';
 
 /** A refusal or failure from EarthRanger. `status` is the HTTP status, 0 when unreachable. */
 class ERError extends Error {
@@ -32,6 +34,16 @@ class ERError extends Error {
         super(message);
         this.status = status || 0;
     }
+}
+
+/**
+ * A person's first and last name as one name.
+ *
+ * @param {Object} person An ER user.
+ * @returns {string} The name; empty when ER has none.
+ */
+function fullName(person) {
+    return [person.first_name, person.last_name].filter(Boolean).join(' ').trim();
 }
 
 /** One person's connection to EarthRanger. */
@@ -225,20 +237,78 @@ class ER {
     /**
      * Who is signed in, and what EarthRanger lets them do.
      *
+     * Three levels: view the register (may view the rhino report category), review reports
+     * (may also add and change reports of that category) and superuser. A person on a PIN
+     * profile is named as the profile; when EarthRanger lists no permissions for the profile
+     * itself, those of the account it belongs to count, as in EarthRanger.
+     *
      * @returns {Promise<{username: string, name: string, superuser: boolean,
-     *     viewRhino: boolean, perms: Object}>} The person's rights.
+     *     viewRhino: boolean, reviewRhino: boolean, perms: Object}>} The person's rights.
      */
     async me() {
         const user = (await this.get('/api/v1.0/user/me')) || {};
-        const perms = user.permissions || {};
-        const superuser = user.is_superuser === true;
-        const rhinoPerms = Array.isArray(perms.rhino_monitoring) ? perms.rhino_monitoring : [];
+        let holder = user;
+        if (this.profile && Object.keys(user.permissions || {}).length === 0) {
+            holder = (await this.account().get('/api/v1.0/user/me')) || {};
+        }
+        const perms = holder.permissions || {};
+        const superuser = holder.is_superuser === true;
+        const rhinoPerms = Array.isArray(perms[RHINO_CATEGORY]) ? perms[RHINO_CATEGORY] : [];
+        const may = right => rhinoPerms.indexOf(right) >= 0;
         return {
             username: user.username || '',
-            name: [user.first_name, user.last_name].filter(Boolean).join(' ').trim(),
+            name: fullName(user),
             superuser,
-            viewRhino: superuser || rhinoPerms.indexOf('view') >= 0,
+            viewRhino: superuser || may('view'),
+            reviewRhino: superuser || (may('view') && may('add') && may('change')),
             perms
+        };
+    }
+
+    /**
+     * The same connection without the PIN profile: the account itself.
+     *
+     * @returns {ER} The connection of the account.
+     */
+    account() {
+        return new ER({
+            base: this.base,
+            token: this.token,
+            allowHttp: true,
+            fetchImpl: this.fetch
+        });
+    }
+
+    /**
+     * The PIN profiles of the account signed in, and the account's own PIN. Accounts that
+     * several people share (an operations room, a gate) have profiles; most have none.
+     *
+     * @returns {Promise<{pin: (string|null), profiles: Object[]}>} Each profile with id,
+     *     username, name and pin (null when it has none; undefined when ER does not say).
+     */
+    async pinProfiles() {
+        const own = (await this.get('/api/v1.0/user/me')) || {};
+        let list = [];
+        try {
+            const answer = await this.get('/api/v1.0/user/me/profiles');
+            list = Array.isArray(answer) ? answer : (answer && answer.results) || [];
+        } catch (err) {
+            if (!(err instanceof ERError) || err.status === 0) {
+                throw err;
+            }
+        }
+        const pinOf = person =>
+            person.pin === null || person.pin === '' ? null : person.pin && String(person.pin);
+        return {
+            pin: pinOf(own) || null,
+            profiles: list
+                .map(p => ({
+                    id: String(p.id),
+                    username: p.username || '',
+                    name: fullName(p) || p.username,
+                    pin: 'pin' in p ? pinOf(p) : undefined
+                }))
+                .sort((a, b) => a.name.localeCompare(b.name))
         };
     }
 
@@ -331,7 +401,8 @@ class ER {
         let apiPath =
             '/api/v1.0/activity/events/?event_type=' +
             encodeURIComponent(typeId) +
-            '&page_size=100&include_details=true&include_notes=true&include_related_events=false';
+            '&page_size=100&include_details=true&include_notes=true&include_updates=true' +
+            '&include_related_events=false';
         if (updatedSince) {
             apiPath += '&updated_since=' + encodeURIComponent(updatedSince);
         }

@@ -26,7 +26,7 @@ const zlib = require('zlib');
 const { t } = require('./text.js');
 const { SILENT } = require('./log.js');
 
-const DB_VERSION = '1.2.1';
+const DB_VERSION = '1.3.0';
 const SCHEMA_VERSION = 1;
 /** First bytes of every encrypted file, so a wrong file is recognised before decrypting. */
 const MAGIC = Buffer.from('RHINOMGR01');
@@ -233,6 +233,8 @@ CREATE TABLE sighting (
   record_type TEXT,
   activity TEXT,
   reported_by TEXT,
+  -- who created the report in EarthRanger, from its history there
+  created_by TEXT,
   er_updated TEXT,
   imported_at TEXT NOT NULL
 );
@@ -265,12 +267,40 @@ CREATE TABLE sighting_review (
   -- the kinds of fault, comma-separated (see KIND in sightings.js)
   kinds TEXT,
   reported_by TEXT,
+  -- who created the report in EarthRanger, from its history there
+  created_by TEXT,
   state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open','resolved','ignored')),
   resolved_by TEXT,
   resolved_at TEXT,
   resolution TEXT,
   UNIQUE (er_serial, code_seen)
 );
+-- what was wrong with each ER report, against the person who created it (see quality.js)
+CREATE TABLE report_quality (
+  er_serial INTEGER PRIMARY KEY,
+  er_id TEXT,
+  er_form TEXT,
+  time TEXT NOT NULL,
+  created_at TEXT,
+  -- ER username and name of the person who created the report
+  created_by TEXT,
+  created_name TEXT,
+  reported_by TEXT,
+  -- the faults now, and when first seen, comma-separated (see KIND in sightings.js)
+  kinds TEXT NOT NULL DEFAULT '',
+  detail TEXT,
+  first_kinds TEXT NOT NULL DEFAULT '',
+  first_detail TEXT,
+  first_seen TEXT NOT NULL,
+  -- changes made to the report in EarthRanger after it was created
+  edits INTEGER,
+  corrected_at TEXT,
+  corrected_by TEXT,
+  taken_up_at TEXT,
+  taken_up_by TEXT,
+  taken_up_note TEXT
+);
+CREATE INDEX report_quality_creator ON report_quality(created_by);
 -- people who have signed in through EarthRanger, so they can view the register while
 -- EarthRanger cannot be reached; the verifier is a salted scrypt hash, never a password
 CREATE TABLE known_user (
@@ -334,6 +364,7 @@ const TABLES = [
     'sighting_rhino',
     'sighting_observer',
     'sighting_review',
+    'report_quality',
     'known_user',
     'er_change',
     'audit'
