@@ -442,8 +442,101 @@ function sightingReport(serial, how) {
         event_details: {
             Rhino_Details: code ? [{ Line_2_Ear_Notch_Number: code }] : []
         },
-        reported_by: { name: 'Tester' }
+        reported_by: { name: 'Tester' },
+        updates: [
+            {
+                type: 'add_event',
+                time: new Date(INTAKE_BASE + how.minutes * MS_PER_MINUTE).toISOString(),
+                user: { username: 'kim', first_name: 'Kim', last_name: 'Capturer' }
+            }
+        ].concat(how.updates || [])
     };
+}
+
+/**
+ * Checks of the report quality record: every report's faults are kept against the person
+ * who created it in EarthRanger, also after the report is corrected.
+ *
+ * @param {Object} people Callers.
+ * @returns {Promise<void>} Done.
+ */
+async function testQuality(people) {
+    const { jan, sam } = people;
+    check('viewer may not read report quality', (await sam('quality')).status === 403);
+    let kim = (await jan('quality')).j.data.people.find(p => p.created_by === 'kim');
+    check('reports counted against their creator', kim && kim.reports === 6, kim);
+    check('two reports with a fault of capture', kim && kim.faulty === 2 && kim.open === 2, kim);
+    check('score is the share without a fault', kim && kim.score === 67, kim);
+    check('unknown notch number listed, not counted', kim && kim.kinds.code === 1, kim);
+    const fixed = {
+        type: 'update_event',
+        time: new Date().toISOString(),
+        user: { username: 'jan', first_name: 'Jan', last_name: 'Tester' }
+    };
+    await addEvent(
+        Object.assign(
+            sightingReport(999105, { minutes: 700, lat: -22.47, lon: 28.5, updates: [fixed] }),
+            { updated_at: 'later' }
+        )
+    );
+    await jan('sync');
+    kim = (await jan('quality')).j.data.people.find(p => p.created_by === 'kim');
+    check('a corrected report stays on record', kim.faulty === 2 && kim.corrected === 1, kim);
+    const issues = (await jan('quality_issues', { created_by: 'kim' })).j.data;
+    const line = issues.find(x => x.er_serial === 999105);
+    check('who corrected it is kept', line && line.corrected_by === 'Jan Tester', line);
+    const review = (await jan('review')).j.data.find(x => x.er_serial === 999104);
+    check('held report shows who created it', review && review.created_by === 'Kim Capturer');
+    const noted = await jan('quality_take_up', { er_serial: 999104, note: 'Spoken to Kim' });
+    check('fault noted as taken up', noted.j.ok && noted.j.data.taken_up_by, noted.j);
+}
+
+/**
+ * Checks of an account several people share: the person's own PIN is asked for, the session
+ * stands in that person's name, and the right to review reports comes from EarthRanger.
+ *
+ * @param {Object} people Callers.
+ * @returns {Promise<void>} Done.
+ */
+async function testSharedAccount(people) {
+    const first = await post('/api/signin', { username: 'ops', password: 'pw' });
+    check(
+        'shared account gets no session before the PIN',
+        first.j.ok && first.j.choose === true && !first.j.session,
+        first.j
+    );
+    const names = (first.j.profiles || []).map(p => p.name);
+    check('the profiles are offered by name, never with a PIN', names.indexOf('Thabo Tau') >= 0);
+    check('no PIN leaves the program', JSON.stringify(first.j).indexOf('2468') < 0);
+    const pending = first.j.pending;
+    const wrong = await post('/api/signin_pin', { pending, profile: 'p-thabo', pin: '0000' });
+    check('wrong PIN refused', wrong.status === 401 && !wrong.j.session, wrong.j);
+    const right = await post('/api/signin_pin', { pending, profile: 'p-thabo', pin: '2468' });
+    check('right PIN signs in', right.j.ok && Boolean(right.j.session), right.j);
+    const me = right.j.me || {};
+    check('the session stands in the name of the person', me.user === 'ThaboT', me);
+    check('the account is kept with it', me.account === 'ops', me);
+    check('may review, is no superuser', me.can_review === true && me.superuser === false, me);
+    const again = await post('/api/signin_pin', { pending, profile: 'p-thabo', pin: '2468' });
+    check('a PIN step cannot be used twice', again.status === 401);
+    const thabo = (action, body) => post('/api/' + action, body, { 'X-Session': right.j.session });
+    const held = (await thabo('review')).j.data.find(x => x.er_serial === 999104);
+    const aside = await thabo('review_resolve', {
+        id: held && held.id,
+        decision: 'ignore',
+        reason: 'testing'
+    });
+    check('a person who may change rhino reports may review', aside.j.ok, aside.j);
+    check('but may not change the register', (await thabo('add', { name: 'X' })).status === 403);
+    check('and may check all again', (await thabo('sync', { full: true })).j.ok);
+    const viewer = await people.sam('review_resolve', { id: 1, decision: 'ignore' });
+    check('viewer may not review', viewer.status === 403, viewer.j);
+    const log = (await people.jan('audit', { limit: 20 })).j.data.lines;
+    check(
+        'the change log names the person, not the account',
+        log.some(x => x.user_name === 'ThaboT'),
+        log.map(x => x.user_name)
+    );
 }
 
 /**
@@ -1619,6 +1712,8 @@ async function main(seedFile) {
         await testChanges(people);
         await testSightings(people);
         await testIntake(people);
+        await testQuality(people);
+        await testSharedAccount(people);
         await testSettingsAndChecks(people);
         await testSpatial(people);
         await testBulkAndHelp(people);

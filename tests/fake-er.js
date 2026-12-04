@@ -3,8 +3,9 @@
  * A pretend EarthRanger for testing Rhino Manager without touching the real one.
  *
  * Users (password "pw" for all): jan is a superuser, sam may view rhino reports, joe has no
- * rhino rights. Test-only addresses: /test/log shows every call and the dropdown;
- * /test/add_event adds a report.
+ * rhino rights, and ops is an account several people share: it may add and change rhino
+ * reports, has a PIN of its own and one PIN profile (Thabo Tau). Test-only addresses:
+ * /test/log shows every call and the dropdown; /test/add_event adds a report.
  *
  * Usage: PORT=9911 node tests/fake-er.js
  *
@@ -28,6 +29,14 @@ const USERS = {
         is_superuser: false,
         permissions: { rhino_monitoring: ['view'] }
     },
+    ops: {
+        username: 'ops',
+        first_name: 'Operations Room',
+        last_name: '',
+        is_superuser: false,
+        pin: '1111',
+        permissions: { rhino_monitoring: ['view', 'add', 'change'] }
+    },
     joe: {
         username: 'joe',
         first_name: 'Joe',
@@ -35,6 +44,20 @@ const USERS = {
         is_superuser: false,
         permissions: {}
     }
+};
+/** The PIN profiles of the shared account. A profile has no permissions of its own. */
+const PROFILES = {
+    ops: [
+        {
+            id: 'p-thabo',
+            username: 'ThaboT',
+            first_name: 'Thabo',
+            last_name: 'Tau',
+            pin: '2468',
+            is_superuser: false,
+            permissions: {}
+        }
+    ]
 };
 const TYPES = [
     { id: 'et-new', value: 'rhino_sighting' },
@@ -190,7 +213,10 @@ function answer(req, res, body) {
         // like the live EarthRanger: "me" without the closing slash, as the LL gateway calls it
         send(res, 400, { status: { code: 400, detail: 'Bad request' } });
     } else if (route === '/api/v1.0/user/me') {
-        send(res, 200, { data: me });
+        const profile = (PROFILES[user] || []).find(p => p.id === req.headers['user-profile']);
+        send(res, 200, { data: profile || me });
+    } else if (route === '/api/v1.0/user/me/profiles') {
+        send(res, 200, { data: PROFILES[user] || [] });
     } else if (route.indexOf('/api/v1.0/choices/') === 0) {
         choicesCall({ req, res, url, body, me });
     } else if (route === '/api/v2.0/activity/eventtypes/' && req.method === 'POST') {
