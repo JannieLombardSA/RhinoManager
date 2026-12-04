@@ -2,6 +2,10 @@
 
 Versions are numbered major.minor.patch. The first number changes when a register must be converted or the way of working changes; the second when features are added; the third for fixes.
 
+## 1.2.1
+
+- A fetch or **Check all again** no longer ends in "Rhino Manager answered 502" when the app is reached through a gateway. A gateway gives up on a request that takes long, while the program works on; the page now follows the program's own progress to the end and shows the real outcome.
+
 ## 1.2.0
 
 - **Statistics** rebuilt. Choose a period with one click and see it in pictures: how often each rhino was seen (those not seen in red), reports per month, the time of day, who recorded, the places named most often and why reports are held, with the period summed up in a few sentences at the top. The full tables are still there, folded away at the bottom.
