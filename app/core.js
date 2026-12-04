@@ -49,7 +49,7 @@ const importer = require('./import.js');
 const erform = require('./erform.js');
 const update = require('./update.js');
 
-const MANAGER_VERSION = '1.1.0';
+const MANAGER_VERSION = '1.2.0';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
@@ -151,7 +151,8 @@ const READ = {
             can_view: true,
             can_change: c.me.superuser,
             online: !c.me.offline,
-            manager: MANAGER_VERSION
+            manager: MANAGER_VERSION,
+            tz_hours: Number(cfg('TZ_OFFSET_HOURS')) || 0
         }
     }),
     summary: () => ({ data: register.summary() }),

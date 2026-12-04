@@ -13,6 +13,9 @@ const { KIND } = require('./sightings.js');
 
 const MAX_ROWS = 500;
 
+const HOURS_PER_DAY = 24;
+const MAX_PLACES = 12;
+
 /**
  * The period asked for, as SQL conditions on a time column.
  *
@@ -217,6 +220,50 @@ function heldByKind(query) {
 }
 
 /**
+ * Accepted reports by hour of the day, at the reserve's own time.
+ *
+ * @param {Object} query from and to.
+ * @returns {number[]} Twenty-four counts, midnight first.
+ */
+function byHour(query) {
+    const seen = period(query, 'time');
+    const hours = new Array(HOURS_PER_DAY).fill(0);
+    db()
+        .all(
+            'SELECT CAST(substr(time, 12, 2) AS INTEGER) AS hour, COUNT(*) AS n FROM sighting ' +
+                'WHERE id IN (SELECT sighting_id FROM sighting_rhino)' +
+                seen.sql +
+                ' GROUP BY hour',
+            ...seen.args
+        )
+        .forEach(row => {
+            if (row.hour >= 0 && row.hour < HOURS_PER_DAY) {
+                hours[row.hour] = row.n;
+            }
+        });
+    return hours;
+}
+
+/**
+ * The places named most often in accepted reports.
+ *
+ * @param {Object} query from and to.
+ * @returns {{place: string, sightings: number}[]} The busiest places first.
+ */
+function byPlace(query) {
+    const seen = period(query, 'time');
+    return db().all(
+        'SELECT TRIM(location) AS place, COUNT(*) AS sightings FROM sighting ' +
+            "WHERE location IS NOT NULL AND TRIM(location) <> '' " +
+            'AND id IN (SELECT sighting_id FROM sighting_rhino)' +
+            seen.sql +
+            ' GROUP BY LOWER(TRIM(location)) ORDER BY sightings DESC LIMIT ' +
+            MAX_PLACES,
+        ...seen.args
+    );
+}
+
+/**
  * All the statistics for a period.
  *
  * @param {Object} query from and to, yyyy-mm-dd, both optional.
@@ -237,7 +284,9 @@ function summary(query) {
         observers,
         months,
         rhinos: byRhino(q),
-        held: heldByKind(q)
+        held: heldByKind(q),
+        hours: byHour(q),
+        places: byPlace(q)
     };
 }
 
