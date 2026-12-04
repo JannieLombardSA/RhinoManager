@@ -75,7 +75,7 @@ let syncing = null;
 /** Share of the progress bar for fetching; the rest is for storing and finishing. */
 const FETCH_SHARE = 85;
 /** What the fetch is doing right now, for the progress pop-up. */
-const progress = { running: false, percent: 0, step: '', error: null, result: null };
+const progress = { running: false, percent: 0, step: '', error: null, result: null, runs: 0 };
 
 /**
  * Note what the fetch is doing.
@@ -631,7 +631,9 @@ function saveSighting(facts, matched, present) {
  */
 function syncSightings(who, full) {
     if (!syncing) {
+        // runs counts the fetches started, so a page can tell a new outcome from an old one
         Object.assign(progress, { running: true, error: null, result: null });
+        progress.runs += 1;
         setProgress(2, t('progress.forms'));
         syncing = fetchAndStore(who, full)
             .then(result => {
