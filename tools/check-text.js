@@ -75,6 +75,7 @@ const SETTINGS = [
     'RHINO_MORTALITY_EVENT_TYPE',
     'RHINO_ER_CHOICE_FIELD',
     'NOTCH_FROM_CLASS',
+    'NOTCH_PATTERN',
     'CALF_CODE_PATTERN',
     'RHINO_MAX_KMH',
     'UPDATE_URL',
@@ -174,7 +175,22 @@ const BUILT_KEYS = {
         'death_date',
         'death_cause',
         'origin',
-        'notes'
+        'notes',
+        'presumed',
+        'in_population',
+        'dob_accuracy',
+        'species'
+    ],
+    'ui.import.dob.': ['day', 'month', 'year', 'estimate', 'none'],
+    'ui.species.': ['white', 'black'],
+    'ui.notchPattern.': [
+        'botswana',
+        'kruger',
+        'kwazulu_natal',
+        'eastern_cape',
+        'kenya',
+        'namibia',
+        'zimbabwe'
     ],
     'import.bad.': [
         'dob',
