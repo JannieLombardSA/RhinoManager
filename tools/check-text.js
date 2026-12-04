@@ -179,7 +179,21 @@ const BUILT_KEYS = {
         'presumed',
         'in_population',
         'dob_accuracy',
+        'dob_recorded',
         'species'
+    ],
+    'import.group.': [
+        'oldId',
+        'ownId',
+        'noId',
+        'calfIdTaken',
+        'motherOutside',
+        'deathFromNotes',
+        'deadFromNotes',
+        'noDeathDate',
+        'orphan',
+        'notchMisfit',
+        'dobFromRecorded'
     ],
     'ui.import.dob.': ['day', 'month', 'year', 'estimate', 'none'],
     'ui.species.': ['white', 'black'],
