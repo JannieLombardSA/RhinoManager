@@ -1,0 +1,306 @@
+'use strict';
+/**
+ * Check the language file against the code.
+ *
+ * Fails when the code uses a key the language file does not have, or when the language file
+ * has a key nothing uses. Keys built at run time (such as "status." + status) are listed in
+ * BUILT_KEYS with every value they can take.
+ *
+ * Usage: node tools/check-text.js
+ *
+ * @module check-text
+ */
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const LANG_FILE = path.join(ROOT, 'app', 'lang', 'en-GB.json');
+const SERVER_FILES = [
+    'db.js',
+    'er.js',
+    'check.js',
+    'codes.js',
+    'erlist.js',
+    'sightings.js',
+    'register.js',
+    'core.js',
+    'seed.js',
+    'cli.js',
+    'server.js',
+    'setupweb.js',
+    'shortcuts.js',
+    'launch.js',
+    'boundary.js',
+    'ercheck.js',
+    'integrity.js',
+    'settings.js',
+    'spatial.js',
+    'help.js',
+    'erform.js',
+    'offline.js',
+    'stats.js',
+    'sheet.js',
+    'import.js',
+    'update.js',
+    'apply-update.js',
+    'zip.js',
+    'text.js'
+];
+const PAGE_FILES = [
+    'public/app.js',
+    'public/index.html',
+    'public/setup.js',
+    'public/setup.html',
+    'public/boundary-view.js',
+    'public/map-page.js',
+    'public/help-page.js',
+    'public/stats-page.js',
+    'public/form-page.js'
+];
+const SERVER_KEY =
+    /['"]((?:err|warn|info|label|field|review|report|status|cli|setup|boundary|progress|check|spatial|settings|integrity|update|import|erform)(?:\.[A-Za-z_]+)+)['"]/g;
+const PAGE_KEY = /['"]([a-z]+[A-Za-z]*(?:\.[A-Za-z_]+)+)['"]/g;
+const PAGE_ATTR = /data-t(?:-placeholder)?="([^"]+)"/g;
+/** The settings a superuser may change. */
+const SETTINGS = [
+    'RESERVE_NAME',
+    'TZ_OFFSET_HOURS',
+    'LANGUAGE',
+    'RHINO_BACKUP_FOLDER',
+    'RHINO_BACKUP_HOUR',
+    'RHINO_BACKUP_KEEP',
+    'RHINO_SYNC_MINUTES',
+    'SESSION_IDLE_MINUTES',
+    'RHINO_SIGHTING_TYPES',
+    'RHINO_MORTALITY_EVENT_TYPE',
+    'RHINO_ER_CHOICE_FIELD',
+    'NOTCH_FROM_CLASS',
+    'CALF_CODE_PATTERN',
+    'RHINO_MAX_KMH',
+    'UPDATE_URL',
+    'RHINO_ONBEHALF_ACCOUNTS',
+    'RHINO_PRESENT_LABEL',
+    'RHINO_PLUGIN_BREPP',
+    'OFFLINE_DAYS',
+    'EMBED_ORIGINS'
+];
+/** Families of keys whose last part is chosen at run time. */
+const BUILT_KEYS = {
+    'status.': ['alive', 'dead', 'presumed_dead', 'removed'],
+    'ui.status.': ['alive', 'dead', 'presumed_dead', 'removed'],
+    'ui.sex.': ['M', 'F', 'U'],
+    'ui.class.': ['A', 'B', 'C', 'D', 'E', 'F'],
+    'ui.cause.': [
+        'pending',
+        'natural',
+        'poaching',
+        'fighting',
+        'disease',
+        'accident',
+        'management',
+        'unknown'
+    ],
+    'ui.precision.': ['day', 'month', 'year', 'estimate'],
+    'ui.origin.': ['born', 'introduced', 'unknown'],
+    'ui.codeKind.': ['notch', 'calf', 'legacy'],
+    'ui.removal.': ['translocation', 'sale', 'return', 'other'],
+    'ui.plan.': ['add', 'set', 'off'],
+    'ui.search.group.': ['rhinos', 'sightings', 'mortalities', 'review', 'log'],
+    'ui.search.why.': ['oldCode', 'nameClose', 'mother'],
+    'field.': ['from', 'to'],
+    'settings.err.': SETTINGS,
+    'ui.settings.f.': SETTINGS,
+    'ui.settings.h.': SETTINGS,
+    'ui.integrity.level.': ['error', 'check'],
+    'ui.map.mode.': ['points', 'heat', 'range', 'association', 'use'],
+    'ui.map.method.': ['points', 'heat', 'range', 'association', 'use'],
+    'ui.map.opt.': ['smoothing', 'cell'],
+    'ui.map.optHelp.': ['smoothing', 'cell'],
+    'ui.map.warn.': ['tooFew', 'fewLocations'],
+    'ui.map.col.': [
+        'rhino',
+        'n',
+        'mcp100',
+        'mcp95',
+        'kde95',
+        'kde50',
+        'h',
+        'a',
+        'b',
+        'ba',
+        'together',
+        'apart',
+        'onlyA',
+        'onlyB',
+        'sri'
+    ],
+    'ui.tour.': [
+        'welcome',
+        'import',
+        'stats',
+        'light',
+        'figures',
+        'search',
+        'animals',
+        'family',
+        'sightings',
+        'map',
+        'review',
+        'bulk',
+        'log',
+        'erlist',
+        'settings',
+        'help'
+    ].flatMap(name => [name + '.title', name + '.text']),
+    'ui.stats.kind.': [
+        'no_rhino',
+        'position',
+        'time',
+        'observer',
+        'code',
+        'twice',
+        'condition',
+        'movement',
+        'other'
+    ],
+    'ui.brepp.story.': ['one', 'two', 'three', 'four'],
+    'ui.import.field.': [
+        'name',
+        'sex',
+        'dob',
+        'mother',
+        'code',
+        'status',
+        'death_date',
+        'death_cause',
+        'origin',
+        'notes'
+    ],
+    'import.bad.': [
+        'dob',
+        'death',
+        'sex',
+        'noName',
+        'dobFuture',
+        'deathBeforeBirth',
+        'ownMother',
+        'motherMale',
+        'nameTwice',
+        'nameExists',
+        'codeTwice',
+        'codeExists'
+    ],
+    'erform.choice.rm_sighting_type.': ['visual', 'spoor', 'camera_trap', 'heard'],
+    'erform.choice.rm_activity.': [
+        'resting',
+        'feeding',
+        'moving',
+        'drinking',
+        'wallowing',
+        'other'
+    ],
+    'erform.choice.rm_condition.': [
+        'one',
+        'onepointfive',
+        'two',
+        'twopointfive',
+        'three',
+        'threepointfive',
+        'four',
+        'fourpointfive',
+        'five'
+    ],
+    'ui.erform.f.': ['place', 'activity', 'body_condition'],
+    'ui.setup.zone.': ['0', '1', '2', '3', '4'],
+    'ui.setup.language.': ['en-GB']
+};
+/**
+ * Strings in the code that look like keys but are not: file names, CSS selectors, the
+ * blank table header and the example in the page's own comment.
+ */
+const NOT_KEYS = [
+    'settings.json',
+    'logo.png',
+    'emblem.png',
+    'favicon.png',
+    'boundary-view.js',
+    'map-page.js',
+    'help-page.js',
+    'stats-page.js',
+    'form-page.js',
+    'ops-room.example.net',
+    'rhinos.rhino_id',
+    'choices.json',
+    't.csv',
+    'rhino-manager.seen',
+    'release.json',
+    'server.js',
+    'launch.js',
+    'core.js',
+    'zip.js',
+    'update.js',
+    'help.js',
+    'ready.json',
+    'applied.json',
+    'failed.json',
+    'image/png',
+    'rhino-skin.jpg',
+    'app.js',
+    'app.css',
+    'icon.svg',
+    'tr.click',
+    'table.blank',
+    'key',
+    'setup.js',
+    'setup.html'
+];
+
+/**
+ * Every match of a pattern's first group in a text.
+ *
+ * @param {string} text The text.
+ * @param {RegExp} pattern A global pattern with one group.
+ * @returns {string[]} The matches.
+ */
+function matches(text, pattern) {
+    return Array.from(text.matchAll(pattern), m => m[1]);
+}
+
+/**
+ * Run the check.
+ *
+ * @returns {number} 0 when everything matches, 1 otherwise.
+ */
+function main() {
+    const have = new Set(Object.keys(JSON.parse(fs.readFileSync(LANG_FILE, 'utf8'))));
+    const used = new Set();
+    SERVER_FILES.forEach(f => {
+        matches(fs.readFileSync(path.join(ROOT, 'app', f), 'utf8'), SERVER_KEY)
+            .filter(k => NOT_KEYS.indexOf(k) < 0)
+            .forEach(k => used.add(k));
+    });
+    PAGE_FILES.forEach(f => {
+        const text = fs.readFileSync(path.join(ROOT, 'app', f), 'utf8');
+        matches(text, PAGE_KEY)
+            .concat(matches(text, PAGE_ATTR))
+            .filter(k => NOT_KEYS.indexOf(k) < 0)
+            .forEach(k => used.add('ui.' + k));
+    });
+    Object.keys(BUILT_KEYS).forEach(prefix =>
+        BUILT_KEYS[prefix].forEach(v => used.add(prefix + v))
+    );
+    const missing = Array.from(used)
+        .filter(k => !have.has(k))
+        .sort();
+    const unused = Array.from(have)
+        .filter(k => !used.has(k))
+        .sort();
+    missing.forEach(k => process.stdout.write('missing from the language file: ' + k + '\n'));
+    unused.forEach(k => process.stdout.write('not used anywhere: ' + k + '\n'));
+    process.stdout.write(
+        have.size + ' keys, ' + missing.length + ' missing, ' + unused.length + ' unused\n'
+    );
+    return missing.length + unused.length === 0 ? 0 : 1;
+}
+
+process.exitCode = main();
