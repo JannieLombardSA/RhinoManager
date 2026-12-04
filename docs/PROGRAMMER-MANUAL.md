@@ -27,7 +27,8 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 | `app/er.js` | EarthRanger: sign-in, account, forms, reports (paged), dropdown values |
 | `app/ercheck.js` | The connection test, part by part |
 | `app/register.js` | Rhinos: list, record, add, change, notch, mortality, removal |
-| `app/codes.js` | Notch and calf codes |
+| `app/codes.js` | Notch numbers, calf IDs and old IDs (the `rhino_code` table) |
+| `app/notch.js` | Ear-notch patterns by range state, and which numbers each can cut |
 | `app/sightings.js` | Fetching reports, the intake checks, the review list |
 | `app/integrity.js` | Checks of the register against itself |
 | `app/erlist.js` | Keeping EarthRanger's rhino dropdown in step, with a confirmed plan |
@@ -36,7 +37,7 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 | `app/search.js` | The search |
 | `app/settings.js` | Reading and changing settings from the Settings page |
 | `app/help.js` | Release notes and manuals for the Help page |
-| `app/import.js`, `app/sheet.js` | Loading rhinos from a spreadsheet; reading .xlsx and CSV |
+| `app/import.js`, `app/sheet.js` | Loading rhinos from a spreadsheet: analysis of the columns, reading and transforming each row, notes and problems; reading .xlsx and CSV |
 | `app/stats.js` | Counts for the Statistics page |
 | `app/erform.js` | The standard sighting form: one definition for EarthRanger and for the preview |
 | `app/offline.js` | Viewing while EarthRanger cannot be reached |

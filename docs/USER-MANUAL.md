@@ -4,7 +4,7 @@ For everyone who uses Rhino Manager. It follows the version shown at the bottom 
 
 ## 1. What Rhino Manager is
 
-Rhino Manager is a reserve's rhino register: every rhino, its codes, mother and calves, sightings, immobilisations, deaths and removals, with a log of every change. It runs on one PC of the reserve and works together with EarthRanger:
+Rhino Manager is a reserve's rhino register: every rhino, its notch number and IDs, mother and calves, sightings, immobilisations, deaths and removals, with a log of every change. It runs on one PC of the reserve and works together with EarthRanger:
 
 - People sign in with their own EarthRanger name and password. Rhino Manager keeps no passwords.
 - Sightings are fetched from EarthRanger's sighting reports.
@@ -50,47 +50,72 @@ The population today: rhinos alive, by sex and by age class A to F, orphans in c
 
 The search box is on every page (Ctrl+K). It finds:
 
-- rhinos by name, also when misspelt, and by any code they have had, including old ones;
+- rhinos by name, also when misspelt, and by any notch number or ID they have had, including old ones;
 - rhinos by mother;
 - sightings by place, person or EarthRanger number;
 - mortalities, reports to review and, for superusers, lines of the change log.
 
-Plain words narrow the search: *females*, *bulls*, *calves*, *class D*, *orphans*, *dead*, *2024*, *not seen 30 days*. For one field only: `code:237`, `mother:name`, `place:"north pan"`, `er:97590`. The results say how the search was understood.
+Plain words narrow the search: *females*, *bulls*, *calves*, *class D*, *orphans*, *dead*, *2024*, *not seen 30 days*. For one field only: `notch:237`, `mother:name`, `place:"north pan"`, `er:97590`. The results say how the search was understood.
 
 ## 7. Animals and one rhino's record
 
-**Animals** lists every rhino; the buttons at the top filter by status. Click a rhino for its record: details, current and earlier codes, mother and calves, sightings, immobilisations, and its mortality or removal.
+**Animals** lists every rhino; the buttons at the top filter by status. Click a rhino for its record: details, notch number, current and earlier IDs, mother and calves, sightings, immobilisations, and its mortality or removal.
 
 Superusers have these buttons on a record:
 
 | Button | Use it when |
 |---|---|
 | Edit | A detail is wrong or was unknown (sex, date of birth, mother, notes) |
-| Notch | A calf has been notched: the calf code is closed and the notch takes over |
+| Notch | A calf has been notched: the calf ID is closed and the notch takes over |
 | Immobilisation | The rhino was darted (date, reason, vet, what was done) |
 | Mortality | The rhino died or is presumed dead |
 | Removal | The rhino left the reserve (translocation, sale) |
 | Reinstate | A death or removal was recorded by mistake |
-| Change code | A code was recorded wrongly |
+| Change ID | A notch number or ID was recorded wrongly |
 
 Every change asks for a reason where it matters, and is written to the change log.
 
-### Codes
+### Notch numbers and IDs
 
 - Rhinos from the notching class up (class D unless changed under Settings) carry their notch number.
-- A calf too small to notch gets its mother's notch, C and its year of birth: a calf of cow 365 born in 2026 is `365-C-2026`. The code is made by itself when the calf is added with its mother and date of birth.
+- A calf too small to notch gets its mother's notch, C and its year of birth: a calf of cow 365 born in 2026 is `365-C-2026`. The ID is made by itself when the calf is added with its mother and date of birth.
 - A dead or removed rhino is taken off EarthRanger's list of IDs; its record stays in the register.
 
 ### Loading many rhinos at once
 
 A superuser can load a whole register from a spreadsheet: **Animals > Import from spreadsheet**.
 
-1. Use one rhino per row, with headings in the first row. The layout and the wording of the headings are yours; Excel (.xlsx) and CSV files work.
-2. Drop the file on the page. Rhino Manager shows how it matched your columns (name, sex, date of birth, mother, notch, status, date and cause of death, origin, notes). Change a match if it is wrong.
-3. Every row is checked: dates that cannot be read or do not exist, a sex that is not understood, a rhino named as its own mother, a male mother, a name or notch used twice or already in the register. Problems are listed with the row number of your spreadsheet.
-4. Correct the problems in the spreadsheet and drop it again. **Load** is only available when no problem is left; then all rhinos are loaded together.
+1. Use one rhino per row, with headings in the first row. The layout and the wording of the headings are yours; Excel (.xlsx) and CSV files work. You do not have to change your spreadsheet to suit the program.
+2. Drop the file on the page. Rhino Manager analyses it and shows:
+   - **What the file holds**: how many rhinos, alive, dead, presumed dead or removed; sexes; how sure the dates of birth are; the IDs the rhinos will get; the mothers found; and the ear-notch patterns your notch numbers fit.
+   - **Your columns**: each column of your file, what it was taken for and how each of its values was read ("Year / estimate (8) → Year known"). A column is recognised by its heading or, when the heading says nothing, by what its cells hold. Change a match if it is wrong; the file is analysed again at once.
+   - **Things worked out for you**: what the program concluded where the file did not say it outright. Read these before you load.
+   - **Problems**: what must be corrected in the spreadsheet, with its row numbers.
+3. Correct the problems in the spreadsheet and drop it again. **Load** is only available when no problem is left; then all rhinos are loaded together.
 
-Dates may be full dates (07/03/2019, 2019-03-07, 7 Mar 2019; day first), a month and year (March 2019) or a year (2019). A mother is found by her name or her notch, in the file or in the register; a mother who is in neither is kept by name as a mother from outside. A calf with a mother and a date of birth but no notch gets its calf code. Importing changes nothing in EarthRanger.
+What is understood:
+
+| In your file | How it is read |
+| --- | --- |
+| Name | The rhino's name. Every rhino needs one. |
+| Notch number | A plain number (365) is the rhino's notch number. Anything else (365-A) is kept as an old ID so that earlier records still find the rhino; the rhino then gets its calf ID from its mother's notch number and its year of birth. |
+| Sex | M, F, male, female, bull, cow; unknown or empty for an unsexed rhino. |
+| Species | White or black; white when the file has no such column. |
+| Date of birth | A full date (07/03/2019, 2019-03-07, 7 Mar 2019; day first), a month and year (March 2019) or a year (2019). |
+| How sure the date is | Words such as exact, month, year or estimate. Without this column, the way the date is written decides. |
+| Mother | Her name or her notch number, in the file or in the register. A mother who is in neither is kept by name as a mother from outside. |
+| Status | Words such as alive, dead, presumed dead, missing, sold, translocated; or yes/no columns such as "in the population" and "presumed dead". |
+| Date and cause of death | As for dates. The cause gives the category (poaching, fighting, disease, accident, management, natural, pending). |
+| Origin | "Born here" and the like, or where the rhino came from. |
+| Notes | Kept as they are. Where the columns say a rhino is gone but give no date, the notes are read for it ("Died 23/24 Jul 2026; cause pending"). "Orphan" or "hand-reared" marks the rhino as an orphan. |
+
+A rhino loaded as dead or presumed dead gets a mortality record, and its IDs are closed on the day it died. If no date of death can be found anywhere, today's date is recorded as an estimate and this is pointed out; correct it on the rhino's record. Importing changes nothing in EarthRanger.
+
+### Notch numbers and ear-notch patterns
+
+A notch number is the sum of the values of the notches and holes cut in a rhino's ears. Range states give the positions different values, so the same ears read differently under different patterns. Rhino Manager knows the patterns shown in the WWF Rhino Monitoring Handbook: Botswana, Kruger, KwaZulu-Natal, Eastern Cape, Kenya, Namibia and Zimbabwe. Choose yours under **Settings > Data checks and IDs > Ear-notch pattern**. The import then points out a notch number that cannot be cut under your pattern; it does not refuse it. Leave the setting on "No check" if your reserve numbers its rhinos another way.
+
+A rhino that is not yet notched has no notch number. It is known by its name and by its calf ID, which is made from its mother's notch number and its year of birth.
 
 ## 8. Family tree
 
@@ -123,10 +148,10 @@ A report is held, whole, when any of this is true:
 | No rhino recorded | Add the rhino to the report in EarthRanger |
 | No position, or a position outside the reserve | Correct the position in EarthRanger |
 | Time in the future | Correct the time in EarthRanger |
-| Code not in the register | Correct the code in EarthRanger, or add the rhino to the register |
+| Notch number or ID not in the register | Correct it in EarthRanger, or add the rhino to the register |
 | Nobody under Reported by, or an account that captures for others | Choose the real observer under Reported by in EarthRanger |
 | Same rhino twice in one report | Remove the double entry in EarthRanger |
-| Sighting before birth, or after death or removal | Check the code, the date, or the rhino's record |
+| Sighting before birth, or after death or removal | Check the notch number, the date, or the rhino's record |
 | Same rhino at the same place within five minutes | Usually a report sent twice: set the copy aside |
 | The rhino would have had to move faster than the limit | One of the two sightings has the wrong rhino, place or time |
 
@@ -144,7 +169,7 @@ Each line is written to the change log with that reason.
 
 ### Register checks
 
-Below the held reports: records in the register that contradict themselves or white rhino biology, such as a calf of a mother under five years, calves less than 16 months apart, a death without a mortality record, a calf code that does not fit mother or year, a rhino due for notching, or one not seen for 90 days. Open the rhino and correct it; the finding goes away by itself.
+Below the held reports: records in the register that contradict themselves or white rhino biology, such as a calf of a mother under five years, calves less than 16 months apart, a death without a mortality record, a calf ID that does not fit mother or year, a rhino due for notching, or one not seen for 90 days. Open the rhino and correct it; the finding goes away by itself.
 
 ## 11. Map
 
@@ -186,7 +211,7 @@ Fetching, reviewing, importing, the map, the statistics, settings, backups and u
 | Action | What it changes in EarthRanger |
 |---|---|
 | ER list page, the button to make the changes | Adds, renames or switches off values in the rhino ID dropdown |
-| Adding a rhino, notching, changing a code, recording a death or removal, reinstating (once the ER list is in use) | The same dropdown, for that rhino |
+| Adding a rhino, notching, changing an ID, recording a death or removal, reinstating (once the ER list is in use) | The same dropdown, for that rhino |
 | Recording a death, when a mortality form is set | Creates one new mortality report |
 | Settings > Sighting form for EarthRanger, Create | Adds one new form and its new choice lists; changes nothing that exists |
 
@@ -209,7 +234,7 @@ On the form, the observer is EarthRanger's own Reported by, and the time and pos
 
 - **Reserve:** name, hours ahead of UTC, language.
 - **EarthRanger:** which forms hold rhino sightings, the form for deaths, the dropdown for rhino IDs, how often to fetch.
-- **Data checks and codes:** the fastest a rhino can move, the class from which rhinos are notched, the calf code pattern.
+- **Data checks and IDs:** the fastest a rhino can move, the reserve's ear-notch pattern, the class from which rhinos are notched, the calf ID pattern.
 - **Backup:** folder, hour and number of backups kept. Any folder works: another disk, a USB disk, a network share, or a folder that OneDrive, Google Drive or Dropbox synchronises.
 - **Observers:** the accounts that capture for other people, and the word that names who else was present.
 - **Plug-ins:** BREPP site (black rhino). Switching it on adds the Black rhino page; that part is still in development.
@@ -247,5 +272,5 @@ The folder `demo` holds an invented register (`demo-register.json`) and an inven
 | The page does not open | Start Rhino Manager again. If it still fails, run `app\run-with-window.cmd` to see its messages |
 | "Could not reach EarthRanger" with a reason | Check the internet connection; then Settings > Test the EarthRanger connection |
 | A form is marked as missing | Settings > EarthRanger: choose the forms that hold sightings |
-| Sightings all go to review | The register is empty or the codes in the reports do not match it: see the reasons on the To review page |
+| Sightings all go to review | The register is empty or the notch numbers in the reports do not match it: see the reasons on the To review page |
 | Signed out unexpectedly | You were idle longer than the limit under Settings |
