@@ -255,7 +255,7 @@
     "ui.species.white": "White rhino",
     "ui.species.black": "Black rhino",
     "ui.notchPattern.none": "No check",
-    "ui.notchPattern.botswana": "Botswana",
+    "ui.notchPattern.botswana": "Botswana (1-1-2-4, WWF handbook)",
     "ui.notchPattern.kruger": "Kruger, South Africa",
     "ui.notchPattern.kwazulu_natal": "KwaZulu-Natal, South Africa",
     "ui.notchPattern.eastern_cape": "Eastern Cape, South Africa",
@@ -704,7 +704,7 @@
     "ui.settings.h.NOTCH_FROM_CLASS": "Calves from this class on are flagged as due for notching.",
     "ui.settings.h.DEHORN_FROM_CLASS": "Rhinos from this class on appear on the list of rhinos due for dehorning.",
     "ui.settings.h.DEHORN_INTERVAL_MONTHS": "A rhino is due again this many months after its last dehorning. Set 0 if your reserve does not dehorn; records can still be kept.",
-    "ui.settings.h.NOTCH_PATTERN": "The values your reserve gives the notch positions on the ears. A notch number that cannot be cut under the pattern is pointed out when rhinos are imported. Patterns as in the WWF Rhino Monitoring Handbook.",
+    "ui.settings.h.NOTCH_PATTERN": "The values your reserve gives the notch positions on the ears. A notch number that cannot be cut under the pattern is pointed out when rhinos are imported. A blend is for a reserve that holds rhinos brought in from the other country: their numbers are accepted, and new numbers are given out under the reserve's own pattern only. Patterns as in the WWF Rhino Monitoring Handbook and the 2007 guide Monitoring Botswana Rhino.",
     "ui.settings.h.CALF_CODE_PATTERN": "{mother} is the mother's notch and {year} the year of birth.",
     "ui.settings.h.RHINO_BACKUP_FOLDER": "Any folder: a local or USB disk, a network share, or a folder that OneDrive, Google Drive or Dropbox synchronises. Empty switches the nightly backup off.",
     "ui.settings.h.RHINO_BACKUP_HOUR": "The PC must be on at this hour.",
@@ -1203,5 +1203,10 @@
     "ui.quality.col.faults": "Faults counted",
     "ui.quality.col.listed": "Listed, not counted",
     "ui.tour.quality.title": "Report quality",
-    "ui.tour.quality.text": "Who created each report in EarthRanger, how many of each person's reports had a fault, and the list of those reports to take up with the person."
+    "ui.tour.quality.text": "Who created each report in EarthRanger, how many of each person's reports had a fault, and the list of those reports to take up with the person.",
+    "ui.notchPattern.botswana_2007": "Botswana, 2007 guide (1-3-5)",
+    "ui.notchPattern.botswana_south_africa": "Blend: Botswana, with rhinos brought in from South Africa",
+    "ui.notchPattern.kruger_botswana": "Blend: Kruger, with rhinos brought in from Botswana",
+    "ui.notchPattern.kwazulu_natal_botswana": "Blend: KwaZulu-Natal, with rhinos brought in from Botswana",
+    "ui.notchPattern.eastern_cape_botswana": "Blend: Eastern Cape, with rhinos brought in from Botswana"
 }
