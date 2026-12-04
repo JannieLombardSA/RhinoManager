@@ -29,7 +29,7 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 | `app/register.js` | Rhinos: list, record, add, change, notch, mortality, removal |
 | `app/codes.js` | Notch numbers, calf IDs and old IDs (the `rhino_code` table) |
 | `app/fieldwork.js`, `app/public/fieldwork-page.js` | The lists of rhinos to notch and to dehorn, and the dehorning records (table `dehorning`, each tied to its `immobilisation`) |
-| `app/notch.js` | Ear-notch patterns by range state, and which numbers each can cut |
+| `app/notch.js` | Ear-notch patterns by range state, which numbers each can cut, and blends (`BLENDS`: a home pattern for new numbers and the patterns of rhinos brought in) |
 | `app/sightings.js` | Fetching reports, the intake checks, the review list |
 | `app/quality.js`, `app/public/quality-page.js` | The faults of each ER report against the person who created it (table `report_quality`), the scores and the notes |
 | `app/integrity.js` | Checks of the register against itself |

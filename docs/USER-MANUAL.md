@@ -130,7 +130,25 @@ A rhino loaded as dead or presumed dead gets a mortality record, and its IDs are
 
 ### Notch numbers and ear-notch patterns
 
-A notch number is the sum of the values of the notches and holes cut in a rhino's ears. Range states give the positions different values, so the same ears read differently under different patterns. Rhino Manager knows the patterns shown in the WWF Rhino Monitoring Handbook: Botswana, Kruger, KwaZulu-Natal, Eastern Cape, Kenya, Namibia and Zimbabwe. Choose yours under **Settings > Data checks, IDs and field work > Ear-notch pattern**. The import then points out a notch number that cannot be cut under your pattern; it does not refuse it. Leave the setting on "No check" if your reserve numbers its rhinos another way.
+A notch number is the sum of the values of the notches and holes cut in a rhino's ears. Range states give the positions different values, so the same ears read differently under different patterns. Rhino Manager knows the patterns shown in the WWF Rhino Monitoring Handbook (Botswana, Kruger, KwaZulu-Natal, Eastern Cape, Kenya, Namibia and Zimbabwe) and the sample in the 2007 guide *Monitoring Botswana Rhino*. Choose yours under **Settings > Data checks, IDs and field work > Ear-notch pattern**. The import then points out a notch number that cannot be cut under your pattern; it does not refuse it. Leave the setting on "No check" if your reserve numbers its rhinos another way.
+
+| Pattern | Left ear | Right ear | Highest number |
+|---|---|---|---|
+| Botswana (WWF handbook) | 1, 1, 2, 4, hole 100 | 10, 10, 20, 40, hole 200 | 388 |
+| Botswana, 2007 guide | 1, 3, 5, hole 100 | 10, 30, 50, hole 200 | 399 |
+| Kruger and KwaZulu-Natal | 1, 2, 4, hole 100 | 10, 20, 40, hole 200 | 377 |
+| Eastern Cape | 1, 2, 4, 8, hole 100 | 10, 20, 40, 80, hole 200 | 465 |
+
+The two Botswana sources do not agree. Under the 2007 sample no number can hold a 2 or a 7 (no 20 or 70 either), so a register with numbers such as 123 or 237 was not notched that way. Choose the one your rhinos' numbers fit; the import page says which patterns fit them all.
+
+**Blends, for introductions between South Africa and Botswana.** A reserve that holds rhinos brought in from the other country chooses a blend:
+
+- Botswana, with rhinos brought in from South Africa
+- Kruger, KwaZulu-Natal or Eastern Cape, with rhinos brought in from Botswana
+
+With a blend, a notch number that can be cut under either country's pattern is accepted without remark. New notch numbers on the Notch & dehorn page are given out under the reserve's own pattern only, and a number any rhino has ever carried, brought in or not, is never given out again. A rhino brought in keeps the number it came with; a number already in use is refused, as always.
+
+A limit to know: Rhino Manager works with the numbers, not with the cuts. The Kruger and KwaZulu-Natal positions are the same as Botswana's, so those ears read the same in both. Eastern Cape places its notches differently (and has an 8 and an 80), so such a rhino must be read under its own pattern in the field.
 
 A rhino that is not yet notched has no notch number. It is known by its name and by its calf ID, which is made from its mother's notch number and its year of birth.
 
