@@ -116,13 +116,29 @@ A rhino loaded as dead or presumed dead gets a mortality record, and its IDs are
 
 ### Notch numbers and ear-notch patterns
 
-A notch number is the sum of the values of the notches and holes cut in a rhino's ears. Range states give the positions different values, so the same ears read differently under different patterns. Rhino Manager knows the patterns shown in the WWF Rhino Monitoring Handbook: Botswana, Kruger, KwaZulu-Natal, Eastern Cape, Kenya, Namibia and Zimbabwe. Choose yours under **Settings > Data checks and IDs > Ear-notch pattern**. The import then points out a notch number that cannot be cut under your pattern; it does not refuse it. Leave the setting on "No check" if your reserve numbers its rhinos another way.
+A notch number is the sum of the values of the notches and holes cut in a rhino's ears. Range states give the positions different values, so the same ears read differently under different patterns. Rhino Manager knows the patterns shown in the WWF Rhino Monitoring Handbook: Botswana, Kruger, KwaZulu-Natal, Eastern Cape, Kenya, Namibia and Zimbabwe. Choose yours under **Settings > Data checks, IDs and field work > Ear-notch pattern**. The import then points out a notch number that cannot be cut under your pattern; it does not refuse it. Leave the setting on "No check" if your reserve numbers its rhinos another way.
 
 A rhino that is not yet notched has no notch number. It is known by its name and by its calf ID, which is made from its mother's notch number and its year of birth.
 
 ## 8. Family tree
 
-Mother lines, calf under mother, with mothers from outside the reserve shown by name.
+One card per mother line, the largest families first, calf under mother. A line that starts with a mother from outside the reserve is headed by her name. Rhinos without a known mother and without calves are gathered in the last card. Click a rhino to open its record.
+
+## 8a. Notching and dehorning
+
+**To notch** lists every living rhino without a notch number, so you can plan who to notch next:
+
+- **Notch now**: the rhino has reached the class from which your reserve notches (Settings). The oldest are at the top.
+- **In about n mo**: it reaches that class in so many months.
+- **Age unknown: check**: it has no date of birth, so the program cannot tell.
+
+Each line shows the mother, the ID the rhino carries now, and where and when it was last seen, which is where to start looking. Above the list are the next notch numbers still free under your ear-notch pattern; choose the pattern under Settings to see them. Notching itself is recorded on the rhino's own page with **Notch**.
+
+**Dehorning** keeps the record of every dehorning. A superuser presses **Record a dehorning** and gives the rhino and the date and, as far as they are known: the horn removed (front, rear and shavings, in grams), the stumps left (in millimetres), the microchip or serial numbers of the horn, where the horn is kept, the permit number, whether a DNA sample was taken and its number, the vet, the drugs and the outcome. The dehorning is also listed under the rhino's immobilisations. The page totals the horn removed.
+
+If you set the months between dehornings and the class from which rhinos are dehorned (Settings), the page also lists the rhinos **due for dehorning**: those never dehorned and those whose last dehorning is longer ago than the interval, the most overdue first. Leave the interval at 0 if your reserve does not dehorn on a schedule.
+
+Horn records are sensitive. They are in the encrypted register like everything else, and are seen only by people who may view rhino records in EarthRanger.
 
 ## 9. Sightings
 
@@ -162,15 +178,19 @@ A report is held, whole, when any of this is true:
 
 A superuser may instead **Link** a line to a rhino or **Set aside** a line, with a reason. That is a deliberate decision and is logged.
 
+The box at the top says how many reports there are to review and in how many lines (a report with several faults, or several unknown rhinos, has a line for each). Click a reason there to show only the lines held for it.
+
+**Accept.** Takes the report into the register as it was recorded, with every rhino it names, in spite of the reason it was held for. Use it for a report that is right but, for example, has no GPS position: it then counts as a sighting of each rhino, but cannot be shown on the map. A report that names an ID the register does not know cannot be accepted until that ID is linked to its rhino. **Accept selected as recorded** does the same for all selected lines and says how many it had to leave.
+
 **Check all again.** A report is held as it stood when it was fetched. When rhinos are added to the register afterwards (for example by importing a spreadsheet), press **Check all again**: every report is read from EarthRanger once more and checked against the register as it is now, and reports held only because their rhino was not yet in the register go in by themselves. This happens by itself straight after an import.
 
-**IDs the field recorded that the register does not know.** Old forms often hold IDs of their own, such as 237B for a calf. Type the ID in the filter, tick all the lines shown, press **Link ticked to a rhino**, choose the rhino and tick **Remember this ID for this rhino**. The ID is kept as an old ID of that rhino, and every other report that records it, now or later, finds the rhino by itself.
+**IDs the field recorded that the register does not know.** Old forms often hold IDs of their own, such as 237B for a calf. Type the ID in the filter, choose **Select all shown**, press **Link selected to a rhino**, choose the rhino and select **Remember this ID for this rhino**. The ID is kept as an old ID of that rhino, and every other report that records it, now or later, finds the rhino by itself.
 
 ### Many at once
 
 1. Type in **Show only lines containing...** to narrow the list, for example to one reason or one person.
-2. Tick lines, or **Tick all shown**.
-3. Press **Set ticked aside** or **Link ticked to a rhino** and give one reason for all of them.
+2. Select lines, or **Select all shown**.
+3. Press **Set selected aside** or **Link selected to a rhino** and give one reason for all of them.
 
 Each line is written to the change log with that reason.
 
@@ -241,7 +261,7 @@ On the form, the observer is EarthRanger's own Reported by, and the time and pos
 
 - **Reserve:** name, hours ahead of UTC, language.
 - **EarthRanger:** which forms hold rhino sightings, the form for deaths, the dropdown for rhino IDs, how often to fetch.
-- **Data checks and IDs:** the fastest a rhino can move, the reserve's ear-notch pattern, the class from which rhinos are notched, the calf ID pattern.
+- **Data checks, IDs and field work:** the fastest a rhino can move, the reserve's ear-notch pattern, the class from which rhinos are notched, the calf ID pattern, the class from which rhinos are dehorned and the months between dehornings.
 - **Backup:** folder, hour and number of backups kept. Any folder works: another disk, a USB disk, a network share, or a folder that OneDrive, Google Drive or Dropbox synchronises.
 - **Observers:** the accounts that capture for other people, and the word that names who else was present.
 - **Plug-ins:** BREPP site (black rhino). Switching it on adds the Black rhino page; that part is still in development.

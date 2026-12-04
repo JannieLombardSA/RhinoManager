@@ -28,6 +28,7 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 | `app/ercheck.js` | The connection test, part by part |
 | `app/register.js` | Rhinos: list, record, add, change, notch, mortality, removal |
 | `app/codes.js` | Notch numbers, calf IDs and old IDs (the `rhino_code` table) |
+| `app/fieldwork.js`, `app/public/fieldwork-page.js` | The lists of rhinos to notch and to dehorn, and the dehorning records (table `dehorning`, each tied to its `immobilisation`) |
 | `app/notch.js` | Ear-notch patterns by range state, and which numbers each can cut |
 | `app/sightings.js` | Fetching reports, the intake checks, the review list |
 | `app/integrity.js` | Checks of the register against itself |
