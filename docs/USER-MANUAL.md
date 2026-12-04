@@ -162,6 +162,10 @@ A report is held, whole, when any of this is true:
 
 A superuser may instead **Link** a line to a rhino or **Set aside** a line, with a reason. That is a deliberate decision and is logged.
 
+**Check all again.** A report is held as it stood when it was fetched. When rhinos are added to the register afterwards (for example by importing a spreadsheet), press **Check all again**: every report is read from EarthRanger once more and checked against the register as it is now, and reports held only because their rhino was not yet in the register go in by themselves. This happens by itself straight after an import.
+
+**IDs the field recorded that the register does not know.** Old forms often hold IDs of their own, such as 237B for a calf. Type the ID in the filter, tick all the lines shown, press **Link ticked to a rhino**, choose the rhino and tick **Remember this ID for this rhino**. The ID is kept as an old ID of that rhino, and every other report that records it, now or later, finds the rhino by itself.
+
 ### Many at once
 
 1. Type in **Show only lines containing...** to narrow the list, for example to one reason or one person.
@@ -275,5 +279,5 @@ The folder `demo` holds an invented register (`demo-register.json`) and an inven
 | The page does not open | Start Rhino Manager again. If it still fails, run `app\run-with-window.cmd` to see its messages |
 | "Could not reach EarthRanger" with a reason | Check the internet connection; then Settings > Test the EarthRanger connection |
 | A form is marked as missing | Settings > EarthRanger: choose the forms that hold sightings |
-| Sightings all go to review | The register is empty or the notch numbers in the reports do not match it: see the reasons on the To review page |
+| Sightings all go to review | The register is empty or the notch numbers in the reports do not match it: see the reasons on the To review page. If the rhinos were added after the reports were fetched, press Check all again there |
 | Signed out unexpectedly | You were idle longer than the limit under Settings |
