@@ -2,6 +2,12 @@
 
 Versions are numbered major.minor.patch. The first number changes when a register must be converted or the way of working changes; the second when features are added; the third for fixes.
 
+## 1.0.3
+
+- Reports held for review are checked again against the register as it is now: a **Check all again** button on the To review page, and by itself straight after an import. Reports held only because their rhino was not yet in the register go in by themselves. Before, a held report stayed held until it was changed in EarthRanger.
+- When linking held reports to a rhino you can tick **Remember this ID for this rhino**. The ID the field recorded (such as 237B) is kept as an old ID of that rhino, and every other report that records it finds the rhino by itself.
+- The fetch result now says how many reports were released from review.
+
 ## 1.0.2
 
 - Import finds the sheet that holds the list of rhinos in a workbook with several sheets, and you can choose another. A summary or a table of totals is no longer taken for a list; a file without a list of rhinos is refused with the reason.
