@@ -1,16 +1,14 @@
 {
     "product": "rhino-manager",
-    "version": "1.3.0",
-    "file": "RhinoManager-1.3.0.zip",
-    "size": 1744840,
-    "sha256": "f1a734695dc9c2f4fe374e1d0b2a0b2fc602d143ff22f72ae4ae1adb3e35ed11",
+    "version": "1.4.0",
+    "file": "RhinoManager-1.4.0.zip",
+    "size": 1747028,
+    "sha256": "f0dd8caf0405239bf876644ce84846a12914bb00c61f61f75edd0ca287eab6df",
     "notes": [
-        "**Accounts several people use ask who is signing in.** An account with PIN profiles in EarthRanger (an operations room, a gate) is asked for the person's own name and PIN after the password, as in EarthRanger. The session and the change log then stand in the name of the person, not of the account. It works for any reserve without setting anything. Such an account cannot sign in while EarthRanger is unreachable.",
-        "**A third level of rights: review.** An account that may view, add and change rhino reports in EarthRanger may now press **Check all again** and link, accept or set aside held reports. Before, only superusers could. Changing rhinos, settings and EarthRanger stays with superusers.",
-        "**Created by** on the To review page: who made the report in EarthRanger, from the report's history there, in bold when it is not the person named as the reporter.",
-        "New page **Report quality** (superusers): each person's reports, how many had a fault of capture (no rhino, no usable position, time in the future, no observer, a rhino twice, an unreadable condition score), a score, and the list of those reports. A fault stays on record after the report is corrected, with who corrected it. Faulty reports can be noted as taken up with the person, and the list can be downloaded.",
-        "The first fetch after this update reads every report once, to learn who created each one.",
-        "The register gains a table for report quality. Registers made by earlier versions open as they are; nothing needs converting."
+        "**Ear-notch patterns:** the sample from the 2007 guide *Monitoring Botswana Rhino* is added as \"Botswana, 2007 guide (1-3-5)\", next to the Botswana pattern of the WWF handbook (1-1-2-4).",
+        "**Blends for introductions between South Africa and Botswana:** \"Botswana, with rhinos brought in from South Africa\" and the three South African patterns \"with rhinos brought in from Botswana\". Numbers of either country are accepted; new numbers are given out under the reserve's own pattern only.",
+        "The user manual lists the values of each pattern and where the two Botswana sources differ.",
+        "The **sighting form for EarthRanger** (the form builder) now has a button at the top of the ER list page. It was only reachable from a button in the Updates card under Settings."
     ],
-    "signature": "OudL2BNGu58bFwZtSjg2es5bfQZBfIDwV0SCnNCnIG8zV5dp4TeJW3RPrnpwmssgVyePj0UqUMNLa1WsPVHgDQ=="
+    "signature": "gFEreDrY5sBRW9DPH1CR37/n1w+rz08q2KVCBCKotK5GaUmYbzYpYbvXk29IGKUyGEEadEv5yKGbTa59kIPxCw=="
 }
