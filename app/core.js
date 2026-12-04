@@ -1,0 +1,587 @@
+'use strict';
+/**
+ * Rhino Manager: the door between the web server and the register.
+ *
+ * server.js passes each request here as an action name, a body and the signed-in person.
+ * This file asks EarthRanger what that person may do, refuses what they may not, runs the
+ * action and answers { status, body }. It also opens and closes the register and makes the
+ * nightly backup.
+ *
+ * WHO MAY DO WHAT (decided by EarthRanger, never by this file)
+ *   View the register and sightings: the person's ER account may view rhino reports
+ *       (rhino_monitoring), or is a superuser.
+ *   Change the register: the person's ER account is a superuser.
+ *   Every change in ER is made with the person's own token, so ER can still refuse it.
+ *
+ * @module core
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const { RhinoDB, nowText, today, setOffset } = require('./db.js');
+const { ERError } = require('./er.js');
+const {
+    DEFAULTS,
+    state,
+    cfg,
+    erFor,
+    db,
+    log,
+    loadBoundary,
+    saveBoundary
+} = require('./context.js');
+const { readBoundary, BoundaryError } = require('./boundary.js');
+const { Refuse, need } = require('./check.js');
+const register = require('./register.js');
+const { search } = require('./search.js');
+const { checkConnection } = require('./ercheck.js');
+const spatial = require('./spatial.js');
+const { registerChecks } = require('./integrity.js');
+const settingsStore = require('./settings.js');
+const sightings = require('./sightings.js');
+const erlist = require('./erlist.js');
+const text = require('./text.js');
+const help = require('./help.js');
+const stats = require('./stats.js');
+const importer = require('./import.js');
+const erform = require('./erform.js');
+const update = require('./update.js');
+
+const MANAGER_VERSION = '1.0.0';
+const HTTP = {
+    OK: 200,
+    UNAUTHORISED: 401,
+    FORBIDDEN: 403,
+    BAD_GATEWAY: 502,
+    ERROR: 500,
+    UNAVAILABLE: 503
+};
+/** While EarthRanger is unreachable, how often a signed-in person's rights are tried again. */
+const OFFLINE_RETRY_MS = 30000;
+const NIGHTLY_CHECK_MS = 10 * 60000;
+const FIRST_CHECK_MS = 60000;
+const MAX_LOG_LINES = 5000;
+const DEFAULT_LOG_LINES = 200;
+const MAX_REVIEW_LINES = 2000;
+
+/** EarthRanger's answer about each person's rights, kept for RHINO_RIGHTS_MINUTES. */
+const rightsCache = new Map();
+let timers = [];
+let lockFile = null;
+
+/**
+ * What a person may do, from EarthRanger (kept a few minutes).
+ *
+ * @param {string} cacheKey Session or token key.
+ * @param {Object} who The person.
+ * @param {boolean} fresh True to ask EarthRanger again.
+ * @returns {Promise<Object>} The person's rights (see ER.me()).
+ */
+async function rights(cacheKey, who, fresh) {
+    const hit = rightsCache.get(cacheKey);
+    const maxAge = cfg('RHINO_RIGHTS_MINUTES') * 60000;
+    if (who.offline) {
+        return viewOnly({ username: who.user, name: who.name });
+    }
+    if (!fresh && hit && !hit.offline && Date.now() - hit.at < maxAge) {
+        return hit.me;
+    }
+    if (!fresh && hit && hit.offline && Date.now() - hit.tried < OFFLINE_RETRY_MS) {
+        return viewOnly(hit.me);
+    }
+    try {
+        const me = await erFor(who).me();
+        rightsCache.set(cacheKey, { at: Date.now(), me });
+        return me;
+    } catch (err) {
+        // EarthRanger unreachable (not a refusal): a person already signed in may go on viewing
+        if (hit && err instanceof ERError && err.status === 0) {
+            rightsCache.set(cacheKey, { at: hit.at, me: hit.me, offline: true, tried: Date.now() });
+            return viewOnly(hit.me);
+        }
+        throw err;
+    }
+}
+
+/**
+ * The rights of a person while EarthRanger cannot be reached: to view, never to change.
+ *
+ * @param {{username: string, name: string}} person The person.
+ * @returns {Object} Rights in the shape of ER.me().
+ */
+function viewOnly(person) {
+    return {
+        username: person.username,
+        name: person.name,
+        superuser: false,
+        viewRhino: true,
+        offline: true
+    };
+}
+
+/**
+ * Start the launcher's "restart" in the background: it stops this program, puts a staged
+ * update in place and starts the program again.
+ *
+ * @returns {void}
+ */
+function restartSoon() {
+    const child = spawn(process.execPath, [path.join(__dirname, 'launch.js'), 'restart'], {
+        cwd: os.tmpdir(),
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+        env: process.env
+    });
+    child.unref();
+}
+
+/** Read actions that cannot work while EarthRanger is unreachable. */
+const NEEDS_ER = ['sync', 'er_test'];
+
+/** Actions anyone allowed to view rhino records may use. */
+const READ = {
+    me: c => ({
+        data: {
+            user: c.who.user,
+            name: c.me.name || c.who.name,
+            superuser: c.me.superuser,
+            can_view: true,
+            can_change: c.me.superuser,
+            online: !c.me.offline,
+            manager: MANAGER_VERSION
+        }
+    }),
+    summary: () => ({ data: register.summary() }),
+    list: (c, body) => ({ data: register.list(body) }),
+    rhino: (c, body) => ({ data: register.oneRhino(Number(body.id)) }),
+    sightings: (c, body) => ({ data: sightings.listSightings(body) }),
+    family: () => ({ data: register.family() }),
+    integrity: () => ({ data: registerChecks() }),
+    stats: (c, body) => ({ data: stats.summary(body) }),
+    er_writes: () => ({
+        data: {
+            list_ready: erlist.isReady(),
+            field: cfg('RHINO_ER_CHOICE_FIELD'),
+            mortality_form: cfg('RHINO_MORTALITY_EVENT_TYPE') || '',
+            plugins: { brepp: cfg('RHINO_PLUGIN_BREPP') === true }
+        }
+    }),
+    release_notes: () => ({ data: { version: MANAGER_VERSION, releases: help.releaseNotes() } }),
+    manual: (c, body) => ({ data: help.manual(body.name) }),
+    sync_status: () => ({ data: sightings.syncStatus() }),
+    er_test: async c => ({ data: await checkConnection(erFor(c.who)) }),
+    spatial: (c, body) => ({ data: spatial.analyse(body) }),
+    boundary_get: () => ({ data: state.boundary }),
+    search: (c, body) => ({ data: search(body.q, c.me) }),
+    review: (c, body) => ({
+        data: db().all(
+            'SELECT * FROM sighting_review WHERE state = ? ORDER BY time DESC LIMIT ' +
+                MAX_REVIEW_LINES,
+            body.state || sightings.REVIEW_STATE.OPEN
+        )
+    }),
+    codes: () => ({
+        data: db().all(
+            'SELECT c.*, r.name FROM rhino_code c JOIN rhino r ON r.id = c.rhino_id ' +
+                'ORDER BY r.name, c.kind, c.code'
+        )
+    }),
+    sync: async (c, body) => ({
+        data: await sightings.syncSightings(c.who, body.full === true && c.me.superuser)
+    })
+};
+
+/** Actions only EarthRanger superusers may use. */
+const WRITE = {
+    add: (c, body) => register.addRhino(c.who, body),
+    update: (c, body) => register.updateRhino(c.who, body),
+    notch: (c, body) => register.notchRhino(c.who, body),
+    immobilisation: (c, body) => register.addImmobilisation(c.who, body),
+    mortality: (c, body) => register.recordMortality(c.who, body),
+    removal: (c, body) => register.recordRemoval(c.who, body),
+    reinstate: (c, body) => register.reinstate(c.who, body),
+    change_code: (c, body) => register.changeCode(c.who, body),
+    delete: (c, body) => register.deleteRecord(c.who, body),
+    review_resolve: (c, body) => sightings.resolveReview(c.who, body),
+    review_resolve_many: (c, body) => sightings.resolveMany(c.who, body),
+    erform_plan: async (c, body) => ({ data: await erform.plan(c.who, body) }),
+    erform_create: async (c, body) => {
+        const made = await erform.create(c.who, body);
+        const forms = cfg('RHINO_SIGHTING_TYPES');
+        if (forms.indexOf(made.data.value) < 0) {
+            // so that reports on the new form are fetched as soon as it is switched on
+            settingsStore.save(c.who, {
+                values: { RHINO_SIGHTING_TYPES: forms.concat([made.data.value]) }
+            });
+        }
+        return made;
+    },
+    import_preview: (c, body) => {
+        const found = importer.preview(body);
+        delete found.read;
+        return { data: found };
+    },
+    import_load: (c, body) => importer.load(c.who, body),
+    update_status: () => ({ data: update.status(MANAGER_VERSION) }),
+    update_check: async () => {
+        const found = await update.check(MANAGER_VERSION);
+        delete found.manifest;
+        return { data: found };
+    },
+    update_install: async c => {
+        const staged = await update.stage(MANAGER_VERSION, c.who);
+        if (cfg('RHINO_BACKUP_FOLDER')) {
+            staged.backup = backupNow(c.who);
+        }
+        db().tx(() =>
+            db().audit({ who: c.who, action: 'download update', entity: 'program', after: staged })
+        );
+        return { data: staged };
+    },
+    update_restart: c => {
+        log().info('restart asked, to finish an update', { by: c.who.user });
+        restartSoon();
+        return { data: { restarting: true } };
+    },
+    er_list: (c, body) => erlist.syncList(c.who, body),
+    audit: (c, body) => ({
+        data: {
+            checks_out: db().verifyChain(),
+            lines: db().all(
+                'SELECT id, at, user_name, user_display, action, entity, entity_id, ' +
+                    'before_json, after_json, reason ' +
+                    'FROM audit ORDER BY id DESC LIMIT ?',
+                lineLimit(body.limit)
+            )
+        }
+    }),
+    er_changes: (c, body) => ({
+        data: db().all('SELECT * FROM er_change ORDER BY id DESC LIMIT ?', lineLimit(body.limit))
+    }),
+    backup: c => ({ data: { file: backupNow(c.who) } }),
+    settings_get: () => ({ data: settingsStore.read() }),
+    settings_set: (c, body) => settingsStore.save(c.who, body),
+    er_forms: async c => ({ data: await settingsStore.erForms(erFor(c.who)) }),
+    boundary: (c, body) => setBoundary(c.who, body)
+};
+
+/**
+ * A safe number of log lines to return.
+ *
+ * @param {*} asked What was asked for.
+ * @returns {number} Between 1 and 5,000.
+ */
+function lineLimit(asked) {
+    return Math.min(Math.max(Number(asked) || DEFAULT_LOG_LINES, 1), MAX_LOG_LINES);
+}
+
+/**
+ * Carry out one request from a signed-in person.
+ *
+ * @param {string} action The action's name.
+ * @param {Object} body What was sent.
+ * @param {{user: string, name: string, tok: string, prof: (string|null), sid: string}} auth
+ *     The person as server.js knows them.
+ * @returns {Promise<{status: number, body: Object}>} The answer.
+ */
+async function api(action, body, auth) {
+    if (!db()) {
+        return answer(HTTP.UNAVAILABLE, {
+            error: text.t('err.notOpen', { reason: state.startError || '' })
+        });
+    }
+    const isRead = Object.prototype.hasOwnProperty.call(READ, action);
+    const isWrite = Object.prototype.hasOwnProperty.call(WRITE, action);
+    if (!isRead && !isWrite) {
+        return answer(400, { error: text.t('err.unknownAction') });
+    }
+    const who = {
+        user: auth.user,
+        name: auth.name,
+        tok: auth.tok,
+        prof: auth.prof || null,
+        offline: auth.offline === true
+    };
+    try {
+        const me = await rights(auth.sid || auth.tok, who, action === 'me');
+        if (!me.superuser && !me.viewRhino) {
+            return answer(HTTP.FORBIDDEN, { error: text.t('err.mayNotView') });
+        }
+        if (me.offline && (isWrite || NEEDS_ER.indexOf(action) >= 0)) {
+            return answer(HTTP.UNAVAILABLE, { error: text.t('err.offline'), offline: true });
+        }
+        if (isWrite && !me.superuser) {
+            return answer(HTTP.FORBIDDEN, { error: text.t('err.superusersOnly') });
+        }
+        who.user = me.username || who.user;
+        who.name = me.name || who.name;
+        const handler = isRead ? READ[action] : WRITE[action];
+        const out = await handler({ who, me }, body || {});
+        if (isRead && action !== 'sync' && !me.offline) {
+            sightings.maybeSync(who);
+        }
+        const warnings = (out.warnings || []).filter(Boolean);
+        return answer(
+            HTTP.OK,
+            Object.assign({ ok: true, action, version: MANAGER_VERSION }, out, { warnings })
+        );
+    } catch (err) {
+        return failure(action, err);
+    }
+}
+
+/**
+ * Build an answer.
+ *
+ * @param {number} status HTTP status.
+ * @param {Object} body Answer body; `ok` is false unless given.
+ * @returns {{status: number, body: Object}} The answer.
+ */
+function answer(status, body) {
+    return { status, body: Object.assign({ ok: false }, body) };
+}
+
+/**
+ * Turn an error into an answer. Refusals and ER errors are shown as they are; anything else
+ * is logged and the person sees a general message.
+ *
+ * @param {string} action The action's name.
+ * @param {Error} err What went wrong.
+ * @returns {{status: number, body: Object}} The answer.
+ */
+function failure(action, err) {
+    if (err instanceof Refuse) {
+        return answer(err.status, { action, error: err.message });
+    }
+    if (err instanceof ERError) {
+        const signin = err.status === HTTP.UNAUTHORISED;
+        const status =
+            [HTTP.UNAUTHORISED, HTTP.FORBIDDEN].indexOf(err.status) >= 0
+                ? err.status
+                : HTTP.BAD_GATEWAY;
+        return answer(status, { action, error: err.message, signin: signin || undefined });
+    }
+    log().error('error in ' + action, err);
+    return answer(HTTP.ERROR, { action, error: text.t('err.general') });
+}
+
+/**
+ * Forget a signed-out session's rights.
+ *
+ * @param {string} sid The session.
+ * @returns {void}
+ */
+function forget(sid) {
+    rightsCache.delete(sid);
+}
+
+/* ---------- the reserve boundary ---------- */
+
+/**
+ * Read a new boundary from uploaded files. Without `save`, only shows what was read; with
+ * `save`, keeps it, uses it for every sighting fetched from then on, and logs the change.
+ *
+ * @param {Object} who The signed-in person.
+ * @param {{files: Array<{name: string, data: string}>, save: (boolean|undefined)}} body Files.
+ * @returns {{data: Object}} The boundary read.
+ */
+function setBoundary(who, body) {
+    let boundary;
+    try {
+        boundary = readBoundary(body.files);
+    } catch (err) {
+        if (err instanceof BoundaryError) {
+            throw new Refuse(err.message);
+        }
+        throw err;
+    }
+    if (body.save === true) {
+        const before = state.boundary
+            ? { source: state.boundary.source, hectares: state.boundary.hectares }
+            : null;
+        saveBoundary(state.dataDir, boundary);
+        db().tx(() => {
+            db().audit({
+                who,
+                action: 'set reserve boundary',
+                before,
+                after: { source: boundary.source, hectares: boundary.hectares }
+            });
+        });
+    }
+    return { data: boundary };
+}
+
+/* ---------- backups ---------- */
+
+/**
+ * Write an encrypted copy to the backup folder now.
+ *
+ * @param {Object|null} who The person who asked, or null for the nightly copy.
+ * @returns {string} The file name.
+ */
+function backupNow(who) {
+    const folder = cfg('RHINO_BACKUP_FOLDER');
+    need(folder, 'err.noBackupFolderSet');
+    const name = db().backup(folder, cfg('RHINO_BACKUP_KEEP'));
+    db().tx(() => {
+        db().setMeta('last_backup', nowText() + ' ' + name);
+        if (who) {
+            db().audit({ who, action: 'backup', after: { file: name } });
+        }
+    });
+    return name;
+}
+
+/**
+ * Make the nightly copy once a day, after RHINO_BACKUP_HOUR at the reserve.
+ *
+ * @returns {void}
+ */
+function nightly() {
+    if (!db() || !cfg('RHINO_BACKUP_FOLDER')) {
+        return;
+    }
+    const offsetMs = Number(cfg('TZ_OFFSET_HOURS')) * 3600000;
+    const hour = new Date(Date.now() + offsetMs).getUTCHours();
+    const last = (db().meta('last_backup') || '').slice(0, 24);
+    const lastDay = last ? new Date(Date.parse(last) + offsetMs).toISOString().slice(0, 10) : '';
+    if (hour < Number(cfg('RHINO_BACKUP_HOUR')) || lastDay === today()) {
+        return;
+    }
+    try {
+        log().info('nightly copy written', backupNow(null));
+    } catch (err) {
+        log().error('nightly copy failed', err.message);
+    }
+}
+
+/* ---------- opening and closing ---------- */
+
+/**
+ * Make sure only one program has the register open.
+ *
+ * @param {string} dir The data folder.
+ * @returns {string} The lock file.
+ * @throws {Error} When another running program holds the lock.
+ */
+function takeLock(dir) {
+    const file = path.join(dir, 'rhino.lock');
+    try {
+        const fd = fs.openSync(file, 'wx');
+        fs.writeSync(fd, String(process.pid));
+        fs.closeSync(fd);
+        return file;
+    } catch {
+        const pid = Number(fs.readFileSync(file, 'utf8'));
+        if (pid !== process.pid && processIsRunning(pid)) {
+            throw new Error(text.t('err.alreadyOpen', { pid }));
+        }
+        // the lock was left by a program that has stopped: take it over
+        fs.writeFileSync(file, String(process.pid));
+        return file;
+    }
+}
+
+/**
+ * True when a process is running.
+ *
+ * @param {number} pid Process number.
+ * @returns {boolean} True when running.
+ */
+function processIsRunning(pid) {
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Release the lock.
+ *
+ * @param {string|null} file The lock file.
+ * @returns {void}
+ */
+function releaseLock(file) {
+    if (file && fs.existsSync(file)) {
+        fs.unlinkSync(file);
+    }
+}
+
+/**
+ * Open the register and start the nightly timer.
+ *
+ * @param {Object} ctx Start options.
+ * @param {string} ctx.dataDir The data folder.
+ * @param {Object} ctx.settings Settings from data/settings.json.
+ * @param {Object} ctx.log Logger.
+ * @param {boolean} [ctx.allowHttp] Allow plain http to ER (tests only).
+ * @returns {{ok: boolean, error: (string|null)}} Whether the register opened.
+ */
+function start(ctx) {
+    state.dataDir = ctx.dataDir;
+    state.settings = ctx.settings || {};
+    state.log = ctx.log;
+    state.allowHttp = ctx.allowHttp === true;
+    state.fetchImpl = ctx.fetchImpl || null;
+    state.startError = null;
+    text.load(cfg('LANGUAGE'));
+    setOffset(cfg('TZ_OFFSET_HOURS'));
+    try {
+        lockFile = takeLock(ctx.dataDir);
+        state.db = new RhinoDB({ dataDir: ctx.dataDir, log: ctx.log }).open();
+        loadBoundary();
+        timers.push(setInterval(nightly, NIGHTLY_CHECK_MS));
+        timers.push(setTimeout(nightly, FIRST_CHECK_MS));
+        timers.forEach(timer => timer.unref());
+        const alive = db().get("SELECT COUNT(*) AS n FROM rhino WHERE status = 'alive'").n;
+        log().info('register open', {
+            alive,
+            version: MANAGER_VERSION,
+            logChecksOut: db().chainOk
+        });
+    } catch (err) {
+        state.startError = err.message;
+        state.db = null;
+        releaseLock(lockFile);
+        lockFile = null;
+        log().error('could not open the register', err.message);
+    }
+    return { ok: state.db !== null, error: state.startError };
+}
+
+/**
+ * Save and close the register.
+ *
+ * @returns {void}
+ */
+function stop() {
+    timers.forEach(timer => clearInterval(timer));
+    timers = [];
+    if (db()) {
+        try {
+            db().save();
+        } catch (err) {
+            log().error('saving on stop failed', err.message);
+        }
+        db().close();
+        state.db = null;
+    }
+    releaseLock(lockFile);
+    lockFile = null;
+}
+
+module.exports = {
+    start,
+    stop,
+    api,
+    forget,
+    takeLock,
+    releaseLock,
+    MANAGER_VERSION,
+    DEFAULTS
+};
