@@ -1234,6 +1234,53 @@ async function testImportAnalysis(people) {
         res.j.ok && second.summary.status.presumed_dead === 1 && second.summary.orphans === 1,
         second.summary
     );
+    await addEvent(
+        sightingReport(999301, { minutes: -9000, lat: -22.46, lon: 28.51, code: '348' })
+    );
+    await addEvent(
+        sightingReport(999302, { minutes: -9100, lat: -22.46, lon: 28.51, code: '7777' })
+    );
+    await people.jan('sync');
+    const heldBefore = (await people.jan('review')).j.data.filter(x => x.er_serial >= 999301);
+    res = await people.jan('sync', { full: true });
+    const heldAfter = (await people.jan('review')).j.data.filter(x => x.er_serial >= 999301);
+    check(
+        'a report of an imported rhino is not held',
+        heldBefore.length === 1 && heldBefore[0].er_serial === 999302,
+        heldBefore
+    );
+    check('checking again keeps a report whose rhino is still unknown', heldAfter.length === 1);
+    await people.jan('add', { name: 'Late Rhino', sex: 'F', notch: '7777', reason: 'test' });
+    res = await people.jan('sync', { full: true });
+    const heldLast = (await people.jan('review')).j.data.filter(x => x.er_serial >= 999301);
+    check(
+        'a held report goes in once its rhino is in the register and all is checked again',
+        res.j.ok && res.j.data.released >= 1 && heldLast.length === 0,
+        { counts: res.j.data, held: heldLast }
+    );
+    await addEvent(
+        sightingReport(999303, { minutes: -9200, lat: -22.46, lon: 28.51, code: '348B' })
+    );
+    await addEvent(
+        sightingReport(999304, { minutes: -9300, lat: -22.46, lon: 28.51, code: '348B' })
+    );
+    await people.jan('sync');
+    const oldId = (await people.jan('review')).j.data.filter(x => x.code_seen === '348B');
+    const calfRow = all.find(r => r.name === 'Ana Calf');
+    res = await people.jan('review_resolve', {
+        id: oldId[0].id,
+        decision: 'link',
+        rhino_id: calfRow.id,
+        remember: true
+    });
+    check('a held report is linked and its ID remembered', res.j.ok && oldId.length === 2, res.j);
+    res = await people.jan('sync', { full: true });
+    const left = (await people.jan('review')).j.data.filter(x => x.code_seen === '348B');
+    check(
+        'other reports with the remembered ID go in by themselves',
+        res.j.ok && res.j.data.released >= 1 && left.length === 0,
+        { counts: res.j.data, left }
+    );
     const notch = require('../app/notch.js');
     check('365 can be cut under the Botswana pattern', notch.fits('botswana', '365'));
     check('399 cannot', !notch.fits('botswana', '399') && notch.fits('', '399'));
