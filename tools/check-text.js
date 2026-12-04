@@ -213,6 +213,11 @@ const BUILT_KEYS = {
     'ui.fieldwork.due.': ['now', 'soon', 'later', 'unknown'],
     'ui.notchPattern.': [
         'botswana',
+        'botswana_2007',
+        'botswana_south_africa',
+        'kruger_botswana',
+        'kwazulu_natal_botswana',
+        'eastern_cape_botswana',
         'kruger',
         'kwazulu_natal',
         'eastern_cape',
