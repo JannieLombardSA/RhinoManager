@@ -1,16 +1,11 @@
 {
     "product": "rhino-manager",
-    "version": "1.2.0",
-    "file": "RhinoManager-1.2.0.zip",
-    "size": 1727458,
-    "sha256": "ac9081e645308ec1f5e8d87f7f8d0b1bc7f43b221b556f6ea70c88a30ccbcf89",
+    "version": "1.2.1",
+    "file": "RhinoManager-1.2.1.zip",
+    "size": 1728255,
+    "sha256": "4da91af1c26858a8b0630550010747958eaa02535be64b127bd0e09cb8596dd7",
     "notes": [
-        "**Statistics** rebuilt. Choose a period with one click and see it in pictures: how often each rhino was seen (those not seen in red), reports per month, the time of day, who recorded, the places named most often and why reports are held, with the period summed up in a few sentences at the top. The full tables are still there, folded away at the bottom.",
-        "**Long lists come in pages** of 50, with Previous and Next and a choice of rows per page: Sightings (which drew up to 1 000 lines at once), To review, the statistics tables and the ER list. Sorting, filtering and printing cover all pages.",
-        "**To review** is easier to work through: the buttons at the top are now the kinds of fault (not the wording of single lines) and can be switched on and off, and **Select all that match** selects every line that fits the filter, on all pages.",
-        "Text that sits on the dark background outside a card is now light, so it can be read: the lines under headings on Statistics, Sightings, To review and the method note under the map.",
-        "Times of the last fetch and in the change log are shown at the reserve's own time, not in UTC.",
-        "The search box on the Animals page is wide enough for its hint."
+        "A fetch or **Check all again** no longer ends in \"Rhino Manager answered 502\" when the app is reached through a gateway. A gateway gives up on a request that takes long, while the program works on; the page now follows the program's own progress to the end and shows the real outcome."
     ],
-    "signature": "tVuZe4mwbVTK4v4LyT7rJHXyCv5Y+KsIK/Clog4l7k6L1AUqGapYHF15zuOauX7fk9Q+8ptsGdsYJMYVH+4tDQ=="
+    "signature": "A23fWEbop2FtCwKCtTeFlr+x7TZb+CD9IwDXCmlQMnWRhY0UEeR+9hNrIw1WnGc5L2v0s4Ejh+AX+kEdPPTaCA=="
 }
