@@ -99,6 +99,13 @@ The tables were reviewed against Dawson, *Relational Databases: Design and Use* 
 
 The meta value `quality_from` is set by the first fetch that read histories; while it is missing, a fetch reads every report.
 
+### Added in 1.4.3
+
+- The code in `rhino_code.code` is the ER value. `codes.calfCode()` returns `erValue()` of the pattern, `codes.addCode()` and the importer store `erValue(code)`, `CODE_PATTERN` allows letters, digits and underscores, and the default `CALF_CODE_PATTERN` is `{mother}C{year}` (the settings check drops dashes from an older pattern).
+- `codes.toErForm()` rewrites every code that is not yet in ER form, with its `er_label`, inside one transaction and with an audit line per code ("ID changed"). Sightings and review decisions refer to the rhino's number, not to the text of the code, so nothing else is touched. A code whose new form is taken is left and returned in `left`. `core.start()` calls it after the register opens and `seed.importSeed()` after a first register is loaded; a second run finds nothing.
+- When `toErForm()` changed anything it sets meta `recheck_once` to 1. `sightings.fetchAndStore()` then fetches everything once, which re-inspects held reports, and sets it back to 0.
+- `codeRow()` still matches a code written the old way, so `ownerOf('365-C-2026')` finds the rhino whose code is now `365C2026`.
+
 ### Added in 1.4.2
 
 - `codes.erValue(code)` gives a code as ER accepts it for a choice value (letters, digits and underscores only; anything else is dropped), and `codes.isErValue(value)` tests a value. `erlist.js` and `erform.js` send `erValue(code)` as the value and keep the code in the label.
