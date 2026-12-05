@@ -234,6 +234,7 @@
      */
     function pageLongTables(root) {
         $all('.tablewrap > table', root).forEach(tableEl => {
+            labelCells(tableEl);
             const count = tableEl.querySelectorAll('tr').length - 1;
             if (!tableEl.dataset.paged && count > PAGE_ROWS) {
                 tableEl.dataset.paged = '1';
@@ -243,6 +244,27 @@
                 tableEl.dataset.csv = '1';
                 csvLink(tableEl);
             }
+        });
+    }
+
+    /**
+     * Give every cell of a table the name of its column, which a phone shows beside the
+     * value when the table is laid out as a list of cards.
+     *
+     * @param {Element} tableEl The table.
+     * @returns {void}
+     */
+    function labelCells(tableEl) {
+        const heads = $all('tr:first-child th', tableEl).map(th => th.textContent.trim());
+        if (heads.length === 0) {
+            return;
+        }
+        $all('tr', tableEl).forEach(row => {
+            Array.from(row.children).forEach((cell, i) => {
+                if (cell.tagName === 'TD' && !cell.hasAttribute('data-label')) {
+                    cell.setAttribute('data-label', heads[i] || '');
+                }
+            });
         });
     }
 
@@ -480,6 +502,10 @@
         $all('[data-t-placeholder]', root).forEach(el => {
             el.setAttribute('placeholder', T(el.getAttribute('data-t-placeholder')));
         });
+        $all('[data-t-title]', root).forEach(el => {
+            el.setAttribute('title', T(el.getAttribute('data-t-title')));
+            el.setAttribute('aria-label', T(el.getAttribute('data-t-title')));
+        });
     }
 
     /**
@@ -644,7 +670,11 @@
             role = T('role.reviewer');
         }
         const name = state.me.name || state.me.user;
-        $('#who').textContent = name + ' \u00b7 ' + role;
+        $('#who').textContent = name;
+        $('#role').textContent = role;
+        $('#who-full').textContent = name;
+        $('#who-user').textContent = state.me.account ? state.me.account : state.me.user;
+        $('#role-full').textContent = role;
         $('#avatar').textContent = initials(name);
         $all('.su').forEach(link => link.classList.toggle('hidden', !state.me.superuser));
         const asked = location.hash.replace(/^#\/?/, '').split('/')[0];
@@ -688,7 +718,7 @@
         }
         const parts = (location.hash.replace(/^#\/?/, '') || 'overview').split('/');
         const page = Object.prototype.hasOwnProperty.call(PAGES, parts[0]) ? parts[0] : 'overview';
-        const navPage = page === 'rhino' ? 'animals' : page;
+        const navPage = page === 'rhino' || page === 'ears' ? 'animals' : page;
         $all('#nav a').forEach(link => link.classList.toggle('on', link.dataset.page === navPage));
         const more = $('#nav-more');
         more.open = false;
@@ -715,9 +745,11 @@
     function setLink(online) {
         const changed = state.online !== online;
         state.online = online;
-        const light = $('#link');
-        light.classList.toggle('off', !online);
-        light.title = T(online ? 'link.on' : 'link.off');
+        ['#link', '#link-dot'].forEach(id => {
+            const light = $(id);
+            light.classList.toggle('off', !online);
+            light.title = T(online ? 'link.on' : 'link.off');
+        });
         $('#link-text').textContent = T(online ? 'link.onShort' : 'link.offShort');
         if (changed && !online) {
             banner(T('link.offline'), true);
@@ -863,7 +895,43 @@
         });
     }
 
+    const periods = window.RhinoPeriod({
+        T,
+        esc,
+        tzHours: () => (state.me ? state.me.tz_hours : 0)
+    });
+    const alertsUi = window.RhinoAlerts({
+        api,
+        T,
+        esc,
+        $,
+        $all,
+        banner,
+        form,
+        table,
+        fmtUtc,
+        period: periods,
+        rhinos: () => state.rhinos,
+        signedIn: () => Boolean(state.me),
+        superuser: () => Boolean(state.me && state.me.superuser)
+    });
+    const earsUi = window.RhinoEars({
+        api,
+        T,
+        esc,
+        $,
+        $all,
+        banner,
+        form,
+        table,
+        fmtUtc,
+        fmtDate,
+        superuser: () => Boolean(state.me && state.me.superuser),
+        refreshJobs: () => pollJobs(),
+        waitForJob
+    });
     const extraPages = window.RhinoExtraPages({
+        period: periods,
         api,
         T,
         esc,
@@ -889,6 +957,7 @@
         superuser: () => Boolean(state.me && state.me.superuser)
     });
     const qualityPages = window.RhinoQuality({
+        period: periods,
         api,
         T,
         esc,
@@ -917,7 +986,16 @@
         log: pageLog,
         er: pageErList,
         settings: pageSettings,
-        map: window.RhinoMapPage({ api, T, esc, $, $all, banner, rhinos: loadRhinos }),
+        map: window.RhinoMapPage({
+            api,
+            T,
+            esc,
+            $,
+            $all,
+            banner,
+            rhinos: loadRhinos,
+            period: periods
+        }),
         help: main => helpPages.page(main),
         stats: main => extraPages.statsPage(main),
         import: main => extraPages.importPage(main),
@@ -929,7 +1007,14 @@
         },
         fieldwork: main => fieldPages.page(main),
         quality: main => qualityPages.page(main),
-        search: pageSearch
+        search: pageSearch,
+        alerts: async (main, tab) => {
+            if (state.rhinos.length === 0) {
+                await loadRhinos();
+            }
+            await alertsUi.page(main, tab);
+        },
+        ears: (main, id) => earsUi.page(main, id)
     };
 
     /**
@@ -1342,8 +1427,9 @@
             subtitle.join(' \u00b7 ') +
             '</div></div></div></div>' +
             (state.me.superuser ? actionButtons(r) : '') +
-            '<div class="grid g2">' +
+            '<div class="grid g2"><div class="stack">' +
             detailsCard(r) +
+            '<div class="card" id="ears-card"></div></div>' +
             codesCard(r) +
             '</div>' +
             mortalityCard(r) +
@@ -1352,7 +1438,7 @@
             esc(T('rhino.latest')) +
             '</h3>' +
             sightTable(r.recent_sightings) +
-            '<p class="small"><a href="#/sightings/' +
+            '<p class="small on-skin"><a href="#/sightings/' +
             Number(r.id) +
             '">' +
             esc(T('rhino.allSightings', { name: r.name })) +
@@ -1360,6 +1446,47 @@
         $all('.actions button', main).forEach(button => {
             button.addEventListener('click', () => ACTIONS[button.dataset.a](r));
         });
+        earsCard(r).catch(err => {
+            $('#ears-card').innerHTML = '<p class="error">' + esc(err.message) + '</p>';
+        });
+    }
+
+    /**
+     * The ears card on a rhino's page: the latest ear drawing, whether it still fits, and
+     * the way to the Ears page.
+     *
+     * @param {Object} r The rhino.
+     * @returns {Promise<void>} Done.
+     */
+    async function earsCard(r) {
+        const ears = (await api('ears', { rhino_id: r.id })).data;
+        const box = $('#ears-card');
+        if (!box) {
+            return;
+        }
+        const latest = ears.sketches[0];
+        const marks = latest ? latest.marks : ears.from_number || [];
+        const status = ears.status;
+        box.innerHTML =
+            '<div class="row between"><h3>' +
+            esc(T('ears.cardTitle')) +
+            '</h3><span class="tag ' +
+            (status === 'fits' ? 'ok' : 'bad') +
+            '">' +
+            esc(T('ears.status.' + status)) +
+            '</span></div>' +
+            (marks.length > 0
+                ? earsUi.earsSvg(marks, { small: true })
+                : '<p class="muted small">' + esc(T('ears.nothingYet')) + '</p>') +
+            '<div class="row between"><span class="small muted">' +
+            esc(
+                T('ears.cardCounts', { photos: ears.photos.length, versions: ears.sketches.length })
+            ) +
+            '</span><a class="button-like" href="#/ears/' +
+            Number(r.id) +
+            '">' +
+            esc(T('ears.open')) +
+            '</a></div>';
     }
 
     /**
@@ -1769,31 +1896,30 @@
                 '</option>'
             );
         });
+        const choice = periods.load('sightings', 'd90');
         main.innerHTML =
             '<div class="head"><h1>' +
             esc(T('sightings.title')) +
             '</h1><div class="row">' +
-            '<select id="rh" style="width:auto"><option value="">' +
+            '<select id="rh" class="fit"><option value="">' +
             esc(T('sightings.allRhinos')) +
             '</option>' +
             options.join('') +
-            '</select>' +
-            '<input type="date" id="from" style="width:auto" title="' +
-            esc(T('field.from')) +
-            '">' +
-            '<input type="date" id="to" style="width:auto" title="' +
-            esc(T('field.to')) +
-            '">' +
-            '<button id="go">' +
-            esc(T('button.show')) +
-            '</button><button id="sync">' +
+            '</select><button id="sync">' +
             esc(T('button.fetch')) +
-            '</button></div></div>' +
+            '</button></div>' +
+            periods.html('sight-period', choice) +
+            '</div>' +
             '<div id="res"></div>';
-        $('#go').addEventListener('click', showSightings);
-        $('#sync').addEventListener('click', async () => {
-            await syncNow();
-            showSightings();
+        periods.bind(main, { id: 'sight-period', page: 'sightings', onChange: showSightings });
+        $('#rh').addEventListener('change', showSightings);
+        $('#sync').addEventListener('click', () => {
+            const here = location.hash;
+            syncNow().then(() => {
+                if (location.hash === here && $('#res')) {
+                    showSightings();
+                }
+            });
         });
         showSightings();
     }
@@ -1807,10 +1933,11 @@
         const out = $('#res');
         out.innerHTML = '<p class="muted">' + esc(T('msg.loading')) + '</p>';
         try {
+            const days = periods.range(periods.load('sightings', 'd90'));
             const query = {
                 rhino_id: $('#rh').value || undefined,
-                from: $('#from').value || undefined,
-                to: $('#to').value || undefined,
+                from: days.from || undefined,
+                to: days.to || undefined,
                 limit: MAX_SIGHTINGS
             };
             const found = (await api('sightings', query)).data;
@@ -1927,10 +2054,7 @@
             body +
             register;
         if ($('#recheck')) {
-            $('#recheck').addEventListener('click', async () => {
-                await syncNow(true);
-                pageReview(main);
-            });
+            $('#recheck').addEventListener('click', () => refreshWhenDone(syncNow(true)));
         }
         if (su && state.online !== false) {
             oldIdCard(main).catch(err => console.warn('old IDs not looked up', err));
@@ -2003,8 +2127,7 @@
             try {
                 const kept = (await api('review_keep_ids', { items })).data.kept;
                 banner(T('review.oldIds.kept', { n: kept }));
-                await syncNow(true);
-                pageReview(main);
+                refreshWhenDone(syncNow(true));
             } catch (err) {
                 banner(err.message, true);
             }
@@ -2204,8 +2327,9 @@
                 await api('review_resolve_many', Object.assign({ ids, decision }, values))
             ).data;
             if (values.remember) {
-                // other held reports that record the same ID can go in now
-                await syncNow(true);
+                // other held reports that record the same ID can go in now; the fetch runs
+                // on in the background and the page is drawn again when it ends
+                refreshWhenDone(syncNow(true));
             }
             await route();
             banner(
@@ -2255,7 +2379,7 @@
                     Object.assign({ id: line.id, decision: 'link' }, values)
                 );
                 if (values.remember) {
-                    await syncNow(true);
+                    refreshWhenDone(syncNow(true));
                 }
                 route();
             }
@@ -2283,7 +2407,7 @@
      * @returns {Promise<void>} Done.
      */
     async function pageLog(main) {
-        const audit = (await api('audit', { limit: 500 })).data;
+        const audit = (await api('audit', { limit: 3000 })).data;
         const changes = (await api('er_changes', { limit: 200 })).data;
         const check = audit.checks_out;
         const badge = check.ok
@@ -2319,13 +2443,10 @@
             '</div></div>' +
             badge +
             '</div>' +
-            '<div class="row" style="margin-bottom:10px">' +
-            '<input id="log-find" type="search" style="max-width:320px" placeholder="' +
+            '<div class="card toolbar">' +
+            periods.html('log-period', periods.load('log', 'all')) +
+            '<input id="log-find" type="search" class="find" placeholder="' +
             esc(T('log.find')) +
-            '"><input id="log-from" type="date" style="width:auto" title="' +
-            esc(T('field.from')) +
-            '"><input id="log-to" type="date" style="width:auto" title="' +
-            esc(T('field.to')) +
             '"></div><div id="log-lines">' +
             table(
                 [
@@ -2353,8 +2474,7 @@
         ];
         const narrow = () => {
             const words = $('#log-find').value.trim().toLowerCase();
-            const from = $('#log-from').value;
-            const to = $('#log-to').value;
+            const { from, to } = periods.range(periods.load('log', 'all'));
             const kept = logRows.filter((cells, i) => {
                 const line = audit.lines[i];
                 const day = String(line.at).slice(0, 10);
@@ -2370,9 +2490,9 @@
             });
             $('#log-lines').innerHTML = table(LOG_HEAD, kept);
         };
-        ['log-find', 'log-from', 'log-to'].forEach(id =>
-            $('#' + id).addEventListener('input', narrow)
-        );
+        $('#log-find').addEventListener('input', narrow);
+        periods.bind(main, { id: 'log-period', page: 'log', onChange: narrow });
+        narrow();
     }
 
     /**
@@ -2408,7 +2528,7 @@
         }
         return (
             '<details class="diff"><summary>' +
-            esc(T('log.fields', { n: items.length })) +
+            esc(T(items.length === 1 ? 'log.field' : 'log.fields', { n: items.length })) +
             '</summary><ul>' +
             items.join('') +
             '</ul></details>'
@@ -2926,6 +3046,8 @@
         $all('.plugin-brepp').forEach(el => {
             el.classList.toggle('hidden', !state.erWrites.plugins.brepp);
         });
+        pollJobs();
+        alertsUi.start();
     }
 
     /**
@@ -3462,9 +3584,10 @@
      *
      * @param {string[]} head Header keys.
      * @param {Array<string[]>} rows Cells.
+     * @param {string} [emptyText] What to say when there are no rows ("none" when left out).
      * @returns {string} HTML.
      */
-    function table(head, rows) {
+    function table(head, rows, emptyText) {
         const headHtml = head
             .map(h => '<th>' + (h === 'table.blank' ? '' : esc(T(h))) + '</th>')
             .join('');
@@ -3472,7 +3595,7 @@
             '<tr><td colspan="' +
             head.length +
             '" class="muted">' +
-            esc(T('word.none')) +
+            esc(emptyText || T('word.none')) +
             '</td></tr>';
         const body = rows
             .map(
@@ -3553,87 +3676,242 @@
         return values.map(v => [v, T(prefix + v)]);
     }
 
+    /* ---------- background work and the progress window ---------- */
+
+    /** How often the state of background work is asked for while some runs. */
+    const JOB_POLL_BUSY_MS = 1200;
+    /** How often it is asked for otherwise (work another person or the program started). */
+    const JOB_POLL_IDLE_MS = 20000;
+    /** How long a finished job stays in the bar. */
+    const JOB_DONE_SHOWN_MS = 12000;
+    /** How long the progress window stays open after the work finished well. */
+    const PROGRESS_CLOSE_AFTER_MS = 1800;
+    const jobsState = {
+        list: [],
+        shownKind: null,
+        timer: null,
+        waiting: new Map(),
+        known: new Map(),
+        reported: new Set()
+    };
+
     /**
-     * Fetch new sightings now.
+     * Words for a finished job, for the banner and the bar.
+     *
+     * @param {Object} job The job.
+     * @returns {string} What came of it.
+     */
+    function jobOutcome(job) {
+        if (job.error) {
+            return T('jobs.failed', { label: job.label, error: job.error });
+        }
+        if (job.kind === 'sync' && job.result) {
+            return T('msg.fetched', job.result);
+        }
+        return T('jobs.done', { label: job.label });
+    }
+
+    /**
+     * Ask the program what work runs, update the bar and the progress window, and tell
+     * those waiting for work that finished.
      *
      * @returns {Promise<void>} Done.
      */
-    async function syncNow(full) {
-        const POLL_MS = 400;
-        const CLOSE_AFTER_MS = 1800;
-        const GIVE_UP_MS = 15000;
-        showProgress(T(full === true ? 'msg.rechecking' : 'msg.fetching'));
-        let before = 0;
+    async function pollJobs() {
+        clearTimeout(jobsState.timer);
+        if (!state.me) {
+            return;
+        }
         try {
-            before = (await api('sync_status')).data.runs || 0;
+            jobsState.list = (await api('jobs')).data;
         } catch (err) {
-            console.warn('progress could not be read', err);
+            console.warn('background work could not be read', err);
         }
-        const asked = Date.now();
-        // the request may be cut off on its way (a gateway that waits only so long) while
-        // the program works on: the outcome is then read from the program's own progress
-        const outcome = { finished: false, counts: null, error: null, cut: false };
-        api('sync', { full: full === true })
-            .then(
-                answer => {
-                    outcome.counts = answer.data;
-                },
-                err => {
-                    outcome.error = err.message;
-                    outcome.cut = err.cut === true;
-                }
-            )
-            .finally(() => {
-                outcome.finished = true;
-            });
-        let status = { running: false, runs: before };
-        // after a cut: wait for the fetch this request started, unless it never started
-        const waiting = () => {
-            const started = status.runs > before;
-            const hope = started || Date.now() - asked < GIVE_UP_MS;
-            return outcome.cut && hope && (!started || status.running);
-        };
-        while (!outcome.finished || waiting()) {
-            await new Promise(resolve => setTimeout(resolve, POLL_MS));
-            try {
-                status = (await api('sync_status')).data;
-                if (status.running) {
-                    updateProgress(status.percent, status.step);
-                }
-            } catch (err) {
-                console.warn('progress could not be read', err);
+        jobsState.list.forEach(job => {
+            const before = jobsState.known.get(job.id);
+            jobsState.known.set(job.id, job.running);
+            if (before === true && !job.running) {
+                jobFinished(job);
             }
+        });
+        // work that started and ended between two looks: still told to those who wait
+        jobsState.waiting.forEach((wait, kind) => {
+            const done = jobsState.list.find(
+                job =>
+                    job.kind === kind &&
+                    !job.running &&
+                    Date.parse(job.finished) >= wait.since - JOB_POLL_BUSY_MS
+            );
+            if (done) {
+                jobFinished(done);
+            }
+        });
+        drawJobs();
+        const busy = jobsState.list.some(job => job.running) || jobsState.waiting.size > 0;
+        jobsState.timer = setTimeout(pollJobs, busy ? JOB_POLL_BUSY_MS : JOB_POLL_IDLE_MS);
+    }
+
+    /**
+     * Work finished: tell the person and those waiting for it.
+     *
+     * @param {Object} job The job.
+     * @returns {void}
+     */
+    function jobFinished(job) {
+        if (job.id && jobsState.reported.has(job.id)) {
+            return;
         }
-        if (outcome.cut && status.runs > before && status.result) {
-            outcome.counts = status.result;
-        } else if (outcome.cut && status.runs > before && status.error) {
-            outcome.error = status.error;
+        if (job.id) {
+            jobsState.reported.add(job.id);
         }
-        if (outcome.counts) {
-            updateProgress(100, T('msg.fetched', outcome.counts));
-            banner(T('msg.fetched', outcome.counts), false);
-            setTimeout(hideProgress, CLOSE_AFTER_MS);
-        } else {
-            failProgress(outcome.error);
-            banner(outcome.error, true);
+        const words = jobOutcome(job);
+        banner(words, Boolean(job.error));
+        const waiting = jobsState.waiting.get(job.kind);
+        if (waiting) {
+            jobsState.waiting.delete(job.kind);
+            waiting.resolvers.forEach(done => done(job));
+        }
+        if (jobsState.shownKind === job.kind && !$('#progress').classList.contains('hidden')) {
+            if (job.error) {
+                failProgress(words);
+            } else {
+                updateProgress(100, words);
+                setTimeout(hideProgress, PROGRESS_CLOSE_AFTER_MS);
+            }
         }
     }
 
-    /* ---------- the progress pop-up ---------- */
-
     /**
-     * Show the progress pop-up at nought.
+     * The small bar in the header: what runs in the background, or what just finished.
+     * Clicking it opens the progress window again.
      *
-     * @param {string} step What is starting.
      * @returns {void}
      */
-    function showProgress(step) {
+    function drawJobs() {
+        const chip = $('#jobs-chip');
+        const running = jobsState.list.find(job => job.running);
+        const recent = jobsState.list.find(
+            job => !job.running && Date.now() - Date.parse(job.finished) < JOB_DONE_SHOWN_MS
+        );
+        const job = running || recent;
+        chip.classList.toggle('hidden', !job);
+        if (!job) {
+            return;
+        }
+        chip.classList.toggle('busy', Boolean(running));
+        chip.classList.toggle('failed', !running && Boolean(job.error));
+        chip.dataset.kind = job.kind;
+        $('#jobs-text').textContent = running
+            ? T('jobs.running', { label: job.label, percent: job.percent })
+            : jobOutcome(job);
+        chip.title = running ? job.step || job.label : jobOutcome(job);
+        if (running && jobsState.shownKind === job.kind) {
+            updateProgress(job.percent, job.step || job.label);
+        }
+    }
+
+    /**
+     * Wait for the work of one kind to end.
+     *
+     * @param {string} kind The kind of work.
+     * @returns {Promise<Object>} The finished job.
+     */
+    function waitForJob(kind) {
+        return new Promise(resolve => {
+            const wait = jobsState.waiting.get(kind) || { since: Date.now(), resolvers: [] };
+            wait.resolvers.push(resolve);
+            jobsState.waiting.set(kind, wait);
+        });
+    }
+
+    /**
+     * Start a fetch of new sightings (or, when full, of every report again). The fetch runs
+     * in the program; the progress window may be closed and the person can go on working.
+     *
+     * @param {boolean} [full] Read every report again.
+     * @returns {Promise<Object|null>} The counts when it worked, null when it failed.
+     */
+    async function syncNow(full) {
+        showProgress(T(full === true ? 'msg.rechecking' : 'msg.fetching'), 'sync');
+        const finished = waitForJob('sync');
+        api('sync', { full: full === true })
+            .then(answer => {
+                // the answer may come before the next look at the work: count it as the end
+                const job = jobsState.list.find(x => x.kind === 'sync' && x.running);
+                if (job) {
+                    jobsState.known.set(job.id, false);
+                }
+                jobFinished(
+                    Object.assign({ kind: 'sync', label: T('msg.fetching') }, job || {}, {
+                        running: false,
+                        error: null,
+                        result: answer.data
+                    })
+                );
+            })
+            .catch(err => {
+                if (!err.cut) {
+                    // refused before it started (rights, no connection): nothing runs
+                    jobFinished({ kind: 'sync', label: T('msg.fetching'), error: err.message });
+                }
+            });
+        setTimeout(pollJobs, JOB_POLL_BUSY_MS / 2);
+        const job = await finished;
+        return job.error ? null : job.result;
+    }
+
+    /**
+     * Draw the page again after background work, but only when the person is still on the
+     * page that started it and has no form open, so their work is never swept away.
+     *
+     * @param {Promise<*>} work The work.
+     * @returns {void}
+     */
+    function refreshWhenDone(work) {
+        const here = location.hash;
+        work.then(() => {
+            if (location.hash === here && $('#modal').classList.contains('hidden')) {
+                route();
+            }
+        });
+    }
+
+    /**
+     * Show the progress window at nought.
+     *
+     * @param {string} step What is starting.
+     * @param {string} [kind] The kind of background work the window follows.
+     * @returns {void}
+     */
+    function showProgress(step, kind) {
+        jobsState.shownKind = kind || null;
         $('#progress').classList.remove('hidden', 'failed');
         updateProgress(0, step);
     }
 
     /**
-     * Move the progress pop-up on.
+     * Open the progress window again for the work in the bar.
+     *
+     * @returns {void}
+     */
+    function reopenProgress() {
+        const kind = $('#jobs-chip').dataset.kind;
+        const job = jobsState.list.find(x => x.kind === kind);
+        if (!job) {
+            return;
+        }
+        showProgress(job.step || job.label, kind);
+        if (job.running) {
+            updateProgress(job.percent, job.step || job.label);
+        } else if (job.error) {
+            failProgress(jobOutcome(job));
+        } else {
+            updateProgress(100, jobOutcome(job));
+        }
+    }
+
+    /**
+     * Move the progress window on.
      *
      * @param {number} percent 0 to 100.
      * @param {string} step What is happening now.
@@ -3649,7 +3927,7 @@
     }
 
     /**
-     * Show a failure in the progress pop-up; it stays until closed.
+     * Show a failure in the progress window; it stays until closed.
      *
      * @param {string} message What went wrong.
      * @returns {void}
@@ -3660,12 +3938,13 @@
     }
 
     /**
-     * Close the progress pop-up. Work that is running carries on.
+     * Close the progress window. The work carries on; the bar in the header shows it.
      *
      * @returns {void}
      */
     function hideProgress() {
         $('#progress').classList.add('hidden');
+        drawJobs();
     }
 
     /**
@@ -3706,6 +3985,34 @@
         }
         const value = isMissing(values[f.k]) ? '' : values[f.k];
         const label = esc(T(f.l, f.vars));
+        if (f.t === 'checks') {
+            const chosen = (Array.isArray(value) ? value : []).map(String);
+            return (
+                '<fieldset class="checks"><legend>' +
+                label +
+                '</legend>' +
+                (f.help ? '<span class="small muted">' + esc(T(f.help)) + '</span>' : '') +
+                '<div class="checks-list' +
+                (f.o.length > 8 ? ' long' : '') +
+                '">' +
+                f.o
+                    .map(
+                        o =>
+                            '<label class="check"><input type="checkbox" name="' +
+                            f.k +
+                            '" value="' +
+                            esc(o[0]) +
+                            '"' +
+                            (chosen.indexOf(String(o[0])) >= 0 ? ' checked' : '') +
+                            (o[2] ? ' disabled' : '') +
+                            '> ' +
+                            esc(o[1]) +
+                            '</label>'
+                    )
+                    .join('') +
+                '</div></fieldset>'
+            );
+        }
         if (f.t === 'check') {
             return (
                 '<label class="check"><input type="checkbox" name="' +
@@ -3775,6 +4082,12 @@
             .filter(f => f.t !== 'note')
             .forEach(f => {
                 const el = elements[f.k];
+                if (f.t === 'checks') {
+                    out[f.k] = $all('input[name="' + f.k + '"]:checked', $('#modal-form')).map(
+                        box => box.value
+                    );
+                    return;
+                }
                 if (f.t === 'check') {
                     out[f.k] = el.checked;
                 } else if (el.value === '') {
@@ -4152,6 +4465,8 @@
     $('#signout').addEventListener('click', onSignout);
     $('#modal-cancel').addEventListener('click', closeForm);
     $('#progress-close').addEventListener('click', hideProgress);
+    $('#progress-hide').addEventListener('click', hideProgress);
+    $('#jobs-chip').addEventListener('click', reopenProgress);
     document.addEventListener('click', event => {
         const heading = event.target.closest ? event.target.closest('#main th') : null;
         if (heading && !heading.querySelector('input') && heading.textContent.trim()) {

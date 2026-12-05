@@ -31,6 +31,8 @@
     --font:
         'Aptos Display', 'Aptos', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
     --mono: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+    /* every button, field and dropdown is this tall, so rows of them line up */
+    --control: 40px;
 }
 
 * {
@@ -134,7 +136,14 @@ a:hover {
 button {
     font: inherit;
     font-size: 14px;
-    padding: 8px 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--control);
+    padding: 0 16px;
+    line-height: 1.2;
+    white-space: nowrap;
     border-radius: 999px;
     cursor: pointer;
     border: 1px solid var(--line);
@@ -195,7 +204,8 @@ select,
 textarea {
     font: inherit;
     width: 100%;
-    padding: 9px 12px;
+    min-height: var(--control);
+    padding: 8px 12px;
     border: 1px solid var(--line);
     border-radius: var(--radius-small);
     background: #fff;
@@ -411,29 +421,6 @@ nav svg {
     width: 17px;
     height: 17px;
     flex: none;
-}
-.who {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    color: var(--muted);
-    justify-self: end;
-    text-align: right;
-    grid-row: 1;
-    grid-column: 3;
-}
-.who .avatar {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: var(--ink);
-    color: var(--gold);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
-    font-size: 13px;
 }
 .pill {
     background: var(--gold);
@@ -1126,13 +1113,6 @@ dl.facts dd {
     }
     .search-drop {
         min-width: 0;
-    }
-    .who #who,
-    .who .who-text br {
-        display: none;
-    }
-    .who {
-        grid-column: 2;
     }
     nav {
         grid-row: 3;
@@ -1996,4 +1976,743 @@ details.diff ul {
     margin: 6px 0 0;
     padding-left: 18px;
     font-size: 13px;
+}
+
+/* ---------- 1.4.4: controls that line up ---------- */
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'],
+input[type='file'] {
+    min-height: 0;
+    width: auto;
+    padding: 0;
+}
+button.link,
+button.chip,
+button.csv-link,
+.tour-card .close,
+.progress-card .close {
+    min-height: 0;
+}
+button.chip {
+    min-height: 32px;
+    padding: 0 12px;
+}
+select.fit,
+input.fit {
+    width: auto;
+    max-width: 100%;
+}
+input.find {
+    flex: 1 1 220px;
+    width: auto;
+}
+.head .row,
+.toolbar {
+    align-items: center;
+}
+/* a bar of fields and buttons on a page: everything one height, wrapping neatly */
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+}
+.toolbar > * {
+    margin: 0;
+}
+.toolbar .grow {
+    flex: 1 1 260px;
+}
+.row.nowrap {
+    flex-wrap: nowrap;
+}
+.row.center {
+    justify-content: center;
+}
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+.stack > .card {
+    margin: 0;
+}
+.grid > * {
+    min-width: 0;
+}
+a.button-like,
+label.button-like {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control);
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    font-size: 14px;
+    margin: 0;
+    cursor: pointer;
+}
+a.button-like:hover,
+label.button-like:hover {
+    text-decoration: none;
+    border-color: var(--gold);
+}
+label.inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--ink);
+    font-size: 14px;
+}
+label.inline select {
+    margin: 0;
+}
+/* words straight on the rhino skin must stay readable */
+.on-skin,
+.on-skin a,
+#main > p.small a,
+.tablewrap + .csv-link {
+    color: #efe8da;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+.card .csv-link,
+.card .tablewrap + .csv-link {
+    color: var(--muted);
+    text-shadow: none;
+}
+#main > h3.on-skin {
+    color: #fff;
+}
+fieldset.checks {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-small);
+    margin: 12px 0 0;
+    padding: 8px 12px 10px;
+}
+fieldset.checks legend {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 500;
+    padding: 0 4px;
+}
+.checks-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 4px 12px;
+}
+.checks-list.long {
+    max-height: 180px;
+    overflow: auto;
+}
+.checks-list label.check {
+    margin: 4px 0 0;
+    font-size: 14px;
+}
+
+/* ---------- 1.4.4: the period filter, the same on every page ---------- */
+.period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 16px;
+}
+.head > .period {
+    flex-basis: 100%;
+}
+.period .chips {
+    align-items: center;
+    min-height: var(--control);
+}
+.period-days {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px;
+}
+.period-days label {
+    margin: 0;
+    width: 160px;
+}
+.period-days label input {
+    margin-top: 4px;
+}
+.map-layout .period-days label {
+    width: calc(50% - 4px);
+}
+.map-layout .period {
+    margin-top: 12px;
+}
+
+/* ---------- 1.4.4: the header tools ---------- */
+.tools {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.icon-button {
+    position: relative;
+    width: var(--control);
+    padding: 0;
+    border-radius: 50%;
+}
+.icon-button svg {
+    width: 20px;
+    height: 20px;
+}
+.bell-wrap {
+    position: relative;
+}
+.bell-count {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--gold);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 19px;
+    text-align: center;
+}
+.bell-count.critical {
+    background: var(--bad);
+}
+#bell.ringing svg {
+    animation: ring 0.9s ease-in-out 2;
+    transform-origin: 50% 10%;
+}
+@keyframes ring {
+    0%,
+    100% {
+        transform: rotate(0);
+    }
+    25% {
+        transform: rotate(14deg);
+    }
+    75% {
+        transform: rotate(-14deg);
+    }
+}
+.bell-panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 70;
+    width: min(380px, calc(100vw - 20px));
+    max-height: min(70vh, 560px);
+    overflow: auto;
+    padding: 14px;
+    background: var(--panel-strong);
+    box-shadow: var(--shadow);
+}
+.bell-panel h3 {
+    margin: 0;
+}
+.bell-list {
+    list-style: none;
+    margin: 8px 0;
+    padding: 0;
+}
+.bell-list li a {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 10px;
+    padding: 8px;
+    border-radius: var(--radius-small);
+    color: var(--ink);
+}
+.bell-list li a:hover {
+    background: var(--gold-wash);
+    text-decoration: none;
+}
+.bell-list li.unseen a {
+    background: rgba(184, 136, 58, 0.08);
+}
+.bell-list li.unseen .bell-title {
+    font-weight: 650;
+}
+.bell-list .small {
+    grid-column: 2;
+}
+.sev {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    align-self: start;
+    white-space: nowrap;
+}
+.sev-info {
+    background: #e7eef7;
+    color: var(--male);
+}
+.sev-warning {
+    background: var(--warn-wash);
+    color: var(--warn);
+}
+.sev-critical {
+    background: var(--bad-wash);
+    color: var(--bad);
+}
+.jobs-chip {
+    min-height: 32px;
+    max-width: 280px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    background: var(--gold-light);
+    border-color: var(--gold);
+}
+.jobs-chip #jobs-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.jobs-chip.failed {
+    background: var(--bad-wash);
+    border-color: var(--bad);
+    color: var(--bad);
+}
+.jobs-chip .spinner {
+    display: none;
+    width: 13px;
+    height: 13px;
+    flex: none;
+    border: 2px solid var(--gold);
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+.jobs-chip.busy .spinner {
+    display: inline-block;
+}
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+.account {
+    position: relative;
+}
+.account > summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    padding: 3px 10px 3px 3px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+}
+.account > summary::-webkit-details-marker {
+    display: none;
+}
+.account > summary:hover,
+.account[open] > summary {
+    border-color: var(--line);
+    background: #fff;
+}
+.account .avatar {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--gold);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 13px;
+}
+.account > summary .link-light {
+    margin: 0 0 0 -16px;
+    align-self: flex-end;
+    border: 2px solid #fff;
+    width: 12px;
+    height: 12px;
+}
+.account-name {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+    min-width: 0;
+}
+.account-name #who {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 180px;
+}
+.account-name #role {
+    color: var(--muted);
+}
+.account-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 70;
+    width: 260px;
+    padding: 14px;
+    background: var(--panel-strong);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.account-head {
+    display: flex;
+    flex-direction: column;
+}
+.account-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.account-line .link-light {
+    margin: 0 4px 0 2px;
+}
+button.wide {
+    width: 100%;
+}
+
+/* ---------- 1.4.4: ears ---------- */
+.ears-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+.ears-layout .card h3 {
+    margin-top: 0;
+}
+.photo-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0;
+}
+button.chip.faint {
+    opacity: 0.6;
+}
+.viewer-frame {
+    height: 360px;
+    overflow: auto;
+    border-radius: var(--radius-small);
+    background: #1f2023;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.viewer-frame img {
+    max-width: 100%;
+    max-height: 100%;
+    transform-origin: center center;
+    transition: transform 0.15s;
+}
+.viewer-tools {
+    margin-top: 8px;
+}
+.ear-canvas svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    touch-action: manipulation;
+    cursor: crosshair;
+}
+.ears-svg .ear {
+    fill: #e9e2d4;
+    stroke: var(--ink);
+    stroke-width: 3;
+}
+.ears-svg .notch,
+.ears-svg .hole {
+    fill: #fff;
+    stroke: var(--ink);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+}
+.ears-svg .tear {
+    fill: none;
+    stroke: var(--bad);
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+.ears-svg .chosen .notch,
+.ears-svg .chosen .hole,
+.ears-svg .chosen .tear {
+    stroke: var(--gold);
+    stroke-width: 4;
+}
+.ears-svg .mark-value {
+    font-size: 17px;
+    font-weight: 700;
+    text-anchor: middle;
+    fill: var(--ink);
+}
+.ears-svg .ear-name {
+    font-size: 15px;
+    text-anchor: middle;
+    fill: var(--muted);
+}
+.ears-svg.small {
+    max-width: 280px;
+    margin: 6px auto;
+    display: block;
+}
+.ear-mark .row {
+    margin-top: 8px;
+}
+.ear-tools {
+    margin-bottom: 6px;
+}
+.versions {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+}
+.version .row {
+    margin-bottom: 4px;
+}
+ul.er-pictures {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0;
+}
+ul.er-pictures li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+}
+
+/* ---------- 1.4.4: phones ---------- */
+@media (max-width: 980px) {
+    .ears-layout {
+        grid-template-columns: 1fr;
+    }
+    .account-name {
+        display: none;
+    }
+    .account > summary {
+        padding: 3px;
+    }
+}
+@media (max-width: 760px) {
+    .top {
+        grid-template-columns: 1fr auto;
+    }
+    .tools {
+        grid-column: 2;
+        gap: 6px;
+    }
+    /* the bar gets a row of its own under the menu (the header is its own layer, so a
+       fixed position would sit inside it anyway) */
+    .tools {
+        display: contents;
+    }
+    .bell-wrap,
+    .account {
+        grid-row: 1;
+    }
+    .bell-wrap {
+        grid-column: 2;
+        justify-self: end;
+        margin-right: 48px;
+    }
+    .account {
+        grid-column: 2;
+        justify-self: end;
+    }
+    .jobs-chip {
+        grid-row: 4;
+        grid-column: 1 / -1;
+        max-width: none;
+        width: 100%;
+        margin-bottom: 8px;
+        justify-content: flex-start;
+    }
+    .search kbd {
+        display: none;
+    }
+    .head {
+        padding: 16px;
+        align-items: stretch;
+    }
+    .head h1 {
+        font-size: 23px;
+    }
+    .head > .row,
+    .head > div > .row {
+        width: 100%;
+    }
+    .period-days {
+        width: 100%;
+    }
+    .period-days label {
+        flex: 1 1 130px;
+        width: auto;
+    }
+    .toolbar > *:not(.period) {
+        flex: 1 1 100%;
+    }
+    .grid.g2,
+    .grid.g3 {
+        grid-template-columns: 1fr;
+    }
+    .g4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .stat .n {
+        font-size: 28px;
+    }
+    .bar-row {
+        grid-template-columns: 120px 1fr 28px;
+    }
+    .stat.hero .n {
+        font-size: 36px;
+    }
+    .card {
+        padding: 16px;
+    }
+    /* tables become a list of cards: every cell carries its column's name */
+    .tablewrap {
+        background: transparent;
+        box-shadow: none;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        overflow: visible;
+    }
+    .tablewrap table,
+    .tablewrap tbody,
+    .tablewrap tr,
+    .tablewrap td {
+        display: block;
+        width: 100%;
+    }
+    .tablewrap tr:first-child:has(th) {
+        display: none;
+    }
+    .tablewrap thead {
+        display: none;
+    }
+    .tablewrap tr {
+        background: var(--panel);
+        border-radius: var(--radius-small);
+        box-shadow: var(--shadow-small);
+        margin-bottom: 10px;
+        padding: 8px 12px;
+    }
+    .card .tablewrap tr {
+        background: #fff;
+        border: 1px solid var(--line);
+        box-shadow: none;
+    }
+    .tablewrap td {
+        border: 0;
+        padding: 3px 0;
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 2px 6px;
+        text-align: left !important;
+    }
+    .tablewrap td::before {
+        content: attr(data-label);
+        flex: 0 0 38%;
+        max-width: 140px;
+        font-family: var(--font);
+        color: var(--muted);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        padding-top: 2px;
+    }
+    .tablewrap td[data-label=''] {
+        display: block;
+    }
+    .tablewrap td[data-label='']::before {
+        content: none;
+    }
+    .tablewrap td[colspan] {
+        display: block;
+    }
+    .tablewrap td[colspan]::before {
+        content: none;
+    }
+    /* forms open as a full sheet on a phone, with the buttons always in reach */
+    .modal {
+        padding: 0;
+        align-items: stretch;
+    }
+    .modal-card {
+        max-width: none;
+        min-height: 100%;
+        border-radius: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .modal-card > .row.end {
+        position: sticky;
+        bottom: 0;
+        margin: 16px -16px -16px;
+        padding: 12px 16px;
+        background: var(--panel-strong);
+        border-top: 1px solid var(--line);
+    }
+    .modal-card > .row.end button {
+        flex: 1 1 0;
+    }
+    .progress {
+        padding: 16px;
+        align-items: center;
+    }
+    .viewer-frame {
+        height: 260px;
+    }
+    .bell-panel {
+        position: fixed;
+        top: 64px;
+        right: 10px;
+        left: 10px;
+        width: auto;
+    }
+    .account-menu {
+        position: fixed;
+        top: 64px;
+        right: 10px;
+    }
+    .actions {
+        gap: 8px;
+    }
+    .actions button {
+        flex: 1 1 calc(50% - 8px);
+    }
+    .foot {
+        flex-direction: column;
+        gap: 4px;
+    }
+}
+#delivery {
+    align-items: start;
+}
+.period .chips {
+    align-self: flex-end;
 }

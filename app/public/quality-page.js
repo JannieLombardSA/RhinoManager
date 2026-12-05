@@ -10,7 +10,7 @@ window.RhinoQuality = function qualityPage(deps) {
     const GOOD_SCORE = 95;
     const FAIR_SCORE = 80;
     const DAY_CHARS = 10;
-    const view = { from: '', to: '', person: null, open: false, issues: [] };
+    const view = { person: null, open: false, issues: [] };
 
     /**
      * The name shown for a person who created reports.
@@ -289,11 +289,7 @@ window.RhinoQuality = function qualityPage(deps) {
      * @returns {void}
      */
     function wire(main) {
-        $('#q-go').addEventListener('click', () => {
-            view.from = $('#q-from').value;
-            view.to = $('#q-to').value;
-            page(main);
-        });
+        deps.period.bind(main, { id: 'q-period', page: 'quality', onChange: () => page(main) });
         $all('[data-person]', main).forEach(link => {
             link.addEventListener('click', event => {
                 event.preventDefault();
@@ -329,7 +325,8 @@ window.RhinoQuality = function qualityPage(deps) {
      * @returns {Promise<void>} Done.
      */
     async function page(main) {
-        const when = { from: view.from || undefined, to: view.to || undefined };
+        const days = deps.period.range(deps.period.load('quality', 'all'));
+        const when = { from: days.from || undefined, to: days.to || undefined };
         const data = (await api('quality', when)).data;
         const asked = Object.assign({ open: view.open }, when);
         if (view.person !== null) {
@@ -348,18 +345,9 @@ window.RhinoQuality = function qualityPage(deps) {
             esc(T('quality.title')) +
             '</h1><div class="muted">' +
             esc(T('quality.intro')) +
-            '</div></div><div class="row">' +
-            '<input type="date" id="q-from" style="width:auto" value="' +
-            esc(view.from) +
-            '" title="' +
-            esc(T('field.from')) +
-            '"><input type="date" id="q-to" style="width:auto" value="' +
-            esc(view.to) +
-            '" title="' +
-            esc(T('field.to')) +
-            '"><button type="button" id="q-go">' +
-            esc(T('button.show')) +
-            '</button></div></div>' +
+            '</div></div>' +
+            deps.period.html('q-period', deps.period.load('quality', 'all')) +
+            '</div>' +
             unknown +
             '<div class="grid g4">' +
             stat(totals.reports, T('quality.tile.reports'), 'hero') +

@@ -141,6 +141,26 @@
                     d="M20 20l-4-4"
                 />
             </symbol>
+            <symbol id="i-bell" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"
+                />
+            </symbol>
+            <symbol id="i-ear" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M7 20c-1-3-2-6-2-10a7 7 0 0 1 14 0c0 4-1 7-2 10M10 9l2 3 2-3"
+                />
+            </symbol>
         </svg>
 
         <div id="signin" class="signin hidden">
@@ -249,6 +269,10 @@
                     <details id="nav-more" class="nav-more">
                         <summary><span class="label" data-t="nav.more"></span></summary>
                         <div class="nav-menu">
+                            <a href="#/alerts" data-page="alerts"
+                                ><svg><use href="#i-bell" /></svg
+                                ><span class="label" data-t="nav.alerts"></span
+                            ></a>
                             <a href="#/quality" data-page="quality" class="su"
                                 ><svg><use href="#i-review" /></svg
                                 ><span class="label" data-t="nav.quality"></span
@@ -272,16 +296,49 @@
                         </div>
                     </details>
                 </nav>
-                <div class="who">
-                    <span class="avatar" id="avatar"></span>
-                    <span class="who-text"
-                        ><span id="who"></span> <span class="link-light" id="link"></span
-                        ><span class="small muted" id="link-text"></span><br /><button
-                            id="signout"
-                            class="link small"
-                            data-t="nav.signOut"
-                        ></button
-                    ></span>
+                <div class="tools">
+                    <button type="button" id="jobs-chip" class="jobs-chip hidden">
+                        <span class="spinner" aria-hidden="true"></span><span id="jobs-text"></span>
+                    </button>
+                    <div class="bell-wrap">
+                        <button
+                            type="button"
+                            id="bell"
+                            class="icon-button"
+                            data-t-title="alerts.bell"
+                            aria-haspopup="true"
+                        >
+                            <svg><use href="#i-bell" /></svg
+                            ><span id="bell-count" class="bell-count hidden"></span>
+                        </button>
+                        <div id="bell-panel" class="bell-panel card hidden" role="dialog"></div>
+                    </div>
+                    <details class="account" id="account">
+                        <summary>
+                            <span class="avatar" id="avatar"></span
+                            ><span class="link-light" id="link"></span
+                            ><span class="account-name"
+                                ><span id="who"></span><span class="small" id="role"></span
+                            ></span>
+                        </summary>
+                        <div class="account-menu card">
+                            <div class="account-head">
+                                <strong id="who-full"></strong>
+                                <span class="small muted" id="who-user"></span>
+                                <span class="small" id="role-full"></span>
+                            </div>
+                            <div class="account-line small">
+                                <span class="link-light" id="link-dot"></span>
+                                <span id="link-text"></span>
+                            </div>
+                            <button
+                                type="button"
+                                id="signout"
+                                class="primary wide"
+                                data-t="nav.signOut"
+                            ></button>
+                        </div>
+                    </details>
                 </div>
             </header>
             <div id="banner" class="banner hidden" role="status"></div>
@@ -316,6 +373,9 @@
                 <div class="progress-track"><span id="progress-bar"></span></div>
                 <p id="progress-step" role="status"></p>
                 <p class="small muted" data-t="progress.closeHint"></p>
+                <div class="row center">
+                    <button type="button" id="progress-hide" data-t="progress.hide"></button>
+                </div>
             </div>
         </div>
         <div id="tour" class="tour hidden">
@@ -365,6 +425,9 @@
                 </div>
             </div>
         </div>
+        <script src="period-filter.js"></script>
+        <script src="alerts-page.js"></script>
+        <script src="ears-page.js"></script>
         <script src="help-page.js"></script>
         <script src="stats-page.js"></script>
         <script src="form-page.js"></script>

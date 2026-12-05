@@ -10,7 +10,7 @@
 window.RhinoExtraPages = function extraPages(deps) {
     const { api, T, esc, $, $all, banner, recheck } = deps;
     const PERCENT = 100;
-    const view = { from: '', to: '', preset: 'all' };
+
     let upload = null;
     /** The sheet the person chose to read; null lets the program choose. */
     let sheetName = null;
@@ -142,24 +142,6 @@ window.RhinoExtraPages = function extraPages(deps) {
             ],
             rows
         );
-    }
-
-    /**
-     * The period buttons and the dates they stand for.
-     *
-     * @returns {Object<string, {from: string, to: string}>} Dates per button.
-     */
-    function presets() {
-        const DAY_MS = 86400000;
-        const day = date => date.toISOString().slice(0, 10);
-        const back = days => day(new Date(Date.now() - days * DAY_MS));
-        return {
-            d30: { from: back(30), to: '' },
-            d90: { from: back(90), to: '' },
-            y1: { from: back(365), to: '' },
-            year: { from: new Date().getFullYear() + '-01-01', to: '' },
-            all: { from: '', to: '' }
-        };
     }
 
     /**
@@ -351,43 +333,21 @@ window.RhinoExtraPages = function extraPages(deps) {
      * @returns {Promise<void>} Done.
      */
     async function statsPage(main) {
-        const data = (await api('stats', { from: view.from, to: view.to })).data;
-        const periods = presets();
+        const choice = deps.period.load('stats', 'all');
+        const days = deps.period.range(choice);
+        const data = (await api('stats', days)).data;
         const alive = data.rhinos.length;
         const seen = data.rhinos.filter(r => r.sightings > 0).length;
         const total = data.totals.sightings + data.totals.held;
         const heldShare = total > 0 ? Math.round((data.totals.held / total) * PERCENT) : 0;
-        const buttons = Object.keys(periods)
-            .map(key => {
-                return (
-                    '<button type="button" class="chip' +
-                    (view.preset === key ? ' on' : '') +
-                    '" data-period="' +
-                    key +
-                    '">' +
-                    esc(T('stats.period.' + key)) +
-                    '</button>'
-                );
-            })
-            .join('');
         main.innerHTML =
             '<div class="head"><div><h1>' +
             esc(T('stats.title')) +
             '</h1><div class="muted">' +
             esc(T('stats.intro')) +
-            '</div><div class="chips" style="margin-top:10px">' +
-            buttons +
-            '</div></div><form class="row" id="stats-form"><label><span>' +
-            esc(T('map.from')) +
-            '</span><input type="date" name="from" value="' +
-            esc(view.from) +
-            '"></label><label><span>' +
-            esc(T('map.to')) +
-            '</span><input type="date" name="to" value="' +
-            esc(view.to) +
-            '"></label><button type="submit" class="primary">' +
-            esc(T('stats.show')) +
-            '</button></form></div><div class="stats">' +
+            '</div></div>' +
+            deps.period.html('stats-period', choice) +
+            '</div><div class="stats">' +
             tile(seen + ' / ' + alive, 'stats.total.seen') +
             tile(data.totals.sightings, 'stats.total.sightings') +
             tile(data.totals.rhino_sightings, 'stats.total.rhinos') +
@@ -409,20 +369,12 @@ window.RhinoExtraPages = function extraPages(deps) {
             '</h3>' +
             monthsHtml(data) +
             '</details>';
-        $all('[data-period]', main).forEach(button => {
-            button.addEventListener('click', () => {
-                Object.assign(view, periods[button.dataset.period], {
-                    preset: button.dataset.period
-                });
+        deps.period.bind(main, {
+            id: 'stats-period',
+            page: 'stats',
+            onChange: () => {
                 statsPage(main).catch(err => banner(err.message, true));
-            });
-        });
-        $('#stats-form').addEventListener('submit', event => {
-            event.preventDefault();
-            view.from = event.target.elements.from.value;
-            view.to = event.target.elements.to.value;
-            view.preset = '';
-            statsPage(main).catch(err => banner(err.message, true));
+            }
         });
     }
 

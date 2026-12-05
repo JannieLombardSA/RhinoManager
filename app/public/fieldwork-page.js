@@ -263,6 +263,30 @@ window.RhinoFieldwork = function fieldwork(deps) {
     }
 
     /**
+     * The rhinos whose ear drawing needs a look: it no longer adds up to the notch number,
+     * a photo is newer than it, or there is a photo but no drawing yet.
+     *
+     * @param {Object[]} list From ears_to_check.
+     * @returns {string} HTML.
+     */
+    function earsSection(list) {
+        if (list.length === 0) {
+            return '';
+        }
+        const rows = list.map(x => [
+            '<a href="#/ears/' + Number(x.rhino_id) + '">' + esc(x.name) + '</a>',
+            '<span class="code">' + esc(x.code || '') + '</span>',
+            esc(T('ears.why.' + x.reason))
+        ]);
+        return (
+            '<h3>' +
+            esc(T('ears.toCheck')) +
+            '</h3>' +
+            table(['table.name', 'table.code', 'table.why'], rows)
+        );
+    }
+
+    /**
      * The Notching and dehorning page.
      *
      * @param {Element} main Where to draw.
@@ -271,6 +295,7 @@ window.RhinoFieldwork = function fieldwork(deps) {
     async function page(main) {
         const notching = (await api('to_notch')).data;
         const dehorning = (await api('dehorning')).data;
+        const earsToCheck = (await api('ears_to_check')).data;
         const su = deps.superuser();
         if (su) {
             await deps.loadRhinos();
@@ -284,6 +309,7 @@ window.RhinoFieldwork = function fieldwork(deps) {
             esc(T('button.print')) +
             '</button></div>' +
             notchSection(notching) +
+            earsSection(earsToCheck) +
             dehornSection(dehorning, su);
         $('#print').addEventListener('click', () => window.print());
         if ($('#dehorn-add')) {

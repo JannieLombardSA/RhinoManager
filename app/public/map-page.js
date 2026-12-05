@@ -78,15 +78,9 @@ window.RhinoMapPage = function mapPage(deps) {
             esc(T('map.show')) +
             '</span><select name="mode">' +
             modes +
-            '</select></label><div class="row"><label><span>' +
-            esc(T('map.from')) +
-            '</span><input type="date" name="from" value="' +
-            esc(view.from) +
-            '"></label><label><span>' +
-            esc(T('map.to')) +
-            '</span><input type="date" name="to" value="' +
-            esc(view.to) +
-            '"></label></div><div id="map-options"></div><label><span>' +
+            '</select></label>' +
+            deps.period.html('map-period', deps.period.load('map', 'all')) +
+            '<div id="map-options"></div><label><span>' +
             esc(T('map.rhinos')) +
             '</span><input type="search" id="map-filter" placeholder="' +
             esc(T('map.filter')) +
@@ -103,6 +97,7 @@ window.RhinoMapPage = function mapPage(deps) {
             '<div class="method" id="map-method"></div></div></div>';
         drawRhinoList();
         wire(main);
+        readForm($('#map-form', main));
         await run();
     }
 
@@ -118,6 +113,14 @@ window.RhinoMapPage = function mapPage(deps) {
             event.preventDefault();
             readForm(form);
             run();
+        });
+        deps.period.bind(main, {
+            id: 'map-period',
+            page: 'map',
+            onChange: () => {
+                readForm(form);
+                run();
+            }
         });
         form.elements.mode.addEventListener('change', () => {
             readForm(form);
@@ -142,8 +145,9 @@ window.RhinoMapPage = function mapPage(deps) {
      */
     function readForm(form) {
         view.mode = form.elements.mode.value;
-        view.from = form.elements.from.value;
-        view.to = form.elements.to.value;
+        const days = deps.period.range(deps.period.load('map', 'all'));
+        view.from = days.from;
+        view.to = days.to;
         if (form.elements.smoothing) {
             view.smoothing = Number(form.elements.smoothing.value);
         }
