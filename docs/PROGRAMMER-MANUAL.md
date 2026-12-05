@@ -52,6 +52,8 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 | `app/alerts.js`, `app/public/alerts-page.js` | Alert rules, people and delivery settings; finding, sending, the bell and the history |
 | `app/deliver.js` | Sending: SMTP (STARTTLS or TLS), Microsoft 365 (Graph `sendMail`) and the WhatsApp Business Cloud API |
 | `app/ears.js`, `app/public/ears-page.js` | Ear photos (cleaned, encrypted files in `data/photos`) and versioned ear drawings |
+| `app/signins.js`, `app/public/signins-page.js` | Sign-in log (`signin_log`), everyone who signed in (`person`), who is online (in memory, fed by `server.js`), teams (`team`, `team_member`) |
+| `app/layout.js`, `app/public/database-page.js` | The register's layout for the Database page: tables, columns, keys, links (foreign keys plus `VALUE_LINKS`), row counts; never rows |
 | `app/check.js`, `app/text.js`, `app/log.js` | Input checks, words, log |
 | `app/public/` | The pages: `app.js` (most pages, forms, the progress window and the background-work bar), `period-filter.js` (the period filter every page with dates uses), `map-page.js`, `help-page.js`, `boundary-view.js`, `setup.js` |
 | `tools/` | Checks and release tools |
@@ -109,6 +111,18 @@ The ID in `rhino_code.code` is exactly the value of EarthRanger's dropdown: lett
 ### Alerts
 
 `alerts.check()` runs each active rule's `findings()`. A finding has a `key`; it becomes an `alert_event` unless the same rule made one with the same key less than `repeat_hours` ago. Events of rules that send by email or WhatsApp are `pending` until `sendPending()` sends them, one message per rule, outside quiet hours. A new kind of rule needs: an entry in `KINDS`, a case in `findings()`, its words (`alert.kind.`, `ui.alerts.kind.`, `ui.alerts.kindHelp.`) and its name in `ALERT_KINDS` in `tools/check-text.js`. Messages never carry coordinates. Secrets are meta keys `alert_secret.*`, never returned by any action and never written to the change log.
+
+### Who sees which alert
+
+`alert_rule.audience` is `{teams, people}`. `alerts.rulesSeenBy(c)` gives the rule ids a person sees (all for a superuser); `inbox`, `markSeen` and `history` filter on it. Nobody chosen means superusers only. `recipient_teams` sends messages to team members whose `alert_recipient.username` matches.
+
+### Sign-ins
+
+`server.js` reports each session to `signins.js`: `started` (writes `signin_log` and upserts `person`), `touched`, `ended(sid, reason)`; refused sign-ins go to `refused`. The address is the socket's, or the first `X-Forwarded-For` when the request comes from this PC (the gateway). Sessions are never sent to the pages: `whoIsOnline()` gives a hashed reference, and `signins_end` ends a session through the function `server.js` registers with `setEnder`. At start-up `closeLeftOpen()` closes log lines of the last run.
+
+### The Database page
+
+`layout.js` reads `PRAGMA table_info`, `foreign_key_list` and `index_list` for each of `TABLES`, and the comments in `SCHEMA`: a `--` comment line above a table or column is its explanation, so keep them up to date. Links the database does not enforce are listed in `VALUE_LINKS`; add one when a new table matches another by value. A new table also needs its group in `GROUPS` and its words `ui.dbview.t.<table>`.
 
 ### Ears
 

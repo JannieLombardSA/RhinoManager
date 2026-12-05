@@ -42,7 +42,7 @@ Rights are asked from EarthRanger again every few minutes, so a change there tak
 - **Stop:** double-click **Stop Rhino Manager**.
 - **Sign in** with your EarthRanger name and password. After a while without use you are signed out.
 - **The top of the page.** Your initials (top right) carry a green dot when EarthRanger can be reached and a red one when it cannot. Click them for your name, account and rights, the connection, and **Sign out**. Beside them are the **bell** (alerts, see 11f) and, while work runs in the background, a small progress bar (see 9).
-- **On a phone** the menu shows icons only; slide it sideways for the rest. Tables become a list of cards with each value named, and forms open as a full page with Save and Cancel at the bottom.
+- **On a phone** the menu shows icons only; slide it sideways for the rest. **More** opens a menu with the name of each page. Tables become a list of cards with each value named, and forms open as a full page with Save and Cancel at the bottom.
 - After signing in, a red band names any part of the EarthRanger connection that does not work. See section 12.
 
 ## 4. First use
@@ -390,9 +390,9 @@ On the form, the observer is EarthRanger's own Reported by, and the time and pos
 
 ## 11f. Alerts
 
-The **bell** at the top of every page shows the latest alerts; the number on it is how many you have not seen (red when one of them is critical). Click an alert to go to the rhino or page it is about, or **Mark all as seen**. **All alerts** (or **More > Alerts**) lists every alert in a period, with what was sent and to whom. Everyone who may view rhino records sees the alerts. Each person's "seen" is their own.
+The **bell** at the top of every page shows the latest alerts; the number on it is how many you have not seen (red when one of them is critical). Click an alert to go to the rhino or page it is about, or **Mark all as seen**. **All alerts** (or **More > Alerts**) lists every alert in a period, with what was sent and to whom. Each person sees only the alerts of the rules shown to them (see *Shown to* below); superusers see every alert. Each person's "seen" is their own.
 
-Superusers set the alerts up on three more tabs.
+Superusers set the alerts up on four more tabs.
 
 **Rules.** **Add a rule**, choose what it watches, then its settings:
 
@@ -414,15 +414,18 @@ Superusers set the alerts up on three more tabs.
 
 Rules about rhinos can be limited to chosen rhinos, sexes or age classes; leave them all unselected for every rhino. Each rule also has:
 
+- **Shown to these teams** and **Shown to these people**: who sees the rule's alerts under the bell and on the Alerts page. With nobody chosen, only superusers see them. For example, show dehorning alerts to Management only, and "no sightings fetched" to Ecology but not to the Ops Room.
 - **Severity**: information, warning or critical.
-- **Send by** and **Send to**: the bell always; email and WhatsApp to the people chosen.
+- **Send by**, **Send to** and **Send to these teams as well**: email and WhatsApp to the people chosen, and to the members of the teams chosen who are listed under People with their EarthRanger user.
 - **Alert again after (hours)**: 0 alerts a finding once only; 24 repeats it daily while it lasts.
 - **Quiet hours** and **Days messages go out**: in quiet hours, and on days not selected, email and WhatsApp wait; the bell shows the alert at once. **Critical alerts go out in quiet hours as well** lets critical ones through.
 - **The rule is on**: switch a rule off without removing it.
 
 Rules are checked after every fetch of sightings, after every change to the register, and every ten minutes. **Check the rules now** checks them at once. A rule finds at most 60 new things at a time. Several new findings of one rule go out as one message.
 
-**People.** The people who receive alerts by email and WhatsApp, with their email address and WhatsApp number (with the country code, for example +267 71 234 567). They need no EarthRanger account. **Test email** and **Test WhatsApp** send them a test message. Add only people who work with the rhinos and agreed to receive alerts, and remove them when they leave.
+**Teams.** Groups of people, for example Ops Room, Ecology, Security and Management. Members are chosen from everyone who has signed in to Rhino Manager at least once (● means online now; see *Sign-ins*). Someone who has never signed in cannot be chosen yet. A person may be in several teams. A shared account with PIN profiles (the Ops Room) appears as each person who signed in with their own PIN, and as the account itself when someone signed in without choosing a profile.
+
+**People.** The people who receive alerts by email and WhatsApp, with their email address and WhatsApp number (with the country code, for example +267 71 234 567). They need no EarthRanger account; when they have one, choose it as their **EarthRanger user**, so that sending to their team reaches them too. **Test email** and **Test WhatsApp** send them a test message. Add only people who work with the rhinos and agreed to receive alerts, and remove them when they leave.
 
 **Email and WhatsApp.** How messages go out:
 
@@ -435,6 +438,26 @@ Passwords, secrets and tokens are kept in the encrypted register. Once saved the
 **What a message holds.** The reserve, the rule and each new finding (for example "Mokabe (133C2026) not seen for 14 days or more: last seen 2 Dec 2026"). Messages never hold positions. **Name places in messages** adds the place written in the report; leave it off unless everyone receiving alerts may know where rhinos are. Give **Address of Rhino Manager for the team** to put a link in each message. Phones get lost: tell people not to forward rhino alerts.
 
 Fetches, and so alerts about sightings, happen while someone uses Rhino Manager (or the Rhino page of the Ops Dashboard). Alerts about the register (deaths, backups, the change log) are checked every ten minutes regardless.
+
+## 11g. Sign-ins (superusers)
+
+**More > Sign-ins** shows, much like the connection list of a router:
+
+- **Online now**: everyone signed in at this moment, with their rights, the address they came from, the device (for example "Chrome on Android"), when they signed in and when they last did something (active, or idle after 5 minutes). It refreshes itself every 15 seconds. **End this session** signs a person out at once; this is written to the change log. Through the Ops Dashboard, the address is the one the gateway passes on, or "this PC" when it passes none.
+- **Sign-in log**: every sign-in and every refused one (wrong password, wrong PIN, blocked after too many tries, no rhino rights in EarthRanger, EarthRanger unreachable), with the period filter, a search, and when and why each session ended (signed out, idle too long, time limit, ended by a superuser, Rhino Manager restarted). The last 20,000 lines are kept.
+- **People**: everyone who has ever signed in, online or not, with their teams, rights, first and last sign-in and how often they signed in. Put them in teams under **Alerts > Teams**.
+
+## 11h. Database layout
+
+**More > Database** shows how the register is built, for anyone who wants to understand it or analyse it. It shows no records, only how many rows each table has.
+
+- Each **box** is a table, grouped by subject: rhinos, field work and ears, sightings, alerts, people and sign-ins, and the program itself. The number in its corner is how many rows it has.
+- **◆** marks the key: the number that names each row. **→** marks a column that points at a row in another table.
+- **Solid lines** are links the database itself guards: it refuses a number that does not exist. **Dashed lines** are links Rhino Manager keeps by matching values, such as a username or an EarthRanger report number.
+- **Click a box** (or choose a table at the top) to see what the table holds in plain words, every column with its kind of value, whether it must have a value and what it means, and the tables it points to and is pointed to by. The tables linked to the chosen one stay bright.
+- **How to read this** at the top explains tables, rows, columns, keys and links from the start.
+
+On a phone the diagram scrolls sideways inside its frame.
 
 ## 12. Settings (superusers)
 
