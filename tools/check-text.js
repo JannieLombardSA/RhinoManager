@@ -47,7 +47,11 @@ const SERVER_FILES = [
     'update.js',
     'apply-update.js',
     'zip.js',
-    'text.js'
+    'text.js',
+    'alerts.js',
+    'ears.js',
+    'deliver.js',
+    'jobs.js'
 ];
 const PAGE_FILES = [
     'public/app.js',
@@ -60,12 +64,15 @@ const PAGE_FILES = [
     'public/stats-page.js',
     'public/form-page.js',
     'public/fieldwork-page.js',
-    'public/quality-page.js'
+    'public/quality-page.js',
+    'public/alerts-page.js',
+    'public/ears-page.js',
+    'public/period-filter.js'
 ];
 const SERVER_KEY =
-    /['"]((?:err|warn|info|label|field|review|report|status|cli|setup|boundary|progress|check|spatial|settings|integrity|update|import|erform)(?:\.[A-Za-z_]+)+)['"]/g;
+    /['"]((?:err|warn|info|label|field|review|report|status|cli|setup|boundary|progress|check|spatial|settings|integrity|update|import|erform|alert|deliver|job)(?:\.[A-Za-z_]+)+)['"]/g;
 const PAGE_KEY = /['"]([a-z]+[A-Za-z]*(?:\.[A-Za-z_]+)+)['"]/g;
-const PAGE_ATTR = /data-t(?:-placeholder)?="([^"]+)"/g;
+const PAGE_ATTR = /data-t(?:-placeholder|-title)?="([^"]+)"/g;
 /** The settings a superuser may change. */
 const SETTINGS = [
     'RESERVE_NAME',
@@ -92,6 +99,23 @@ const SETTINGS = [
     'ER_LIST_WITH_CHANGES',
     'OFFLINE_DAYS',
     'EMBED_ORIGINS'
+];
+/** The kinds of alert rule (see app/alerts.js). */
+const ALERT_KINDS = [
+    'not_seen',
+    'seen_again',
+    'mortality',
+    'removal',
+    'calf',
+    'condition',
+    'review_new',
+    'review_backlog',
+    'notch_due',
+    'dehorn_due',
+    'ear_check',
+    'sync_stale',
+    'backup_old',
+    'log_broken'
 ];
 /** Families of keys whose last part is chosen at run time. */
 const BUILT_KEYS = {
@@ -160,6 +184,10 @@ const BUILT_KEYS = {
         'import',
         'stats',
         'light',
+        'bell',
+        'jobs',
+        'ears',
+        'alerts',
         'figures',
         'search',
         'animals',
@@ -219,7 +247,33 @@ const BUILT_KEYS = {
     ],
     'ui.import.dob.': ['day', 'month', 'year', 'estimate', 'none'],
     'ui.species.': ['white', 'black'],
-    'ui.stats.period.': ['d30', 'd90', 'y1', 'year', 'all'],
+    'ui.period.': ['d7', 'd30', 'd90', 'm12', 'year', 'all'],
+    'ui.weekday.': ['1', '2', '3', '4', '5', '6', '7'],
+    'alert.kind.': ALERT_KINDS,
+    'ui.alerts.kind.': ALERT_KINDS,
+    'ui.alerts.kindHelp.': ALERT_KINDS,
+    'alert.severity.': ['info', 'warning', 'critical'],
+    'ui.alerts.severity.': ['info', 'warning', 'critical'],
+    'alert.cause.': [
+        'pending',
+        'natural',
+        'poaching',
+        'fighting',
+        'disease',
+        'accident',
+        'management',
+        'unknown'
+    ],
+    'alert.found.ear.': ['differs', 'photo', 'undrawn'],
+    'ui.alerts.tab.': ['history', 'rules', 'people', 'delivery'],
+    'ui.alerts.channel.': ['app', 'email', 'whatsapp'],
+    'ui.alerts.param.': ['days', 'score', 'kinds', 'count', 'months', 'hours'],
+    'ui.alerts.paramHelp.': ['days', 'score', 'kinds', 'count', 'months', 'hours'],
+    'ui.ears.tool.': ['select', 'notch', 'hole', 'tear'],
+    'ui.ears.kind.': ['notch', 'hole', 'tear'],
+    'ui.ears.side.': ['left', 'right', 'both', 'unknown'],
+    'ui.ears.status.': ['fits', 'none', 'differs', 'photo'],
+    'ui.ears.why.': ['differs', 'photo', 'undrawn'],
     'ui.stats.p.': ['rhinos', 'months', 'hours', 'observers', 'places', 'held'].map(
         name => name + 'Help'
     ),
