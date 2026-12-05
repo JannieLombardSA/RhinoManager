@@ -89,6 +89,7 @@ const SETTINGS = [
     'RHINO_ONBEHALF_ACCOUNTS',
     'RHINO_PRESENT_LABEL',
     'RHINO_PLUGIN_BREPP',
+    'ER_LIST_WITH_CHANGES',
     'OFFLINE_DAYS',
     'EMBED_ORIGINS'
 ];
@@ -113,6 +114,18 @@ const BUILT_KEYS = {
     'ui.codeKind.': ['notch', 'calf', 'legacy'],
     'ui.removal.': ['translocation', 'sale', 'return', 'other'],
     'ui.plan.': ['add', 'set', 'off'],
+    'ui.er.why.': ['add', 'set', 'off'],
+    'ui.er.will.': ['add', 'set', 'off'],
+    'ui.er.what.': ['reads', 'list', 'form', 'asks', 'never'],
+    'ui.er.effect.list.': [
+        'add',
+        'notch',
+        'change_code',
+        'mortality',
+        'removal',
+        'reinstate',
+        'delete'
+    ],
     'ui.search.group.': ['rhinos', 'sightings', 'mortalities', 'review', 'log'],
     'ui.search.why.': ['oldCode', 'nameClose', 'mother'],
     'field.': ['from', 'to'],
