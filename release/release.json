@@ -1,14 +1,23 @@
 {
     "product": "rhino-manager",
-    "version": "1.4.0",
-    "file": "RhinoManager-1.4.0.zip",
-    "size": 1747028,
-    "sha256": "f0dd8caf0405239bf876644ce84846a12914bb00c61f61f75edd0ca287eab6df",
+    "version": "1.4.1",
+    "file": "RhinoManager-1.4.1.zip",
+    "size": 1755824,
+    "sha256": "7dbd5a67650e8678fc5cc8cd69a626d8825af7f28a9018a8a70602c927ece312",
     "notes": [
-        "**Ear-notch patterns:** the sample from the 2007 guide *Monitoring Botswana Rhino* is added as \"Botswana, 2007 guide (1-3-5)\", next to the Botswana pattern of the WWF handbook (1-1-2-4).",
-        "**Blends for introductions between South Africa and Botswana:** \"Botswana, with rhinos brought in from South Africa\" and the three South African patterns \"with rhinos brought in from Botswana\". Numbers of either country are accepted; new numbers are given out under the reserve's own pattern only.",
-        "The user manual lists the values of each pattern and where the two Botswana sources differ.",
-        "The **sighting form for EarthRanger** (the form builder) now has a button at the top of the ER list page. It was only reachable from a button in the Updates card under Settings."
+        "**EarthRanger page.** The \"ER list\" page is now \"EarthRanger\" and holds everything that touches EarthRanger: the rhino ID list and the sighting form builder, which is no longer under Settings. The page says in plain words what Rhino Manager reads, the two things it can change, and that it always asks first. Each line of the ID list comparison says why it is there.",
+        "Before the ID list is changed, the confirmation names every value that will be added, renamed or switched off. Buttons that change EarthRanger carry the mark \"Changes EarthRanger\". The warning on register changes now says what happens to that rhino's ID.",
+        "New setting: update the rhino ID list in EarthRanger with every register change (as before), or only from the EarthRanger page.",
+        "**To review: old IDs that EarthRanger still knows.** Where held reports record an ID no rhino has, and EarthRanger's ID list names one rhino for it, the page suggests keeping it as that rhino's old ID. The reports are then checked again and released.",
+        "A position of 0, 0 is held as \"no GPS fix\" instead of going into the register.",
+        "A held report that is accepted or linked keeps the condition score it recorded.",
+        "Notching by hand checks the number against the reserve's ear-notch pattern; a number outside it needs \"Outside the notch pattern\" selected.",
+        "**Change log:** each line shows what changed, value by value, before and after; find by person, action or value, and by date.",
+        "**Download any list as CSV** (superusers). Each download is written to the change log.",
+        "The menu stays on one row: Report quality, Change log, EarthRanger, Settings and Help are under \"More\".",
+        "The map is no longer shrunk into a corner by one report with a wrong position when no reserve boundary is loaded.",
+        "A person who may review but is not a superuser no longer lands on an error after signing in.",
+        "Versions now go up by 0.0.1 per release."
     ],
-    "signature": "gFEreDrY5sBRW9DPH1CR37/n1w+rz08q2KVCBCKotK5GaUmYbzYpYbvXk29IGKUyGEEadEv5yKGbTa59kIPxCw=="
+    "signature": "zYKS93IXCrlWX4EeAPmjCNW2qb7bOoFD+cQDpRQqcXpWd1Az+v0h3LizFdWprxSwVvNOUfOwjm5YSo8zVprECg=="
 }
