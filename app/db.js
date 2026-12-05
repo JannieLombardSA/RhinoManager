@@ -26,7 +26,7 @@ const zlib = require('zlib');
 const { t } = require('./text.js');
 const { SILENT } = require('./log.js');
 
-const DB_VERSION = '1.4.3';
+const DB_VERSION = '1.4.4';
 const SCHEMA_VERSION = 1;
 /** First bytes of every encrypted file, so a wrong file is recognised before decrypting. */
 const MAGIC = Buffer.from('RHINOMGR01');
@@ -236,7 +236,9 @@ CREATE TABLE sighting (
   -- who created the report in EarthRanger, from its history there
   created_by TEXT,
   er_updated TEXT,
-  imported_at TEXT NOT NULL
+  imported_at TEXT NOT NULL,
+  -- pictures attached to the report in EarthRanger: JSON [{id, name, at}]
+  files TEXT
 );
 CREATE INDEX sighting_time ON sighting(time);
 CREATE TABLE sighting_rhino (
@@ -342,6 +344,116 @@ CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit
   BEGIN SELECT RAISE(ABORT, 'The change log cannot be altered.'); END;
 CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit
   BEGIN SELECT RAISE(ABORT, 'The change log cannot be altered.'); END;
+-- alerts: the rules a superuser sets up (see alerts.js)
+CREATE TABLE alert_rule (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  -- the rule's settings as JSON, e.g. {"days": 14, "scope": {...}}
+  params TEXT NOT NULL DEFAULT '{}',
+  severity TEXT NOT NULL DEFAULT 'warning' CHECK (severity IN ('info','warning','critical')),
+  -- JSON list of "app", "email", "whatsapp"
+  channels TEXT NOT NULL DEFAULT '["app"]',
+  -- JSON list of alert_recipient ids
+  recipients TEXT NOT NULL DEFAULT '[]',
+  -- the same finding is alerted again after this many hours; 0 for never
+  repeat_hours INTEGER NOT NULL DEFAULT 0,
+  -- reserve time hh:mm; email and WhatsApp wait until the quiet hours end
+  quiet_from TEXT,
+  quiet_to TEXT,
+  quiet_critical INTEGER NOT NULL DEFAULT 1 CHECK (quiet_critical IN (0,1)),
+  -- JSON list of weekdays messages go out, 1 Monday to 7 Sunday
+  days TEXT NOT NULL DEFAULT '[1,2,3,4,5,6,7]',
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  created_by TEXT,
+  created_at TEXT,
+  updated_by TEXT,
+  updated_at TEXT
+);
+-- people who receive alerts by email or WhatsApp
+CREATE TABLE alert_recipient (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT,
+  -- international form, e.g. +26771234567
+  whatsapp TEXT,
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  note TEXT
+);
+-- each alert made, with what was sent
+CREATE TABLE alert_event (
+  id INTEGER PRIMARY KEY,
+  rule_id INTEGER,
+  rule_name TEXT,
+  kind TEXT NOT NULL,
+  -- what was found, so the same finding is not alerted twice
+  key TEXT NOT NULL,
+  severity TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT,
+  rhino_id INTEGER,
+  -- the page in Rhino Manager, e.g. #/rhino/12
+  link TEXT,
+  place TEXT,
+  at TEXT NOT NULL,
+  -- JSON [{channel, to, ok, detail, at}]
+  delivery TEXT,
+  -- 1 while email or WhatsApp still have to go out
+  pending INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX alert_event_key ON alert_event(rule_id, key);
+CREATE TABLE alert_seen (
+  event_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (event_id, username)
+);
+-- ear photos, kept encrypted in the photos folder beside the register (see ears.js)
+CREATE TABLE ear_photo (
+  id INTEGER PRIMARY KEY,
+  rhino_id INTEGER NOT NULL REFERENCES rhino(id) ON DELETE CASCADE,
+  -- the file's name in the photos folder
+  file TEXT NOT NULL UNIQUE,
+  -- SHA-256 of the picture as kept, checked every time it is read
+  sha256 TEXT NOT NULL,
+  type TEXT NOT NULL,
+  bytes INTEGER NOT NULL,
+  width INTEGER,
+  height INTEGER,
+  -- the camera's turn (EXIF orientation 1 to 8), read before the metadata was removed
+  orientation INTEGER,
+  taken_on TEXT,
+  side TEXT NOT NULL DEFAULT 'unknown' CHECK (side IN ('left','right','both','unknown')),
+  source TEXT NOT NULL CHECK (source IN ('upload','er')),
+  er_serial INTEGER,
+  er_file_id TEXT UNIQUE,
+  note TEXT,
+  added_by TEXT NOT NULL,
+  added_at TEXT NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0,1)),
+  hidden_by TEXT,
+  hidden_at TEXT,
+  hidden_reason TEXT
+);
+-- ear drawings: each change is a new version, older versions are never changed
+CREATE TABLE ear_sketch (
+  id INTEGER PRIMARY KEY,
+  rhino_id INTEGER NOT NULL REFERENCES rhino(id) ON DELETE CASCADE,
+  version INTEGER NOT NULL,
+  -- JSON [{ear: "L"|"R", kind: "notch"|"hole"|"tear", at: 0-100, x, y, value}]
+  marks TEXT NOT NULL,
+  -- the notch number and pattern when it was drawn
+  notch_number TEXT,
+  pattern TEXT,
+  -- the photo it was drawn from, if any
+  photo_id INTEGER,
+  drawn_by TEXT NOT NULL,
+  drawn_at TEXT NOT NULL,
+  note TEXT,
+  UNIQUE (rhino_id, version)
+);
+CREATE TRIGGER ear_sketch_no_update BEFORE UPDATE ON ear_sketch
+  BEGIN SELECT RAISE(ABORT, 'An ear drawing is never changed: save a new version.'); END;
 CREATE VIEW v_rhino AS
   SELECT r.*,
     (SELECT code FROM rhino_code c
@@ -369,6 +481,12 @@ const TABLES = [
     'report_quality',
     'known_user',
     'er_change',
+    'alert_rule',
+    'alert_recipient',
+    'alert_event',
+    'alert_seen',
+    'ear_photo',
+    'ear_sketch',
     'audit'
 ];
 

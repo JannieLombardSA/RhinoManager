@@ -20,6 +20,7 @@ const { ownerOf, addCode, KIND: CODE_KIND, RECHECK_KEY } = require('./codes.js')
 const { nowText } = require('./db.js');
 const { t } = require('./text.js');
 const quality = require('./quality.js');
+const jobs = require('./jobs.js');
 
 /** Field names that hold a rhino's code in a list of rhinos (new form, and later forms). */
 const CODE_FIELDS = ['Line_2_Ear_Notch_Number', 'll_rhino_id', 'rhino_id'];
@@ -73,6 +74,12 @@ const MIN_HOURS = 0.25;
 const FUTURE_SLACK_MS = 6 * 3600000;
 
 let syncing = null;
+/** Where the running fetch reports its progress (the background job). */
+let reportTo = null;
+/** Who wants to know when a fetch ends. */
+const afterSync = [];
+/** Reports are stored this many at a time; between batches the pages are answered. */
+const STORE_BATCH = 50;
 /** Share of the progress bar for fetching; the rest is for storing and finishing. */
 const FETCH_SHARE = 85;
 /** What the fetch is doing right now, for the progress pop-up. */
@@ -88,6 +95,9 @@ const progress = { running: false, percent: 0, step: '', error: null, result: nu
 function setProgress(percent, step) {
     progress.percent = Math.max(0, Math.min(100, Math.round(percent)));
     progress.step = step;
+    if (reportTo) {
+        reportTo(progress.percent, step);
+    }
 }
 
 /**
@@ -269,8 +279,43 @@ function factsOf(event, form) {
         activity: str(details.rhinosightingrep_activity, 40),
         reported_by: reporter.name || reporter.username || null,
         created_by: historyOf(event).created_name,
-        er_updated: event.updated_at || null
+        er_updated: event.updated_at || null,
+        files: photoFiles(event)
     };
+}
+
+/** File names EarthRanger keeps that are pictures a browser can show. */
+const PICTURE_NAME = /\.(jpe?g|png|webp)$/i;
+/** At most this many pictures are noted per report. */
+const MAX_PICTURES = 12;
+
+/**
+ * The pictures attached to a report, as a short list kept with the sighting, so that ear
+ * photos can be found later without asking EarthRanger for every report.
+ *
+ * @param {Object} event An ER event.
+ * @returns {string|null} JSON of [{id, name, at}]; null when EarthRanger did not list the
+ *     report's files.
+ */
+function photoFiles(event) {
+    if (!Array.isArray(event.files)) {
+        // EarthRanger did not say: looked up later, when someone looks for ear photos
+        return null;
+    }
+    const files = event.files
+        .filter(
+            file =>
+                file &&
+                file.id &&
+                (file.file_type === 'image' || PICTURE_NAME.test(file.filename || ''))
+        )
+        .slice(0, MAX_PICTURES)
+        .map(file => ({
+            id: String(file.id),
+            name: str(file.filename, 120),
+            at: file.created_at || null
+        }));
+    return JSON.stringify(files);
 }
 
 /**
@@ -605,8 +650,11 @@ function storeEvent(event, form) {
     if (have && have.er_updated && have.er_updated === facts.er_updated && !held) {
         // the same report, unchanged in EarthRanger since it was stored: nothing to add
         db().run(
-            'UPDATE sighting SET created_by = ? WHERE id = ? AND created_by IS NULL',
+            'UPDATE sighting SET created_by = COALESCE(created_by, ?), ' +
+                'files = COALESCE(files, ?) ' +
+                'WHERE id = ?',
             facts.created_by,
+            facts.files,
             have.id
         );
         return { linked: 0, review: 0, already: 1 };
@@ -718,22 +766,46 @@ function syncSightings(who, full) {
         Object.assign(progress, { running: true, error: null, result: null });
         progress.runs += 1;
         setProgress(2, t('progress.forms'));
-        syncing = fetchAndStore(who, full)
+        const started = jobs.start({
+            kind: 'sync',
+            label: t(full ? 'job.recheck' : 'job.sync'),
+            by: who.name || who.user,
+            work: report => {
+                reportTo = report;
+                report(2, t('progress.forms'));
+                return fetchAndStore(who, full);
+            }
+        });
+        syncing = started.done
             .then(result => {
                 Object.assign(progress, { result });
                 setProgress(100, t('progress.done', result));
+                afterSync.forEach(listener => listener(result, null));
                 return result;
             })
             .catch(err => {
                 progress.error = err.message;
+                afterSync.forEach(listener => listener(null, err));
                 throw err;
             })
             .finally(() => {
                 progress.running = false;
+                reportTo = null;
                 syncing = null;
             });
     }
     return syncing;
+}
+
+/**
+ * Be told when a fetch ends (for alerts).
+ *
+ * @param {function(Object|null, Error|null): void} listener Called with the counts, or with
+ *     the error when the fetch failed.
+ * @returns {void}
+ */
+function onSynced(listener) {
+    afterSync.push(listener);
 }
 
 /**
@@ -780,7 +852,7 @@ async function fetchAndStore(who, full) {
             5 + (i + 0.85) * share,
             t('progress.storing', { form: name, n: events.length })
         );
-        db().tx(() => storeAll(events, type.value, out));
+        await storeInBatches(events, type.value, out);
     }
     setProgress(95, t('progress.saving'));
     db().tx(() => {
@@ -790,6 +862,23 @@ async function fetchAndStore(who, full) {
         db().setMeta(RECHECK_KEY, '0');
     });
     return out;
+}
+
+/**
+ * Store the reports of one form a batch at a time, answering the pages between batches, so
+ * that people can go on working while a long fetch is stored.
+ *
+ * @param {Object[]} events ER events.
+ * @param {string} form The form's name.
+ * @param {Object} counts Counts to add to.
+ * @returns {Promise<void>} Done.
+ */
+async function storeInBatches(events, form, counts) {
+    for (let i = 0; i < events.length; i += STORE_BATCH) {
+        const batch = events.slice(i, i + STORE_BATCH);
+        db().tx(() => storeAll(batch, form, counts));
+        await jobs.breathe();
+    }
 }
 
 /**
@@ -1165,6 +1254,8 @@ module.exports = {
     storeEvent,
     syncSightings,
     syncStatus,
+    onSynced,
+    photoFiles,
     maybeSync,
     listSightings,
     resolveReview,

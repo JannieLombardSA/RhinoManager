@@ -417,6 +417,49 @@ class ER {
     }
 
     /**
+     * Download a picture attached to a report. EarthRanger may answer with the picture or send
+     * the browser on to where it is stored; the token is never passed on to another address.
+     *
+     * @param {string} eventId The report's id.
+     * @param {string} fileId The file's id.
+     * @param {number} maxBytes The largest picture taken.
+     * @returns {Promise<{bytes: Buffer, type: string}>} The picture.
+     */
+    async picture(eventId, fileId, maxBytes) {
+        const apiPath =
+            '/api/v1.0/activity/event/' +
+            encodeURIComponent(eventId) +
+            '/file/' +
+            encodeURIComponent(fileId) +
+            '/';
+        const request = { method: 'GET', headers: this.headers(false), redirect: 'manual' };
+        request.headers.Accept = 'image/*';
+        let res = await this.send(this.address(apiPath), request, READ_TRIES);
+        if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
+            // stored elsewhere (a signed address): fetched without the EarthRanger token
+            const onward = new URL(res.headers.get('location'), this.base).toString();
+            const sameHost = new URL(onward).host === new URL(this.base).host;
+            res = await this.send(
+                onward,
+                { method: 'GET', headers: sameHost ? request.headers : { Accept: 'image/*' } },
+                READ_TRIES
+            );
+        }
+        if (res.status !== 200) {
+            checkStatus(res.status, parseJson(await res.text()));
+        }
+        const length = Number(res.headers.get('content-length') || 0);
+        if (length > maxBytes) {
+            throw new ERError(t('err.pictureTooBig'));
+        }
+        const bytes = Buffer.from(await res.arrayBuffer());
+        if (bytes.length > maxBytes) {
+            throw new ERError(t('err.pictureTooBig'));
+        }
+        return { bytes, type: (res.headers.get('content-type') || '').split(';')[0] };
+    }
+
+    /**
      * Create an event (report).
      *
      * @param {Object} event The event.

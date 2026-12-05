@@ -82,7 +82,12 @@ const MAX_BODY_BYTES = 512 * 1024;
 /** Setup may upload a first register (seed) and a boundary, which are larger. */
 const MAX_SETUP_BYTES = 50 * 1024 * 1024;
 /** Requests that carry an uploaded file. */
-const LARGE_ROUTES = ['/api/boundary', '/api/import_preview', '/api/import_load'];
+const LARGE_ROUTES = [
+    '/api/boundary',
+    '/api/import_preview',
+    '/api/import_load',
+    '/api/ear_photo_add'
+];
 const SWEEP_MS = 60000;
 const STOP_GRACE_MS = 500;
 const ACTION_PATTERN = /^[a-z_]{2,30}$/;
@@ -99,6 +104,16 @@ const QUIET_ACTIONS = [
     'audit',
     'er_changes',
     'sync_status',
+    'jobs',
+    'alerts_inbox',
+    'alerts_seen',
+    'alerts_history',
+    'alerts_config',
+    'ears',
+    'ear_photo',
+    'ear_er_pictures',
+    'ear_er_picture',
+    'ears_to_check',
     'integrity',
     'search',
     'boundary_get',

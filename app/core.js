@@ -52,8 +52,11 @@ const erform = require('./erform.js');
 const quality = require('./quality.js');
 const codes = require('./codes.js');
 const update = require('./update.js');
+const jobs = require('./jobs.js');
+const alerts = require('./alerts.js');
+const ears = require('./ears.js');
 
-const MANAGER_VERSION = '1.4.3';
+const MANAGER_VERSION = '1.4.4';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
@@ -69,6 +72,10 @@ const FIRST_CHECK_MS = 60000;
 const MAX_LOG_LINES = 5000;
 const DEFAULT_LOG_LINES = 200;
 const MAX_REVIEW_LINES = 2000;
+/** Alerts are checked this often, besides after every fetch and change. */
+const ALERT_CHECK_MS = 10 * 60000;
+/** Set once every report has been read for its pictures. */
+const PICTURES_KEY = 'pictures_noted';
 
 /** EarthRanger's answer about each person's rights, kept for RHINO_RIGHTS_MINUTES. */
 const rightsCache = new Map();
@@ -144,7 +151,7 @@ function restartSoon() {
 }
 
 /** Read actions that cannot work while EarthRanger is unreachable. */
-const NEEDS_ER = ['sync', 'er_test'];
+const NEEDS_ER = ['sync', 'er_test', 'ear_er_picture'];
 
 /** Actions anyone allowed to view rhino records may use. */
 const READ = {
@@ -182,6 +189,15 @@ const READ = {
     release_notes: () => ({ data: { version: MANAGER_VERSION, releases: help.releaseNotes() } }),
     manual: (c, body) => ({ data: help.manual(body.name) }),
     sync_status: () => ({ data: sightings.syncStatus() }),
+    jobs: () => ({ data: jobs.list() }),
+    alerts_inbox: c => alerts.inbox(c.who),
+    alerts_seen: (c, body) => alerts.markSeen(c.who, body),
+    alerts_history: (c, body) => alerts.history(body),
+    ears: (c, body) => ears.ears(body),
+    ear_photo: (c, body) => ears.photoData(body),
+    ear_er_pictures: (c, body) => ears.erPictures(body),
+    ear_er_picture: (c, body) => ears.erPicture(c.who, body),
+    ears_to_check: () => ({ data: ears.needingLook() }),
     er_test: async c => ({ data: await checkConnection(erFor(c.who)) }),
     spatial: (c, body) => ({ data: spatial.analyse(body) }),
     boundary_get: () => ({ data: state.boundary }),
@@ -297,7 +313,20 @@ const WRITE = {
     settings_get: () => ({ data: settingsStore.read() }),
     settings_set: (c, body) => settingsStore.save(c.who, body),
     er_forms: async c => ({ data: await settingsStore.erForms(erFor(c.who)) }),
-    boundary: (c, body) => setBoundary(c.who, body)
+    boundary: (c, body) => setBoundary(c.who, body),
+    alerts_config: () => ({ data: alerts.config() }),
+    alert_rule_save: (c, body) => alerts.saveRule(c.who, body),
+    alert_rule_remove: (c, body) => alerts.removeRule(c.who, body),
+    alert_recipient_save: (c, body) => alerts.saveRecipient(c.who, body),
+    alert_recipient_remove: (c, body) => alerts.removeRecipient(c.who, body),
+    alert_delivery_save: (c, body) => alerts.saveDelivery(c.who, body),
+    alert_test: (c, body) => alerts.sendTest(c.who, body),
+    alert_check: c => alerts.checkNow(c.who),
+    ear_photo_add: (c, body) => ears.addPhoto(c.who, body),
+    ear_photo_hide: (c, body) => ears.hidePhoto(c.who, body),
+    ear_photo_from_er: (c, body) => ears.photoFromEr(c.who, body),
+    ear_er_look: (c, body) => ears.lookInEr(c.who, body),
+    ear_sketch_save: (c, body) => ears.saveSketch(c.who, body)
 };
 
 /**
@@ -359,6 +388,9 @@ async function api(action, body, auth) {
         const out = await handler({ who, me }, body || {});
         if (isRead && action !== 'sync' && !me.offline) {
             sightings.maybeSync(who);
+        }
+        if (isWrite || isReview) {
+            alerts.soon();
         }
         const warnings = (out.warnings || []).filter(Boolean);
         return answer(
@@ -464,10 +496,12 @@ function backupNow(who) {
     const folder = cfg('RHINO_BACKUP_FOLDER');
     need(folder, 'err.noBackupFolderSet');
     const name = db().backup(folder, cfg('RHINO_BACKUP_KEEP'));
+    // the ear photos go beside the copy; each photo file is written once and never changed
+    const photos = ears.backupPhotos(folder);
     db().tx(() => {
         db().setMeta('last_backup', nowText() + ' ' + name);
         if (who) {
-            db().audit({ who, action: 'backup', after: { file: name } });
+            db().audit({ who, action: 'backup', after: { file: name, photos } });
         }
     });
     return name;
@@ -577,8 +611,18 @@ function start(ctx) {
         if (reformed.changed > 0 || reformed.left.length > 0) {
             log().info('IDs brought to the form EarthRanger takes', reformed);
         }
+        if (db().meta(PICTURES_KEY) !== '1') {
+            // reports fetched before pictures were noted are read once more, for their pictures
+            db().tx(() => {
+                db().setMeta(codes.RECHECK_KEY, '1');
+                db().setMeta(PICTURES_KEY, '1');
+            });
+        }
+        sightings.onSynced(() => alerts.soon());
         timers.push(setInterval(nightly, NIGHTLY_CHECK_MS));
         timers.push(setTimeout(nightly, FIRST_CHECK_MS));
+        timers.push(setInterval(alerts.soon, ALERT_CHECK_MS));
+        timers.push(setTimeout(alerts.soon, FIRST_CHECK_MS));
         timers.forEach(timer => timer.unref());
         const alive = db().get("SELECT COUNT(*) AS n FROM rhino WHERE status = 'alive'").n;
         log().info('register open', {

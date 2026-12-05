@@ -61,7 +61,9 @@ async function checkConnection(er) {
     await run(checks, t('check.dropdown', { field: cfg('RHINO_ER_CHOICE_FIELD') }), async () => {
         const choices = await er.choices(cfg('RHINO_ER_CHOICE_FIELD'));
         return choices.length > 0
-            ? t('check.dropdownFound', { n: choices.length })
+            ? t(choices.length === 1 ? 'check.dropdownFoundOne' : 'check.dropdownFound', {
+                  n: choices.length
+              })
             : t('check.dropdownEmpty');
     });
     return { ok: checks.every(check => check.ok), checks };
