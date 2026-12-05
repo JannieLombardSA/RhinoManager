@@ -1,14 +1,15 @@
 {
     "product": "rhino-manager",
-    "version": "1.4.2",
-    "file": "RhinoManager-1.4.2.zip",
-    "size": 1757366,
-    "sha256": "b083ebd793c728c6550ba37b2e6ce9302b7d8202aec4d6097da39fe52afafe6c",
+    "version": "1.4.3",
+    "file": "RhinoManager-1.4.3.zip",
+    "size": 1759106,
+    "sha256": "d6d5e2f36563f98f8aeb5de0123b96dcb42d833480f16a47cc82192a56735549",
     "notes": [
-        "**IDs go to EarthRanger in the form it accepts.** EarthRanger only takes letters, numbers and underscores in the value of a dropdown choice, so an ID with hyphens was refused. Rhino Manager now sends the value without them: `133-C-2026` is sent as `133C2026`. The label field staff see is unchanged (`133-C-2026 Mokabe`), and so is the ID in the register. This holds for the rhino ID list and for the sighting form builder.",
-        "A report that comes back from EarthRanger with `133C2026` is matched to the rhino whose ID is `133-C-2026`.",
-        "A new ID is refused when it would read the same in EarthRanger as an ID already in the register.",
-        "A value EarthRanger would refuse is stopped before it is sent, with a message that says why."
+        "**The ID in the register is now the value in EarthRanger.** A calf's ID is written without separators: `133C2026`, not `133-C-2026`. New calves get their ID in this form, and an ID typed by hand may hold letters, numbers and underscores only.",
+        "**Existing registers are converted by themselves** the first time 1.4.3 starts. Every ID with a separator is rewritten (`365-C-2026` becomes `365C2026`), with its EarthRanger label. Nothing else changes: each rhino, its sightings and every link made on the To review page stay as they were. Each change is in the change log. An ID whose new form another rhino already has is left alone and named in the program log.",
+        "After the conversion, the next fetch reads every report once more, so that held reports that now name a rhino are released.",
+        "An ID written the old way (`133-C-2026`) is still found by the search and still matched when a report or spreadsheet carries it.",
+        "The calf ID pattern in Settings no longer takes dashes; the standard pattern is `{mother}C{year}`."
     ],
-    "signature": "BLyZstAFGS4ttVvJCxel2OwxM9+DDQ02eJglyDDT9ElgowAyqMq+SzFDRzLrLLoHB82OIfpPB5eaaIQykeiQDQ=="
+    "signature": "d7rKFFe0uyOtaicvU2ifVrogB0CU9sWqRw12Ml8tpKPFxm7Cn/WsI9ids06fI6wIQ/pQczfYBU203awzIFRZDA=="
 }
