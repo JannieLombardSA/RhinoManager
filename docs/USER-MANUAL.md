@@ -130,7 +130,7 @@ A rhino loaded as dead or presumed dead gets a mortality record, and its IDs are
 
 ### Notch numbers and ear-notch patterns
 
-A notch number is the sum of the values of the notches and holes cut in a rhino's ears. Range states give the positions different values, so the same ears read differently under different patterns. Rhino Manager knows the patterns shown in the WWF Rhino Monitoring Handbook (Botswana, Kruger, KwaZulu-Natal, Eastern Cape, Kenya, Namibia and Zimbabwe) and the sample in the 2007 guide *Monitoring Botswana Rhino*. Choose yours under **Settings > Data checks, IDs and field work > Ear-notch pattern**. The import then points out a notch number that cannot be cut under your pattern; it does not refuse it. Leave the setting on "No check" if your reserve numbers its rhinos another way.
+A notch number is the sum of the values of the notches and holes cut in a rhino's ears. Range states give the positions different values, so the same ears read differently under different patterns. Rhino Manager knows the patterns shown in the WWF Rhino Monitoring Handbook (Botswana, Kruger, KwaZulu-Natal, Eastern Cape, Kenya, Namibia and Zimbabwe) and the sample in the 2007 guide *Monitoring Botswana Rhino*. Choose yours under **Settings > Data checks, IDs and field work > Ear-notch pattern**. The import then points out a notch number that cannot be cut under your pattern; it does not refuse it. When you record a notching by hand, a number outside the pattern is refused unless you select **Outside the notch pattern: use this number anyway**. Leave the setting on "No check" if your reserve numbers its rhinos another way.
 
 | Pattern | Left ear | Right ear | Highest number |
 |---|---|---|---|
@@ -226,6 +226,12 @@ The box at the top says how many reports there are to review and in how many lin
 
 Each line is written to the change log with that reason.
 
+### Old IDs that EarthRanger still knows
+
+When held reports record an ID that no rhino in the register has, Rhino Manager looks the ID up in EarthRanger's rhino ID list. Where that list names exactly one rhino of the register for it, the To review page shows the ID above the list with that rhino. Clear the box of any that is wrong and press **Keep the selected as old IDs and check again**: each ID becomes an old ID of its rhino, and the reports that record it are checked again and released. Nothing is changed in EarthRanger.
+
+An ID that EarthRanger's list does not know, or whose label names no rhino or more than one, is not suggested; link those by hand with "Remember this ID".
+
 ### Register checks
 
 Below the held reports: records in the register that contradict themselves or white rhino biology, such as a calf of a mother under five years, calves less than 16 months apart, a death without a mortality record, a calf ID that does not fit mother or year, a rhino due for notching, or one not seen for 90 days. Open the rhino and correct it; the finding goes away by itself.
@@ -287,7 +293,10 @@ What was recorded in a period. Choose **Last 30 days**, **Last 90 days**, **Last
 - **Why reports are held:** held reports by kind of fault, with a link to To review.
 - **Show the figures as tables:** the full observer and month tables; click a column heading to sort.
 
-## Long lists
+## Long lists and downloads
+
+Superusers see **Download this list (CSV)** under every list. It writes every line, also those on other pages, and each download is written to the change log. A downloaded file is not encrypted: treat one that holds positions as you would the register.
+
 
 A list of more than 50 lines is shown one page at a time, with **Previous** and **Next** under it and a choice of rows per page. Sorting and filtering work across all pages, and printing prints every line.
 
@@ -306,18 +315,34 @@ Fetching, reviewing, importing, the map, the statistics, settings, backups and u
 
 | Action | What it changes in EarthRanger |
 |---|---|
-| ER list page, the button to make the changes | Adds, renames or switches off values in the rhino ID dropdown |
-| Adding a rhino, notching, changing an ID, recording a death or removal, reinstating (once the ER list is in use) | The same dropdown, for that rhino |
+| EarthRanger page, part 1, the button to make the changes | Adds, renames or switches off values in the rhino ID dropdown |
+| Adding a rhino, notching, changing an ID, recording a death or removal, reinstating (once the ID list is in use, and unless Settings says the list is only changed from the EarthRanger page) | The same dropdown, for that rhino |
 | Recording a death, when a mortality form is set | Creates one new mortality report |
-| Settings > Sighting form for EarthRanger, Create | Adds one new form and its new choice lists; changes nothing that exists |
+| EarthRanger page, part 2, Create in EarthRanger | Adds one new form and its new choice lists; changes nothing that exists |
 
-Before any of these, a pop-up says what will change in EarthRanger. **Cancel** leaves both the register and EarthRanger as they were. Reports already captured are never changed.
+Buttons that change EarthRanger carry the mark **Changes EarthRanger**. Before any of these, a pop-up says what will change: for the ID list it names every value that will be added, renamed or switched off. **Cancel** leaves both the register and EarthRanger as they were. Reports already captured are never changed.
 
-## 11d. The standard sighting form
+## 11d. The EarthRanger page (superusers)
 
-**Settings > Sighting form for EarthRanger** (superusers) creates a new form in EarthRanger that fits the register. Use it when you want field staff to pick rhino IDs from the register's list instead of typing them.
+**More > EarthRanger** holds everything that touches EarthRanger, in two parts. The top of the page says what Rhino Manager reads and the two things it can change.
 
-1. Make the rhino ID list first, on the ER list page.
+**1. Rhino ID list.** The dropdown field staff pick the rhino from on the sighting form. The page compares the list in EarthRanger with the register and gives a line for each difference, with the reason:
+
+| Line | Meaning |
+|---|---|
+| Add | A living rhino's ID is missing from the list in EarthRanger |
+| Correct | The name shown next to an ID differs from the register |
+| Switch off | No living rhino has this ID, so it should no longer be picked |
+
+Press the button to make the changes; the pop-up names every value first. If the list matches, the page says so and there is nothing to press.
+
+**2. Sighting form.** The form builder, described next.
+
+### The standard sighting form
+
+**More > EarthRanger > 2. Sighting form** creates a new form in EarthRanger that fits the register. Use it when you want field staff to pick rhino IDs from the register's list instead of typing them.
+
+1. Make the rhino ID list first, in part 1 of the page.
 2. Choose the form's name and the category it goes under, and untick the optional fields you do not want (place, activity, body condition).
 3. Look at the preview in phone and web size. The fields work, so you can try adding rhinos; nothing is saved.
 4. Read "What will be added to EarthRanger", then **Create in EarthRanger** and confirm.
@@ -325,6 +350,10 @@ Before any of these, a pop-up says what will change in EarthRanger. **Cancel** l
 The form is added beside your existing forms and is switched off. Open it in EarthRanger, check it, and switch it on there when you are ready. Your existing forms keep working, and Rhino Manager reads old and new forms together, so you can move field staff over in your own time. Nothing that exists in EarthRanger is changed, and no report already captured is touched.
 
 On the form, the observer is EarthRanger's own Reported by, and the time and position are EarthRanger's own fields.
+
+## 11e. Change log (superusers)
+
+**More > Change log** lists every change to the register, newest first: when, who, what, which record and the reason. **What changed** opens the values of that change, each as before and after. Type in the box to find a person, an action or a value, and set the dates to narrow the period. The line at the top says whether the log checks out: lines can be added, never altered or removed.
 
 ## 12. Settings (superusers)
 

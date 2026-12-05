@@ -99,6 +99,16 @@ The tables were reviewed against Dawson, *Relational Databases: Design and Use* 
 
 The meta value `quality_from` is set by the first fetch that read histories; while it is missing, a fetch reads every report.
 
+### Added in 1.4.1
+
+- `sighting_review.conditions` holds the condition scores a held report recorded, as JSON by ID, so that `linkReviewLine()` can keep them when the report is accepted or linked.
+- `inspect()` holds a position of exactly 0, 0 as a position fault.
+- `oldIdSuggestions()` and `keepOldIds()` in `sightings.js` (actions `review_old_ids`, `review_keep_ids`, in `REVIEW`) match unknown IDs of held reports against the labels of EarthRanger's rhino ID list.
+- `ER_LIST_WITH_CHANGES` (default on): when off, `erlist.applyOps()` changes nothing and the list is brought in step only by `erlist.syncList()` from the EarthRanger page.
+- `notchRhino()` refuses a number outside `NOTCH_PATTERN` unless `outside_pattern` is true.
+- `export_note` (in `WRITE`) writes a CSV download to the change log; the file itself is made in the browser from the table shown (`csvLink()` in `app.js`).
+- The EarthRanger page is `pageErList()` with `erHead()`; the form builder (`form-page.js`) is drawn inside it under `#/erform`.
+
 ## 6. Language
 
 `text.t(key, vars)` on the server; `T(key, vars)` and `data-t` attributes in the pages, which receive the keys starting with `ui.`. `tools/check-text.js` fails when a key is used but missing, or defined but unused; keys built at run time are listed in its `BUILT_KEYS`.
