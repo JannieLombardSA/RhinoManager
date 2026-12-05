@@ -361,7 +361,16 @@ async function testErList(jan, mother) {
     check('ER list applied', applied.j.ok && applied.j.data.failed.length === 0, applied.j);
     const active = (await erRecord()).choices.filter(c => c.is_active).map(c => c.value);
     check('ER list set up although the dropdown did not exist in ER yet', active.length > 0);
-    check('new calf code in ER', active.indexOf(mother.code + '-C-2026') >= 0);
+    check('new calf code in ER without its hyphens', active.indexOf(mother.code + 'C2026') >= 0);
+    check(
+        'every value sent to ER holds letters, digits and underscores only',
+        active.every(value => /^[0-9A-Za-z_]+$/.test(value)),
+        active
+    );
+    const codes = require('../app/codes.js');
+    check('a calf code as ER takes it', codes.erValue('133-C-2026') === '133C2026');
+    check('a notch number is unchanged for ER', codes.erValue('237') === '237');
+    check('a value with a hyphen is not an ER value', !codes.isErValue('133-C-2026'));
     check(
         'no dead rhino code in ER',
         active.indexOf('178') < 0 && active.indexOf('373') < 0,

@@ -131,6 +131,12 @@ function choicesCall(call) {
     if (req.method === 'POST') {
         counter += 1;
         const choice = Object.assign(JSON.parse(body), { id: 'c' + counter });
+        if (!/^[0-9A-Za-z_]+$/.test(String(choice.value))) {
+            send(res, 400, {
+                value: ['Value must contain only letters, numbers, and underscores (no spaces).']
+            });
+            return;
+        }
         choices.push(choice);
         send(res, 201, { data: choice });
         return;
