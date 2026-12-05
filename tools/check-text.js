@@ -51,7 +51,8 @@ const SERVER_FILES = [
     'alerts.js',
     'ears.js',
     'deliver.js',
-    'jobs.js'
+    'jobs.js',
+    'signins.js'
 ];
 const PAGE_FILES = [
     'public/app.js',
@@ -67,10 +68,12 @@ const PAGE_FILES = [
     'public/quality-page.js',
     'public/alerts-page.js',
     'public/ears-page.js',
-    'public/period-filter.js'
+    'public/period-filter.js',
+    'public/signins-page.js',
+    'public/database-page.js'
 ];
 const SERVER_KEY =
-    /['"]((?:err|warn|info|label|field|review|report|status|cli|setup|boundary|progress|check|spatial|settings|integrity|update|import|erform|alert|deliver|job)(?:\.[A-Za-z_]+)+)['"]/g;
+    /['"]((?:err|warn|info|label|field|review|report|status|cli|setup|boundary|progress|check|spatial|settings|integrity|update|import|erform|alert|deliver|job|signins)(?:\.[A-Za-z_]+)+)['"]/g;
 const PAGE_KEY = /['"]([a-z]+[A-Za-z]*(?:\.[A-Za-z_]+)+)['"]/g;
 const PAGE_ATTR = /data-t(?:-placeholder|-title)?="([^"]+)"/g;
 /** The settings a superuser may change. */
@@ -265,11 +268,18 @@ const BUILT_KEYS = {
         'unknown'
     ],
     'alert.found.ear.': ['differs', 'photo', 'undrawn'],
-    'ui.alerts.tab.': ['history', 'rules', 'people', 'delivery'],
+    'ui.alerts.tab.': ['history', 'rules', 'teams', 'people', 'delivery'],
     'ui.alerts.channel.': ['app', 'email', 'whatsapp'],
     'ui.alerts.param.': ['days', 'score', 'kinds', 'count', 'months', 'hours'],
     'ui.alerts.paramHelp.': ['days', 'score', 'kinds', 'count', 'months', 'hours'],
     'ui.ears.tool.': ['select', 'notch', 'hole', 'tear'],
+    'ui.signins.tab.': ['online', 'log', 'people'],
+    'ui.dbview.t.': require('../app/db.js').TABLES,
+    'ui.dbview.group.': ['rhinos', 'fieldwork', 'sightings', 'alerts', 'people', 'system'],
+    'ui.dbview.how.': ['table', 'row', 'column', 'key', 'link', 'kept', 'count'],
+    'ui.dbview.kind.': ['integer', 'real', 'text', 'any'],
+    'ui.signins.method.': ['password', 'pin', 'offline'],
+    'ui.signins.endReason.': ['signout', 'idle', 'limit', 'refused', 'ended', 'restart'],
     'ui.ears.kind.': ['notch', 'hole', 'tear'],
     'ui.ears.side.': ['left', 'right', 'both', 'unknown'],
     'ui.ears.status.': ['fits', 'none', 'differs', 'photo'],
