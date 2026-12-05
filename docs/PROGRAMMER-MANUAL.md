@@ -99,6 +99,12 @@ The tables were reviewed against Dawson, *Relational Databases: Design and Use* 
 
 The meta value `quality_from` is set by the first fetch that read histories; while it is missing, a fetch reads every report.
 
+### Added in 1.4.2
+
+- `codes.erValue(code)` gives a code as ER accepts it for a choice value (letters, digits and underscores only; anything else is dropped), and `codes.isErValue(value)` tests a value. `erlist.js` and `erform.js` send `erValue(code)` as the value and keep the code in the label.
+- `codes.ownerOf(code)` and `codes.codeFree(code)` go through `codeRow(code)`: the code as written first, then the code whose ER value is the same. This is how a report carrying `365C2026` finds the rhino with `365-C-2026`, and why two codes that read the same in ER cannot both exist.
+- `ER.addChoice` rejects a value ER would refuse (`err.erValue`) before any call is made. The test ER refuses such a value with HTTP 400, as the real one does.
+
 ### Added in 1.4.1
 
 - `sighting_review.conditions` holds the condition scores a held report recorded, as JSON by ID, so that `linkReviewLine()` can keep them when the report is accepted or linked.

@@ -92,7 +92,7 @@ Every change asks for a reason where it matters, and is written to the change lo
 ### Notch numbers and IDs
 
 - Rhinos from the notching class up (class D unless changed under Settings) carry their notch number.
-- A calf too small to notch gets its mother's notch, C and its year of birth: a calf of cow 365 born in 2026 is `365-C-2026`. The ID is made by itself when the calf is added with its mother and date of birth.
+- A calf too small to notch gets its mother's notch, C and its year of birth: a calf of cow 365 born in 2026 is `365-C-2026`. The ID is made by itself when the calf is added with its mother and date of birth. EarthRanger does not take hyphens in a value, so the ID is sent there as `365C2026`; the label that field staff choose from still reads `365-C-2026` with the name, and a report that comes back is matched to the same rhino.
 - A dead or removed rhino is taken off EarthRanger's list of IDs; its record stays in the register.
 
 ### Loading many rhinos at once
