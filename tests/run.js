@@ -18,6 +18,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const notchPatterns = require('../app/notch.js');
+const newChecks = require('./new-checks.js');
 
 const ROOT = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'rhino-manager-test-'));
@@ -34,7 +35,13 @@ const RM_URL = 'http://127.0.0.1:' + RM_PORT;
 const START_WAIT_MS = 900;
 /** Bad-report tests are dated two days back, clear of the other tests' sightings. */
 const INTAKE_BASE = Date.now() - 2 * 24 * 60 * 60 * 1000;
-const ENV = Object.assign({}, process.env, { RHINO_DATA: DATA, RHINO_ALLOW_HTTP: '1' });
+const ENV = Object.assign({}, process.env, {
+    RHINO_DATA: DATA,
+    RHINO_ALLOW_HTTP: '1',
+    RHINO_TEST_META_URL: 'http://127.0.0.1:' + 9911,
+    RHINO_TEST_GRAPH_URL: 'http://127.0.0.1:' + 9911,
+    RHINO_TEST_LOGIN_URL: 'http://127.0.0.1:' + 9911
+});
 const SETTINGS = {
     PORT: RM_PORT,
     ER_BASE_URL: ER_URL,
@@ -1788,6 +1795,9 @@ async function main(seedFile) {
         testDemoData();
         await testBoundary(people);
         await testSearch(people);
+        await newChecks.testJobs(people, check);
+        await newChecks.testAlerts(people, check, { erUrl: ER_URL });
+        await newChecks.testEars(people, check, { dataDir: DATA, addEvent });
         const reserveChecks = path.join(__dirname, 'reserve-checks.js');
         if (seedFile && fs.existsSync(reserveChecks)) {
             await require(reserveChecks)(people, check);

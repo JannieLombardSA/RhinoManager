@@ -1,0 +1,464 @@
+'use strict';
+/**
+ * Checks of background work, alerts, and ear photos and drawings (added in 1.4.4).
+ *
+ * Alerts are sent to a pretend mail server started here, and to the pretend WhatsApp and
+ * Microsoft 365 of tests/fake-er.js. Nothing leaves this PC.
+ *
+ * @module new-checks
+ */
+const net = require('net');
+const fs = require('fs');
+const path = require('path');
+
+const SMTP_PORT = 9925;
+
+/**
+ * A pretend mail server that takes mail without a password and keeps every message.
+ *
+ * @returns {Promise<{messages: string[], close: function(): void}>} The server.
+ */
+function fakeSmtp() {
+    const messages = [];
+    const server = net.createServer(socket => {
+        let data = false;
+        let text = '';
+        socket.write('220 pretend mail ESMTP\r\n');
+        socket.on('data', chunk => {
+            const lines = String(chunk).split('\r\n');
+            lines.forEach(line => {
+                if (data) {
+                    if (line === '.') {
+                        data = false;
+                        messages.push(text);
+                        text = '';
+                        socket.write('250 kept\r\n');
+                    } else {
+                        text += line + '\n';
+                    }
+                    return;
+                }
+                if (/^EHLO/i.test(line)) {
+                    socket.write('250-pretend\r\n250 8BITMIME\r\n');
+                } else if (/^(MAIL|RCPT)/i.test(line)) {
+                    socket.write('250 ok\r\n');
+                } else if (/^DATA/i.test(line)) {
+                    data = true;
+                    socket.write('354 go on\r\n');
+                } else if (/^QUIT/i.test(line)) {
+                    socket.end('221 bye\r\n');
+                }
+            });
+        });
+        socket.on('error', () => {});
+    });
+    return new Promise(resolve => {
+        server.listen(SMTP_PORT, '127.0.0.1', () =>
+            resolve({ messages, close: () => server.close() })
+        );
+    });
+}
+
+/**
+ * A small JPEG as a phone writes it: a block of camera data with the position and the
+ * camera's turn (6: turned a quarter), a comment, and the picture.
+ *
+ * @returns {Buffer} The file.
+ */
+function phoneJpeg() {
+    const segment = (marker, payload) => {
+        const head = Buffer.from([0xff, marker, 0, 0]);
+        head.writeUInt16BE(payload.length + 2, 2);
+        return Buffer.concat([head, payload]);
+    };
+    // TIFF, big-endian, one IFD with the orientation and a GPS marker in its data
+    const tiff = Buffer.alloc(40);
+    tiff.write('MM', 0, 'latin1');
+    tiff.writeUInt16BE(42, 2);
+    tiff.writeUInt32BE(8, 4);
+    tiff.writeUInt16BE(1, 8);
+    tiff.writeUInt16BE(0x0112, 10);
+    tiff.writeUInt16BE(3, 12);
+    tiff.writeUInt32BE(1, 14);
+    tiff.writeUInt16BE(6, 18);
+    tiff.write('GPS-22.3512,28.4411', 22, 'latin1');
+    const exif = Buffer.concat([Buffer.from('Exif\u0000\u0000', 'latin1'), tiff]);
+    const sof = Buffer.from([8, 0, 48, 0, 64, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+    return Buffer.concat([
+        Buffer.from([0xff, 0xd8]),
+        segment(
+            0xe0,
+            Buffer.from(
+                'JFIF\u0000\u0001\u0002\u0000\u0000\u0001\u0000\u0001\u0000\u0000',
+                'latin1'
+            )
+        ),
+        segment(0xe1, exif),
+        segment(0xfe, Buffer.from('taken at the north dam', 'latin1')),
+        segment(0xc0, sof),
+        segment(0xda, Buffer.from([1, 1, 0, 0, 0x3f, 0])),
+        Buffer.from([0x12, 0x34, 0x56, 0x78, 0xff, 0xd9])
+    ]);
+}
+
+/**
+ * Background work: a fetch is listed with how it ended.
+ *
+ * @param {Object} people Callers.
+ * @param {Function} check Records a check.
+ * @returns {Promise<void>} Done.
+ */
+async function testJobs(people, check) {
+    await people.jan('sync');
+    const list = (await people.jan('jobs')).j.data;
+    const fetch = list.find(job => job.kind === 'sync');
+    check(
+        'a fetch shows in the background work, finished, with its counts',
+        fetch && !fetch.running && fetch.percent === 100 && fetch.result !== null,
+        list
+    );
+    check('anyone who may view may see the background work', (await people.sam('jobs')).j.ok);
+}
+
+/**
+ * Alerts: rights, rules, people, delivery, sending, the bell and the history.
+ *
+ * @param {Object} people Callers.
+ * @param {Function} check Records a check.
+ * @param {Object} env erUrl (the pretend services).
+ * @returns {Promise<void>} Done.
+ */
+async function testAlerts(people, check, env) {
+    const smtp = await fakeSmtp();
+    try {
+        check('a viewer may not set up alerts', (await people.sam('alerts_config')).status === 403);
+        check('a viewer may read the bell', (await people.sam('alerts_inbox')).j.ok);
+        let res = await people.jan('alert_recipient_save', {
+            name: 'Ops Room',
+            email: 'ops@reserve.test',
+            whatsapp: '+267 71 234 567'
+        });
+        check('a person is added for alerts', res.j.ok && res.j.data.whatsapp === '+26771234567');
+        const person = res.j.data;
+        res = await people.jan('alert_recipient_save', { name: 'Bad', email: 'not-an-address' });
+        check('a wrong email address is refused', !res.j.ok);
+        res = await people.jan('alert_delivery_save', {
+            email: {
+                method: 'smtp',
+                host: '127.0.0.1',
+                port: 9925,
+                security: 'none',
+                from: 'rhino@reserve.test'
+            },
+            whatsapp: { method: 'cloud', phone_id: '1065403522', mode: 'template' },
+            whatsapp_token: 'wa-token'
+        });
+        check(
+            'delivery saved; the token is never given back',
+            res.j.ok &&
+                res.j.data.secrets_set.whatsapp_token === true &&
+                JSON.stringify(res.j.data).indexOf('wa-token') < 0,
+            res.j
+        );
+        res = await people.jan('alert_delivery_save', {
+            email: {
+                method: 'smtp',
+                host: '127.0.0.1',
+                port: 9925,
+                security: 'none',
+                from: 'rhino@reserve.test',
+                user: 'x'
+            },
+            smtp_password: 'secret'
+        });
+        check(
+            'delivery keeps the token when none is sent again',
+            res.j.ok && res.j.data.secrets_set.whatsapp_token
+        );
+        res = await people.jan('alert_test', { channel: 'email', recipient_id: person.id });
+        check('a password is never sent without encryption', !res.j.ok, res.j);
+        await people.jan('alert_delivery_save', {
+            email: {
+                method: 'smtp',
+                host: '127.0.0.1',
+                port: 9925,
+                security: 'none',
+                from: 'rhino@reserve.test'
+            },
+            whatsapp: { method: 'cloud', phone_id: '1065403522', mode: 'template' }
+        });
+        res = await people.jan('alert_test', { channel: 'email', recipient_id: person.id });
+        check(
+            'a test email reaches the mail server',
+            res.j.ok && smtp.messages.length === 1,
+            res.j
+        );
+        res = await people.jan('alert_test', { channel: 'whatsapp', recipient_id: person.id });
+        check('a test WhatsApp message is sent', res.j.ok, res.j);
+        res = await people.jan('alert_rule_save', {
+            kind: 'not_seen',
+            name: 'Not seen in 1 day',
+            params: { days: 1 },
+            severity: 'warning',
+            channels: ['app', 'email', 'whatsapp'],
+            recipients: [person.id]
+        });
+        check('a rule is added', res.j.ok && res.j.data.kind === 'not_seen', res.j);
+        const rule = res.j.data;
+        res = await people.jan('alert_rule_save', { kind: 'not_seen', params: { days: 0 } });
+        check('a rule setting out of range is refused', !res.j.ok);
+        res = await people.jan('alert_rule_save', { kind: 'nothing' });
+        check('an unknown kind of rule is refused', !res.j.ok);
+        res = await people.jan('alert_check');
+        const made = res.j.data && res.j.data.made;
+        check('checking the rules makes alerts', res.j.ok && made > 0, res.j);
+        const inbox = (await people.sam('alerts_inbox')).j.data;
+        check('the bell shows the alerts to a viewer as unseen', inbox.unseen >= made, inbox);
+        const mail = smtp.messages[smtp.messages.length - 1] || '';
+        const body = Buffer.from(
+            mail.split('\n\n').slice(1).join('').replace(/\s/g, ''),
+            'base64'
+        ).toString('utf8');
+        check(
+            "one email lists the rule's new alerts and gives no position",
+            smtp.messages.length === 2 &&
+                /not seen/.test(body) &&
+                !/-22\.\d{3}|28\.\d{3}/.test(body),
+            body.slice(0, 300)
+        );
+        const outbox = (await (await fetch(env.erUrl + '/test/outbox')).json()).outbox;
+        const wa = outbox.filter(x => x.channel === 'whatsapp');
+        check(
+            'WhatsApp goes as the approved template, on one line',
+            wa.length === 2 &&
+                wa[1].body.type === 'template' &&
+                wa[1].body.to === '26771234567' &&
+                !/\n/.test(wa[1].body.template.components[0].parameters[0].text),
+            wa
+        );
+        res = await people.jan('alert_check');
+        check('a finding is not alerted twice', res.j.ok && res.j.data.made === 0, res.j);
+        await people.sam('alerts_seen', { all: true });
+        check('alerts seen by one person', (await people.sam('alerts_inbox')).j.data.unseen === 0);
+        check('and still unseen by another', (await people.jan('alerts_inbox')).j.data.unseen > 0);
+        const history = (await people.sam('alerts_history', {})).j.data;
+        check(
+            'the history shows what was sent',
+            history.length >= made &&
+                history[0].delivery.some(d => d.channel === 'email' && d.ok) &&
+                history[0].delivery.some(d => d.channel === 'whatsapp' && d.ok),
+            history[0]
+        );
+        // quiet all day: messages wait, the bell does not
+        await people.jan('alert_rule_save', {
+            id: rule.id,
+            kind: 'not_seen',
+            name: rule.name,
+            params: { days: 1 },
+            channels: ['app', 'email'],
+            recipients: [person.id],
+            repeat_hours: 0,
+            quiet_from: '00:00',
+            quiet_to: '23:59',
+            quiet_critical: false
+        });
+        res = await people.jan('alert_rule_save', {
+            kind: 'backup_old',
+            params: { days: 1 },
+            severity: 'critical',
+            channels: ['app', 'email'],
+            recipients: [person.id],
+            quiet_from: '00:00',
+            quiet_to: '23:59'
+        });
+        const before = smtp.messages.length;
+        res = await people.jan('alert_check');
+        check(
+            'a critical alert goes out in the quiet hours when the rule lets it',
+            res.j.ok && smtp.messages.length === before + 1,
+            { check: res.j, mails: smtp.messages.length - before }
+        );
+        res = await people.jan('alert_rule_remove', { id: rule.id });
+        check(
+            'a rule is removed; its alerts stay',
+            res.j.ok && (await people.jan('alerts_history', {})).j.data.length >= made
+        );
+        const log = (await people.jan('audit', { limit: 60 })).j.data.lines;
+        check(
+            'alert set-up is in the change log, without the secrets',
+            log.some(l => l.action === 'alert rule added') &&
+                log.some(l => l.action === 'alert delivery changed') &&
+                !JSON.stringify(log).includes('wa-token') &&
+                !JSON.stringify(log).includes('"secret"'),
+            log.slice(0, 5).map(l => l.action)
+        );
+        await people.jan('alert_delivery_save', { clear_secrets: ['whatsapp_token'] });
+        check(
+            'the token can be removed',
+            (await people.jan('alerts_config')).j.data.secrets_set.whatsapp_token === false
+        );
+    } finally {
+        smtp.close();
+    }
+}
+
+/**
+ * Ear photos and drawings.
+ *
+ * @param {Object} people Callers.
+ * @param {Function} check Records a check.
+ * @param {Object} env dataDir, addEvent.
+ * @returns {Promise<void>} Done.
+ */
+async function testEars(people, check, env) {
+    await people.jan('settings_set', { values: { NOTCH_PATTERN: 'botswana' } });
+    const added = (
+        await people.jan('add', { name: 'Eartest', sex: 'F', notch: '13', reason: 'test' })
+    ).j;
+    check('a rhino for the ear tests', added.ok, added);
+    const id = added.data.id;
+    let ears = (await people.sam('ears', { rhino_id: id })).j;
+    check(
+        'a first drawing is made from the notch number (13 = 1 + 2 + 10)',
+        ears.ok &&
+            ears.data.status === 'none' &&
+            ears.data.from_number.reduce((s, m) => s + m.value, 0) === 13 &&
+            ears.data.from_number.length === 3,
+        ears.data && ears.data.from_number
+    );
+    const jpeg = phoneJpeg();
+    let res = await people.sam('ear_photo_add', { rhino_id: id, data: jpeg.toString('base64') });
+    check('a viewer may not add ear photos', res.status === 403);
+    res = await people.jan('ear_photo_add', {
+        rhino_id: id,
+        data: 'data:image/jpeg;base64,' + jpeg.toString('base64'),
+        taken_on: '2026-11-30',
+        side: 'left'
+    });
+    check('an ear photo is kept', res.j.ok && res.j.data.orientation === 6, res.j);
+    const photo = res.j.data;
+    const kept = fs.readFileSync(path.join(env.dataDir, 'photos', photo.file));
+    check(
+        'the photo file is encrypted',
+        kept.subarray(0, 10).toString() === 'RHINOPHO01' && kept.indexOf(Buffer.from('JFIF')) < 0
+    );
+    res = await people.sam('ear_photo', { id: photo.id });
+    const back = Buffer.from(res.j.data.data, 'base64');
+    check(
+        'the photo comes back without its position, camera data or comments',
+        res.j.ok &&
+            back.indexOf(Buffer.from('GPS')) < 0 &&
+            back.indexOf(Buffer.from('Exif')) < 0 &&
+            back.indexOf(Buffer.from('north dam')) < 0 &&
+            back.indexOf(Buffer.from([0x12, 0x34, 0x56, 0x78])) > 0,
+        back.length
+    );
+    res = await people.jan('ear_photo_add', {
+        rhino_id: id,
+        data: Buffer.from('GIF89a....').toString('base64')
+    });
+    check('a picture that is not JPEG, PNG or WebP is refused', !res.j.ok);
+    ears = (await people.jan('ears', { rhino_id: id })).j.data;
+    const marks = ears.from_number;
+    res = await people.jan('ear_sketch_save', {
+        rhino_id: id,
+        marks,
+        photo_id: photo.id,
+        note: 'from photo'
+    });
+    check(
+        'a drawing is saved as version 1',
+        res.j.ok && res.j.data.version === 1 && res.j.data.sum === 13,
+        res.j
+    );
+    ears = (await people.jan('ears', { rhino_id: id })).j.data;
+    check('the drawing fits the notch number', ears.status === 'fits', ears.status);
+    const torn = marks.concat([{ ear: 'R', kind: 'tear', at: 40 }]).slice(1);
+    res = await people.jan('ear_sketch_save', {
+        rhino_id: id,
+        marks: torn,
+        note: 'notch 1 not seen'
+    });
+    ears = (await people.jan('ears', { rhino_id: id })).j.data;
+    check(
+        'a second version is kept beside the first, and is flagged when it no longer fits',
+        res.j.data.version === 2 && ears.sketches.length === 2 && ears.status === 'differs',
+        ears.status
+    );
+    const toCheck = (await people.jan('ears_to_check')).j.data;
+    check(
+        'the rhino is listed for a look',
+        toCheck.some(x => x.rhino_id === id && x.reason === 'differs')
+    );
+    res = await people.jan('ear_photo_hide', { id: photo.id });
+    check('a photo is hidden only with a reason', !res.j.ok);
+    res = await people.jan('ear_photo_hide', { id: photo.id, reason: 'blurred' });
+    check(
+        'a photo is hidden, never removed',
+        res.j.ok &&
+            res.j.data.hidden === 1 &&
+            fs.existsSync(path.join(env.dataDir, 'photos', photo.file))
+    );
+    // a picture on a report in EarthRanger
+    await env.addEvent({
+        id: 'ev-ear',
+        serial_number: 999777,
+        time: new Date().toISOString(),
+        event_type: 'rhino_sighting',
+        location: { latitude: -22.4, longitude: 28.5 },
+        event_details: { Rhino_Details: [{ Line_2_Ear_Notch_Number: '13' }] },
+        reported_by: { name: 'Tester' },
+        files: [
+            {
+                id: 'f-ear-1',
+                filename: 'ear.jpg',
+                file_type: 'image',
+                test_bytes: jpeg.toString('base64')
+            }
+        ]
+    });
+    await people.jan('sync');
+    const pictures = (await people.jan('ear_er_pictures', { rhino_id: id })).j.data;
+    check(
+        "pictures on the rhino's reports are listed",
+        pictures.some(p => p.file_id === 'f-ear-1'),
+        pictures
+    );
+    const pic = pictures.find(p => p.file_id === 'f-ear-1');
+    if (pic) {
+        res = await people.sam('ear_er_picture', {
+            sighting_id: pic.sighting_id,
+            file_id: pic.file_id
+        });
+        check(
+            'a picture from EarthRanger is shown cleaned; the token stays with EarthRanger',
+            res.j.ok && Buffer.from(res.j.data.data, 'base64').indexOf(Buffer.from('GPS')) < 0,
+            res.j
+        );
+        res = await people.jan('ear_photo_from_er', {
+            rhino_id: id,
+            sighting_id: pic.sighting_id,
+            file_id: pic.file_id,
+            side: 'right'
+        });
+        check(
+            'a picture from EarthRanger is kept as an ear photo',
+            res.j.ok && res.j.data.source === 'er' && res.j.data.er_serial === 999777,
+            res.j
+        );
+        res = await people.jan('ear_photo_from_er', {
+            rhino_id: id,
+            sighting_id: pic.sighting_id,
+            file_id: pic.file_id
+        });
+        check('the same picture is not kept twice', !res.j.ok);
+    }
+    ears = (await people.jan('ears', { rhino_id: id })).j.data;
+    check(
+        'a newer photo asks for the drawing to be compared',
+        ears.status === 'photo',
+        ears.status
+    );
+}
+
+module.exports = { testJobs, testAlerts, testEars };

@@ -68,6 +68,10 @@ const tokens = {};
 const choices = [];
 const events = [];
 const calls = [];
+/** Pictures attached to reports, by file id, as EarthRanger's file store would keep them. */
+const pictures = {};
+/** Messages sent through the pretend WhatsApp and Microsoft 365 (same server, for tests). */
+const outbox = [];
 let counter = 0;
 
 /**
@@ -176,12 +180,55 @@ function sendPage(req, res, all) {
 function addEvent(event) {
     // like EarthRanger: every report carries the time it was last changed
     event.updated_at = new Date().toISOString();
+    (event.files || []).forEach(file => {
+        if (file.test_bytes) {
+            pictures[file.id] = Buffer.from(file.test_bytes, 'base64');
+            delete file.test_bytes;
+        }
+    });
     const at = events.findIndex(e => e.id === event.id);
     if (at >= 0) {
         events[at] = event;
     } else {
         events.push(event);
     }
+}
+
+/**
+ * The pretend WhatsApp Cloud API and Microsoft 365, for the alert tests.
+ *
+ * @param {http.IncomingMessage} req The request.
+ * @param {http.ServerResponse} res The response.
+ * @param {{route: string, body: string}} asked The path and the body.
+ * @returns {boolean} True when answered here.
+ */
+function otherServices(req, res, asked) {
+    const { route, body } = asked;
+    if (/^\/v\d+\.\d+\/\d+\/messages$/.test(route) && req.method === 'POST') {
+        if (req.headers.authorization !== 'Bearer wa-token') {
+            send(res, 401, { error: { message: 'Invalid OAuth access token.' } });
+            return true;
+        }
+        outbox.push({ channel: 'whatsapp', body: JSON.parse(body) });
+        send(res, 200, { messages: [{ id: 'wamid.' + outbox.length }] });
+        return true;
+    }
+    if (/^\/[^/]+\/oauth2\/v2\.0\/token$/.test(route)) {
+        const form = new URLSearchParams(body);
+        if (form.get('client_secret') !== 'graph-secret') {
+            send(res, 401, { error: 'invalid_client', error_description: 'bad secret' });
+            return true;
+        }
+        send(res, 200, { access_token: 'g-token', expires_in: 3600 });
+        return true;
+    }
+    if (/^\/v1\.0\/users\/[^/]+\/sendMail$/.test(route)) {
+        outbox.push({ channel: 'graph', body: JSON.parse(body) });
+        res.writeHead(202);
+        res.end();
+        return true;
+    }
+    return false;
 }
 
 /**
@@ -202,6 +249,24 @@ function answer(req, res, body) {
     }
     if (route === '/test/log') {
         send(res, 200, { log: calls, choices });
+        return;
+    }
+    if (route === '/test/outbox') {
+        send(res, 200, { outbox });
+        return;
+    }
+    if (route.indexOf('/test/stored/') === 0) {
+        // where EarthRanger keeps pictures: reached without the EarthRanger token
+        const picture = pictures[route.split('/')[3]];
+        if (!picture || req.headers.authorization) {
+            send(res, picture ? 400 : 404, { detail: 'no picture' });
+            return;
+        }
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': picture.length });
+        res.end(picture);
+        return;
+    }
+    if (otherServices(req, res, { route, body })) {
         return;
     }
     if (route === '/test/add_event') {
@@ -237,6 +302,15 @@ function answer(req, res, body) {
         send(res, 200, { data: [{ value: 'monitoring', display: 'Monitoring' }] });
     } else if (route === '/api/v2.0/activity/eventtypes/') {
         send(res, 200, { data: TYPES });
+    } else if (/^\/api\/v1\.0\/activity\/event\/[^/]+\/file\/[^/]+\/$/.test(route)) {
+        const parts = route.split('/');
+        // pictures are kept on another host, as EarthRanger keeps them in cloud storage
+        const port = String(req.headers.host).split(':')[1];
+        res.writeHead(302, { Location: 'http://localhost:' + port + '/test/stored/' + parts[7] });
+        res.end();
+    } else if (/^\/api\/v1\.0\/activity\/event\/[^/]+\/$/.test(route)) {
+        const found = events.find(e => e.id === route.split('/')[5]);
+        send(res, found ? 200 : 404, found ? { data: found } : { detail: 'not found' });
     } else if (route === '/api/v1.0/activity/events/') {
         const type = TYPES.find(x => x.id === url.searchParams.get('event_type'));
         sendPage(
@@ -254,7 +328,9 @@ const server = http.createServer((req, res) => {
     req.on('data', chunk => {
         body += chunk;
     });
-    req.on('end', () => answer(req, res, body));
+    // FAKE_ER_DELAY_MS slows every answer, to try out long fetches by hand
+    const delay = Number(process.env.FAKE_ER_DELAY_MS || 0);
+    req.on('end', () => setTimeout(() => answer(req, res, body), delay));
 });
 server.listen(Number(process.env.PORT || 9911), '127.0.0.1', () => {
     process.stdout.write('pretend EarthRanger on port ' + server.address().port + '\n');
