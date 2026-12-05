@@ -2,7 +2,7 @@
 
 A rhino register for a reserve that uses EarthRanger. It keeps each rhino's details, ID codes, family, notching, ear photos and drawings, immobilisations, mortalities and removals in encrypted files, fetches rhino sightings from EarthRanger, and keeps EarthRanger's rhino dropdown in step with the register. It works on its own in a browser, and other programs (such as the LL Ops Dashboard through the LL Local Gateway) can read from it.
 
-Version 1.4.4.
+Version 1.4.5.
 
 ## Who may do what
 

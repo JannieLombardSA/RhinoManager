@@ -2,6 +2,14 @@
 
 Versions are numbered major.minor.patch. The first number changes when a register must be converted or the way of working changes; the second when features are added; the third for fixes.
 
+## 1.4.5
+
+- **Who sees which alerts.** Each alert rule now says who sees its alerts under the bell and on the Alerts page: chosen teams, chosen people, or (when nobody is chosen) superusers only. Superusers always see every alert. So the ecologists need not see dehorning alerts, and the Ops Room need not see "no sightings in 14 days". Alerts made by rules from 1.4.4 now show to superusers only until each rule is given its teams or people.
+- **Teams.** A new Teams tab under Alerts: Ops Room, Ecology, Security, Management or any others, with their members picked from everyone who has signed in. A rule can also send its email and WhatsApp messages to a team: members listed under People with their EarthRanger user receive them.
+- **Sign-ins** (More > Sign-ins, superusers), like the connection list of a router: who is online now (with address, device, when they signed in and their last activity), the log of every sign-in and every refused sign-in (wrong password, wrong PIN, blocked, no rights), and everyone who has ever signed in, online or not, with their teams. A superuser can end another person's session; that is written to the change log.
+- **Database** (More > Database, everyone): the layout of the register, drawn as boxes and lines. Each table, what it holds in plain words, how many rows it has, its columns and what each means, and which tables point at which. No records are shown.
+- **Phones:** More opens as a full menu below the menu row, with each page's name, instead of a sliver you had to scroll inside. Long pop-ups (the alert rule form, the release notes) and long pages (the manuals) sit on solid panels: phone browsers stop drawing a see-through blurred panel past a certain height, which left their lower part on the bare background. On phones all panels are now solid.
+
 ## 1.4.4
 
 - **Ear photos and ear drawings.** Each rhino's page has an Ears card, and the new Ears page shows the rhino's ear photos beside its ear drawing. Photos are uploaded from the PC or phone, or taken over from the pictures on the rhino's reports in EarthRanger. The drawing shows both ears as seen from behind, with notches, holes and tears; the first drawing is made from the notch number and the reserve's ear-notch pattern, and is corrected by clicking on the ears beside the newest photo. Every saved drawing is a new version: older versions are never changed. A drawing that no longer adds up to the notch number, or that is older than the newest photo, is flagged on the rhino's page and listed on the Notching page. Rhino Manager does not read notches from a photo by itself: a person compares the photo with the drawing.
