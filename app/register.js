@@ -30,6 +30,7 @@ const erlist = require('./erlist.js');
 const { listSightings } = require('./sightings.js');
 const { ageClass, ageMonths, today, nowText } = require('./db.js');
 const { t } = require('./text.js');
+const { fits } = require('./notch.js');
 
 const STATUS = { ALIVE: 'alive', DEAD: 'dead', PRESUMED_DEAD: 'presumed_dead', REMOVED: 'removed' };
 const SEX_VALUES = { M: 'M', F: 'F', U: 'U', MALE: 'M', FEMALE: 'F', UNKNOWN: 'U' };
@@ -497,6 +498,9 @@ async function notchRhino(who, body) {
     need(notch, 'err.needNotch');
     need(codes.CODE_PATTERN.test(notch), 'err.badCode');
     need(codes.codeFree(notch), 'err.codeTaken', { code: notch });
+    if (!fits(cfg('NOTCH_PATTERN'), notch)) {
+        need(body.outside_pattern === true, 'err.notchOutside', { notch });
+    }
     const cls = ageClass(rhino.dob, date);
     const override = str(body.override_reason);
     const youngest = String(cfg('NOTCH_FROM_CLASS'));

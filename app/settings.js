@@ -40,6 +40,7 @@ const EDITABLE = {
     RHINO_ONBEHALF_ACCOUNTS: value => nameList(value),
     RHINO_PRESENT_LABEL: value => matching(String(value || '').trim(), /^[A-Za-z][A-Za-z ]{1,30}$/),
     RHINO_PLUGIN_BREPP: value => value === true,
+    ER_LIST_WITH_CHANGES: value => value !== false,
     OFFLINE_DAYS: value => numberIn(value, 0, 90),
     EMBED_ORIGINS: value => originList(value),
     UPDATE_URL: value => matching(String(value || '').trim(), /^(https:\/\/[^\s]{4,300})?$/),

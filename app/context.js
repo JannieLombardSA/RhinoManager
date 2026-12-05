@@ -64,6 +64,7 @@ const DEFAULTS = {
     RHINO_PRESENT_LABEL: 'Present',
     /** Plug-ins switched on. BREPP: the black rhino part, for Black Rhino Range Expansion sites. */
     RHINO_PLUGIN_BREPP: false,
+    ER_LIST_WITH_CHANGES: true,
     /** Addresses (origins) of dashboards that may show Rhino Manager inside a frame. */
     EMBED_ORIGINS: [],
     /** Days after a sign-in through EarthRanger that a person may still sign in offline. */

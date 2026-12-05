@@ -26,7 +26,7 @@ const zlib = require('zlib');
 const { t } = require('./text.js');
 const { SILENT } = require('./log.js');
 
-const DB_VERSION = '1.4.0';
+const DB_VERSION = '1.4.1';
 const SCHEMA_VERSION = 1;
 /** First bytes of every encrypted file, so a wrong file is recognised before decrypting. */
 const MAGIC = Buffer.from('RHINOMGR01');
@@ -269,6 +269,8 @@ CREATE TABLE sighting_review (
   reported_by TEXT,
   -- who created the report in EarthRanger, from its history there
   created_by TEXT,
+  -- the condition scores the report recorded, as JSON by notch number or ID
+  conditions TEXT,
   state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open','resolved','ignored')),
   resolved_by TEXT,
   resolved_at TEXT,

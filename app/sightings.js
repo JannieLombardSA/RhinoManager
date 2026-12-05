@@ -325,13 +325,20 @@ function historyOf(event) {
  * @returns {void}
  */
 function toReview(facts, code, found) {
+    const scores = {};
+    (found.seen || []).forEach(rec => {
+        if (condition(rec.condition) !== null) {
+            scores[rec.code] = condition(rec.condition);
+        }
+    });
     db().run(
         'INSERT INTO sighting_review ' +
             '(er_serial, er_id, time, lat, lon, location, code_seen, reason, kinds, reported_by, ' +
-            'created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+            'created_by, conditions) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
             'ON CONFLICT(er_serial, code_seen) ' +
             'DO UPDATE SET reason = excluded.reason, kinds = excluded.kinds, ' +
-            'time = excluded.time, created_by = excluded.created_by',
+            'time = excluded.time, created_by = excluded.created_by, ' +
+            'conditions = excluded.conditions',
         facts.er_serial,
         facts.er_id,
         facts.time,
@@ -342,8 +349,26 @@ function toReview(facts, code, found) {
         found.reasons.join('; '),
         found.kinds.join(','),
         facts.reported_by,
-        facts.created_by
+        facts.created_by,
+        JSON.stringify(scores)
     );
+}
+
+/**
+ * The condition score a held report recorded for one rhino, if it recorded one.
+ *
+ * @param {Object} line The review line.
+ * @param {string} code The notch number or ID as recorded.
+ * @returns {number|null} The score.
+ */
+function recordedCondition(line, code) {
+    try {
+        const scores = JSON.parse(line.conditions || '{}');
+        return Object.prototype.hasOwnProperty.call(scores, code) ? scores[code] : null;
+    } catch (err) {
+        log.warn('condition scores of a held report could not be read', err.message);
+        return null;
+    }
 }
 
 /**
@@ -506,6 +531,9 @@ function inspect(facts, seen, capture) {
     }
     if (facts.lat === null || facts.lon === null) {
         problems.push({ code: all, kind: KIND.POSITION, reason: t('review.noGps') });
+    } else if (Number(facts.lat) === 0 && Number(facts.lon) === 0) {
+        // what a device sends when it has no fix: never a real place on a reserve
+        problems.push({ code: all, kind: KIND.POSITION, reason: t('review.zeroGps') });
     } else if (!inReserve(facts.lat, facts.lon)) {
         problems.push({ code: all, kind: KIND.POSITION, reason: t('review.outside') });
     }
@@ -608,7 +636,7 @@ function storeEvent(event, form) {
             }
             byCode.set(p.code, line);
         });
-        byCode.forEach((line, code) => toReview(facts, code, line));
+        byCode.forEach((line, code) => toReview(facts, code, Object.assign({ seen }, line)));
         return { linked: 0, review: 1 };
     }
     saveSighting(facts, found.matched, presentIn(event));
@@ -993,6 +1021,104 @@ function rememberId(line, rhinoId) {
 }
 
 /**
+ * The IDs held reports recorded that no rhino in the register has, each with how many held
+ * lines record it.
+ *
+ * @returns {Map<string, number>} Lines by ID, as recorded.
+ */
+function unknownIds() {
+    const counts = new Map();
+    db()
+        .all("SELECT code_seen FROM sighting_review WHERE state = 'open' AND code_seen <> ''")
+        .forEach(line => {
+            String(line.code_seen)
+                .split(/\s+/)
+                .filter(code => code && !ownerOf(code))
+                .forEach(code => counts.set(code, (counts.get(code) || 0) + 1));
+        });
+    return counts;
+}
+
+/**
+ * Old IDs EarthRanger still knows: an ID that held reports record and no rhino has, whose
+ * label in EarthRanger's rhino ID list names exactly one rhino of the register. Nothing is
+ * changed; a person confirms each one.
+ *
+ * @param {Object} who The signed-in person.
+ * @returns {Promise<{data: Object[]}>} Suggestions with code, label, lines, rhino_id, name.
+ */
+async function oldIdSuggestions(who) {
+    const counts = unknownIds();
+    if (counts.size === 0) {
+        return { data: [] };
+    }
+    const choices = await erFor(who).choices(cfg('RHINO_ER_CHOICE_FIELD'));
+    const rhinos = db().all('SELECT id, name FROM rhino');
+    const plainWords = text =>
+        String(text || '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim();
+    const found = [];
+    counts.forEach((lines, code) => {
+        const choice = choices.find(c => String(c.value).toLowerCase() === code.toLowerCase());
+        if (!choice) {
+            return;
+        }
+        const label = ' ' + plainWords(choice.display) + ' ';
+        const named = rhinos.filter(
+            r => r.name && label.indexOf(' ' + plainWords(r.name) + ' ') >= 0
+        );
+        if (named.length === 1) {
+            found.push({
+                code,
+                label: choice.display,
+                lines,
+                rhino_id: named[0].id,
+                name: named[0].name
+            });
+        }
+    });
+    found.sort((a, b) => b.lines - a.lines || a.code.localeCompare(b.code));
+    return { data: found };
+}
+
+/**
+ * Keep the old IDs a person confirmed as old IDs of their rhinos. The held reports that
+ * record them are released by the next "Check all again".
+ *
+ * @param {Object} who The signed-in person.
+ * @param {{items: Array<{code: string, rhino_id: number}>}} body The confirmed IDs.
+ * @returns {{data: {kept: number}}} How many were kept.
+ */
+function keepOldIds(who, body) {
+    const items = Array.isArray(body.items) ? body.items : [];
+    need(items.length > 0, 'err.nothingSelected');
+    let kept = 0;
+    db().tx(() => {
+        items.forEach(item => {
+            const code = str(item.code, 40);
+            const rhinoId = Number(item.rhino_id);
+            need(db().get('SELECT 1 FROM rhino WHERE id = ?', rhinoId), 'err.chooseRhino');
+            if (ownerOf(code)) {
+                return;
+            }
+            addCode({ rhinoId, code, kind: CODE_KIND.LEGACY, note: t('review.remembered') });
+            db().audit({
+                who,
+                action: 'old ID kept',
+                entity: 'rhino',
+                entityId: rhinoId,
+                after: { code },
+                reason: t('review.rememberedFromEr')
+            });
+            kept += 1;
+        });
+    });
+    return { data: { kept } };
+}
+
+/**
  * Tie a review line to the rhino a person chose.
  *
  * @param {Object} line The review line.
@@ -1026,7 +1152,9 @@ function linkReviewLine(line, body) {
         sighting.id,
         rhinoId,
         line.code_seen || null,
-        condition(body.condition)
+        isMissing(body.condition) || body.condition === ''
+            ? recordedCondition(line, line.code_seen || '')
+            : condition(body.condition)
     );
 }
 
@@ -1042,6 +1170,8 @@ module.exports = {
     presentIn,
     localTime,
     historyOf,
+    oldIdSuggestions,
+    keepOldIds,
     KIND,
     REVIEW_STATE
 };

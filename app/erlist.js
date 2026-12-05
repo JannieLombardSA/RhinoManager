@@ -76,6 +76,11 @@ async function applyOps(who, ops) {
         outcome.note = t('warn.erListNotReady');
         return outcome;
     }
+    if (cfg('ER_LIST_WITH_CHANGES') === false) {
+        // the reserve keeps the list in step by hand, on the EarthRanger page
+        outcome.note = t('warn.erListByHand');
+        return outcome;
+    }
     const field = cfg('RHINO_ER_CHOICE_FIELD');
     const er = erFor(who);
     let existing;

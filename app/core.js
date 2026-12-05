@@ -52,7 +52,7 @@ const erform = require('./erform.js');
 const quality = require('./quality.js');
 const update = require('./update.js');
 
-const MANAGER_VERSION = '1.4.0';
+const MANAGER_VERSION = '1.4.1';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
@@ -172,7 +172,7 @@ const READ = {
     stats: (c, body) => ({ data: stats.summary(body) }),
     er_writes: () => ({
         data: {
-            list_ready: erlist.isReady(),
+            list_ready: erlist.isReady() && cfg('ER_LIST_WITH_CHANGES') !== false,
             field: cfg('RHINO_ER_CHOICE_FIELD'),
             mortality_form: cfg('RHINO_MORTALITY_EVENT_TYPE') || '',
             plugins: { brepp: cfg('RHINO_PLUGIN_BREPP') === true }
@@ -209,7 +209,9 @@ const READ = {
  */
 const REVIEW = {
     review_resolve: (c, body) => sightings.resolveReview(c.who, body),
-    review_resolve_many: (c, body) => sightings.resolveMany(c.who, body)
+    review_resolve_many: (c, body) => sightings.resolveMany(c.who, body),
+    review_old_ids: c => sightings.oldIdSuggestions(c.who),
+    review_keep_ids: (c, body) => sightings.keepOldIds(c.who, body)
 };
 
 /** Actions only EarthRanger superusers may use. */
@@ -224,6 +226,15 @@ const WRITE = {
     reinstate: (c, body) => register.reinstate(c.who, body),
     change_code: (c, body) => register.changeCode(c.who, body),
     delete: (c, body) => register.deleteRecord(c.who, body),
+    export_note: (c, body) => {
+        db().audit({
+            who: c.who,
+            action: 'list exported',
+            entity: 'export',
+            after: { list: String(body.title || '').slice(0, 80), rows: Number(body.rows) || 0 }
+        });
+        return { data: { noted: true } };
+    },
     quality: (c, body) => ({ data: quality.scores(body) }),
     quality_issues: (c, body) => ({ data: quality.issues(body) }),
     quality_take_up: (c, body) => quality.takeUp(c.who, body),
