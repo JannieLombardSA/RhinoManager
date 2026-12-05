@@ -43,6 +43,7 @@
     "err.needNotch": "Give the notch number.",
     "err.badCode": "An ID may only hold letters, numbers and dashes.",
     "err.codeTaken": "The ID {code} is already used in the register.",
+    "err.erValue": "EarthRanger only takes letters, numbers and underscores in a value, so \"{value}\" was not sent.",
     "err.tooYoung": "{name} is in age class {cls} on that day. Rhinos are notched from class {youngest} up; give a reason to go ahead.",
     "err.needDate": "Give the date.",
     "err.dateInFuture": "The date is in the future.",
