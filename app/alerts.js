@@ -24,6 +24,7 @@ const { t } = require('./text.js');
 const fieldwork = require('./fieldwork.js');
 const deliver = require('./deliver.js');
 const jobs = require('./jobs.js');
+const signins = require('./signins.js');
 
 const SEVERITIES = ['info', 'warning', 'critical'];
 const CHANNELS = ['app', 'email', 'whatsapp'];
@@ -163,7 +164,7 @@ function secrets() {
  */
 function ruleOut(row) {
     const out = plain(row);
-    ['params', 'channels', 'recipients', 'days'].forEach(key => {
+    ['params', 'channels', 'recipients', 'days', 'audience', 'recipient_teams'].forEach(key => {
         try {
             out[key] = JSON.parse(row[key] || 'null');
         } catch {
@@ -190,6 +191,8 @@ function config() {
     return {
         rules: db().all('SELECT * FROM alert_rule ORDER BY name').map(ruleOut),
         recipients: db().all('SELECT * FROM alert_recipient ORDER BY name').map(plain),
+        teams: signins.teams(),
+        people: signins.people(),
         delivery: delivery(),
         secrets_set: set,
         kinds: Object.keys(KINDS).map(kind => ({
@@ -244,6 +247,85 @@ function scopeValue(scope) {
 }
 
 /**
+ * Team ids that exist, from what was sent.
+ *
+ * @param {*} given What was sent.
+ * @returns {number[]} The teams.
+ */
+function teamIds(given) {
+    const known = signins.teams().map(team => team.id);
+    return Array.from(new Set((Array.isArray(given) ? given : []).map(Number))).filter(
+        id => known.indexOf(id) >= 0
+    );
+}
+
+/**
+ * Who sees a rule's alerts in Rhino Manager, checked: teams and people who have signed in.
+ *
+ * @param {*} given {teams, people}.
+ * @returns {{teams: number[], people: string[]}} The audience.
+ */
+function audienceValue(given) {
+    const value = given || {};
+    const known = new Set(signins.people().map(p => p.username));
+    return {
+        teams: teamIds(value.teams),
+        people: Array.from(
+            new Set(
+                (Array.isArray(value.people) ? value.people : []).map(x => String(x).toLowerCase())
+            )
+        ).filter(x => known.has(x))
+    };
+}
+
+/**
+ * The rules whose alerts a person sees: every rule for a superuser; otherwise the rules
+ * that name the person or one of their teams.
+ *
+ * @param {Object} c The caller: who (user) and me (superuser).
+ * @returns {Set<number>|null} Rule ids, or null for all.
+ */
+function rulesSeenBy(c) {
+    if (c.me && c.me.superuser) {
+        return null;
+    }
+    const user = String(c.who.user || '').toLowerCase();
+    const mine = signins.teamsOfUser(user);
+    const out = new Set();
+    db()
+        .all('SELECT id, audience FROM alert_rule')
+        .forEach(rule => {
+            let audience = {};
+            try {
+                audience = JSON.parse(rule.audience || '{}');
+            } catch {
+                audience = {};
+            }
+            const byName = (audience.people || []).indexOf(user) >= 0;
+            const byTeam = (audience.teams || []).some(id => mine.indexOf(id) >= 0);
+            if (byName || byTeam) {
+                out.add(rule.id);
+            }
+        });
+    return out;
+}
+
+/**
+ * SQL that keeps only the alerts of the rules a person sees.
+ *
+ * @param {Set<number>|null} rules From rulesSeenBy.
+ * @param {string} column The rule id column.
+ * @returns {string} A condition, or "1" for all.
+ */
+function onlyRules(rules, column) {
+    if (rules === null) {
+        return '1';
+    }
+    const ids = Array.from(rules).map(Number);
+    return ids.length > 0 ? column + ' IN (' + ids.join(',') + ')' : '0';
+}
+
+/**
  * Add or change a rule.
  *
  * @param {Object} who The superuser.
@@ -293,6 +375,8 @@ function saveRule(who, body) {
         quiet_to: quietTo || null,
         quiet_critical: body.quiet_critical === false ? 0 : 1,
         days: JSON.stringify(days.length > 0 ? days : [1, 2, 3, 4, 5, 6, 7]),
+        audience: JSON.stringify(audienceValue(body.audience)),
+        recipient_teams: JSON.stringify(teamIds(body.recipient_teams)),
         active: body.active === false ? 0 : 1,
         updated_by: who.name || who.user,
         updated_at: nowText()
@@ -384,7 +468,8 @@ function saveRecipient(who, body) {
         email: email || null,
         whatsapp: phone ? '+' + deliver.phoneDigits(phone) : null,
         active: body.active === false ? 0 : 1,
-        note: str(body.note, 200) || null
+        note: str(body.note, 200) || null,
+        username: str(body.username, 80) ? String(body.username).toLowerCase() : null
     };
     return db().tx(() => {
         let id = Number(body.id) || 0;
@@ -1058,7 +1143,7 @@ function outward(rule) {
     const channels = rule.channels || [];
     return (
         (channels.indexOf('email') >= 0 || channels.indexOf('whatsapp') >= 0) &&
-        (rule.recipients || []).length > 0
+        ((rule.recipients || []).length > 0 || (rule.recipient_teams || []).length > 0)
     );
 }
 
@@ -1161,9 +1246,14 @@ function messageFor(rule, events) {
 async function sendRule(rule, events) {
     const settings = delivery();
     const kept = secrets();
+    const viaTeams = signins.membersOf(rule.recipient_teams || []);
     const people = db()
         .all('SELECT * FROM alert_recipient WHERE active = 1')
-        .filter(person => (rule.recipients || []).indexOf(person.id) >= 0);
+        .filter(
+            person =>
+                (rule.recipients || []).indexOf(person.id) >= 0 ||
+                (person.username && viaTeams.has(person.username))
+        );
     const message = messageFor(rule, events);
     const results = [];
     const channels = rule.channels || [];
@@ -1291,22 +1381,27 @@ async function checkNow(who) {
 /**
  * The latest alerts for the bell, with which this person has seen.
  *
- * @param {Object} who The person.
+ * @param {Object} c The caller: who and me.
  * @returns {{data: {unseen: number, alerts: Object[]}}} The bell.
  */
-function inbox(who) {
-    const user = String(who.user || '').toLowerCase();
+function inbox(c) {
+    const user = String(c.who.user || '').toLowerCase();
+    const mine = onlyRules(rulesSeenBy(c), 'e.rule_id');
     const alerts = db()
         .all(
             'SELECT e.id, e.rule_name, e.kind, e.severity, e.title, e.body, e.rhino_id, e.link, ' +
                 'e.at, s.at AS seen_at FROM alert_event e LEFT JOIN alert_seen s ' +
-                'ON s.event_id = e.id AND s.username = ? ORDER BY e.id DESC LIMIT ' +
+                'ON s.event_id = e.id AND s.username = ? WHERE ' +
+                mine +
+                ' ORDER BY e.id DESC LIMIT ' +
                 MAX_INBOX,
             user
         )
         .map(plain);
     const unseen = db().get(
-        'SELECT COUNT(*) AS n FROM alert_event e WHERE NOT EXISTS ' +
+        'SELECT COUNT(*) AS n FROM alert_event e WHERE ' +
+            mine +
+            ' AND NOT EXISTS ' +
             '(SELECT 1 FROM alert_seen s WHERE s.event_id = e.id AND s.username = ?)',
         user
     ).n;
@@ -1316,18 +1411,19 @@ function inbox(who) {
 /**
  * Note that a person has seen alerts.
  *
- * @param {Object} who The person.
+ * @param {Object} c The caller: who and me.
  * @param {{ids: (number[]|undefined), all: (boolean|undefined)}} body Which.
  * @returns {{data: {unseen: number}}} What is left unseen.
  */
-function markSeen(who, body) {
-    const user = String(who.user || '').toLowerCase();
+function markSeen(c, body) {
+    const user = String(c.who.user || '').toLowerCase();
     const at = nowText();
     db().tx(() => {
         if (body.all === true) {
             db().run(
                 'INSERT OR IGNORE INTO alert_seen (event_id, username, at) ' +
-                    'SELECT id, ?, ? FROM alert_event',
+                    'SELECT id, ?, ? FROM alert_event WHERE ' +
+                    onlyRules(rulesSeenBy(c), 'rule_id'),
                 user,
                 at
             );
@@ -1342,18 +1438,19 @@ function markSeen(who, body) {
             });
         }
     });
-    return { data: { unseen: inbox(who).data.unseen } };
+    return { data: { unseen: inbox(c).data.unseen } };
 }
 
 /**
  * Alerts made in a period, newest first, for the history.
  *
+ * @param {Object} c The caller: who and me.
  * @param {{from: (string|undefined), to: (string|undefined), severity: (string|undefined)}}
  *     body Filters; days are yyyy-mm-dd in UTC.
  * @returns {{data: Object[]}} The alerts with what was sent.
  */
-function history(body) {
-    const where = [];
+function history(c, body) {
+    const where = [onlyRules(rulesSeenBy(c), 'rule_id')];
     const args = [];
     if (body.from) {
         where.push('at >= ?');

@@ -26,7 +26,7 @@ const zlib = require('zlib');
 const { t } = require('./text.js');
 const { SILENT } = require('./log.js');
 
-const DB_VERSION = '1.4.4';
+const DB_VERSION = '1.4.5';
 const SCHEMA_VERSION = 1;
 /** First bytes of every encrypted file, so a wrong file is recognised before decrypting. */
 const MAGIC = Buffer.from('RHINOMGR01');
@@ -365,6 +365,11 @@ CREATE TABLE alert_rule (
   -- JSON list of weekdays messages go out, 1 Monday to 7 Sunday
   days TEXT NOT NULL DEFAULT '[1,2,3,4,5,6,7]',
   active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  -- who sees the alerts in Rhino Manager: JSON {"teams": [ids], "people": [usernames]};
+  -- nobody chosen means superusers only (superusers always see every alert)
+  audience TEXT NOT NULL DEFAULT '{}',
+  -- teams whose members (with an email or WhatsApp entry) also receive the messages
+  recipient_teams TEXT NOT NULL DEFAULT '[]',
   created_by TEXT,
   created_at TEXT,
   updated_by TEXT,
@@ -378,7 +383,9 @@ CREATE TABLE alert_recipient (
   -- international form, e.g. +26771234567
   whatsapp TEXT,
   active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
-  note TEXT
+  note TEXT,
+  -- the person's EarthRanger username, when they have one, to match team members
+  username TEXT
 );
 -- each alert made, with what was sent
 CREATE TABLE alert_event (
@@ -407,6 +414,47 @@ CREATE TABLE alert_seen (
   username TEXT NOT NULL,
   at TEXT NOT NULL,
   PRIMARY KEY (event_id, username)
+);
+-- every sign-in and refused sign-in (see signins.js)
+CREATE TABLE signin_log (
+  id INTEGER PRIMARY KEY,
+  at TEXT NOT NULL,
+  username TEXT NOT NULL,
+  name TEXT,
+  -- the shared account, when a PIN profile signed in
+  account TEXT,
+  method TEXT,
+  ok INTEGER NOT NULL CHECK (ok IN (0,1)),
+  reason TEXT,
+  address TEXT,
+  device TEXT,
+  ended_at TEXT,
+  -- signout, idle, limit, refused or ended (by a superuser)
+  end_reason TEXT
+);
+-- everyone who has signed in at least once
+CREATE TABLE person (
+  username TEXT PRIMARY KEY COLLATE NOCASE,
+  name TEXT,
+  account TEXT,
+  superuser INTEGER NOT NULL DEFAULT 0,
+  first_at TEXT NOT NULL,
+  last_at TEXT NOT NULL,
+  last_address TEXT,
+  last_device TEXT,
+  signins INTEGER NOT NULL DEFAULT 0
+);
+-- teams of people, for who sees which alerts
+CREATE TABLE team (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  note TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE team_member (
+  team_id INTEGER NOT NULL REFERENCES team(id) ON DELETE CASCADE,
+  username TEXT NOT NULL COLLATE NOCASE,
+  PRIMARY KEY (team_id, username)
 );
 -- ear photos, kept encrypted in the photos folder beside the register (see ears.js)
 CREATE TABLE ear_photo (
@@ -487,6 +535,10 @@ const TABLES = [
     'alert_seen',
     'ear_photo',
     'ear_sketch',
+    'signin_log',
+    'person',
+    'team',
+    'team_member',
     'audit'
 ];
 
@@ -1038,6 +1090,7 @@ function readFile(file, keyFile) {
 
 module.exports = {
     RhinoDB,
+    SCHEMA,
     ageClass,
     ageMonths,
     classStartMonths,

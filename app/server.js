@@ -36,6 +36,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const core = require('./core.js');
+const signins = require('./signins.js');
 const text = require('./text.js');
 const offline = require('./offline.js');
 const { cfg, erFor } = require('./context.js');
@@ -105,7 +106,10 @@ const QUIET_ACTIONS = [
     'er_changes',
     'sync_status',
     'jobs',
+    'db_layout',
     'alerts_inbox',
+    'signins_online',
+    'signins_log',
     'alerts_seen',
     'alerts_history',
     'alerts_config',
@@ -197,6 +201,7 @@ function readSettings() {
  * @returns {{ok: boolean, error: (string|null)}} Whether it opened.
  */
 function openRegister() {
+    signins.setEnder((sid, reason) => endSession(sid, reason));
     text.load(settings.LANGUAGE);
     if (!/^https:\/\//.test(settings.ER_BASE_URL) && !ALLOW_HTTP) {
         return { ok: false, error: text.t('err.erAddressSetting') };
@@ -249,10 +254,11 @@ function getSession(sid) {
     const idle = now - session.last > settings.SESSION_IDLE_MINUTES * 60000;
     const tooLong = now - session.start > settings.SESSION_MAX_HOURS * 3600000;
     if (idle || tooLong) {
-        endSession(sid);
+        endSession(sid, idle ? 'idle' : 'limit');
         return null;
     }
     session.last = now;
+    signins.touched(sid);
     return session;
 }
 
@@ -262,9 +268,10 @@ function getSession(sid) {
  * @param {string} sid The session number.
  * @returns {void}
  */
-function endSession(sid) {
+function endSession(sid, reason) {
     sessions.delete(sid);
     core.forget(sid);
+    signins.ended(sid, reason || 'refused');
 }
 
 /**
@@ -322,9 +329,10 @@ function countWrongPassword(user) {
  * Handle /api/signin.
  *
  * @param {Object} body { username, password }.
+ * @param {Object} meta Where the request came from (requestMeta), for the sign-in log.
  * @returns {Promise<{status: number, body: Object}>} The answer.
  */
-async function signIn(body) {
+async function signIn(body, meta) {
     const user = String(body.username || '')
         .trim()
         .toLowerCase();
@@ -333,6 +341,7 @@ async function signIn(body) {
         return reply(HTTP.BAD_REQUEST, text.t('err.needCredentials'));
     }
     if (isBlocked(user)) {
+        signins.refused(Object.assign({ user, method: 'password', reason: 'blocked' }, meta));
         return reply(
             HTTP.TOO_MANY,
             text.t('err.tooManyTries', { minutes: settings.SIGNIN_BLOCK_MINUTES })
@@ -346,7 +355,7 @@ async function signIn(body) {
         allowHttp: ALLOW_HTTP
     });
     if (outcome.down) {
-        return signInOffline(user, password, outcome.reason);
+        return signInOffline({ user, password }, outcome.reason, meta);
     }
     if (outcome.refused) {
         if (offline.check(user, password)) {
@@ -355,6 +364,9 @@ async function signIn(body) {
             offline.forgetUser(user);
         }
         countWrongPassword(user);
+        signins.refused(
+            Object.assign({ user, method: 'password', reason: 'wrong password' }, meta)
+        );
         log.warn('sign-in refused', user);
         return reply(HTTP.UNAUTHORISED, text.t('err.wrongPassword'));
     }
@@ -371,7 +383,7 @@ async function signIn(body) {
         offline.forgetUser(user);
         return askForPin(user, outcome.token, shared);
     }
-    return openSession({ user, name: user, tok: outcome.token }, password);
+    return openSession({ user, name: user, tok: outcome.token }, password, meta);
 }
 
 /**
@@ -380,13 +392,21 @@ async function signIn(body) {
  * @param {Object} person { user, name, tok } and, on a PIN profile, prof and account.
  * @param {string|null} password The password, to allow viewing while EarthRanger is
  *     unreachable; null for a PIN profile, which never signs in offline.
+ * @param {Object} meta Where the request came from (requestMeta), for the sign-in log.
  * @returns {Promise<{status: number, body: Object}>} The answer.
  */
-async function openSession(person, password) {
+async function openSession(person, password, meta) {
     const sid = newSession(person);
     const me = await core.api('me', {}, Object.assign({ sid }, sessions.get(sid)));
+    const method = person.prof || person.account ? 'pin' : 'password';
     if (!me.body.ok) {
         endSession(sid);
+        signins.refused(
+            Object.assign(
+                { user: person.user, account: person.account, method, reason: me.body.error },
+                meta
+            )
+        );
         log.warn('sign-in refused by rights', { user: person.user, reason: me.body.error });
         return me;
     }
@@ -396,6 +416,19 @@ async function openSession(person, password) {
         return reply(HTTP.FORBIDDEN, text.t('err.profileRefused', { name: person.name }));
     }
     sessions.get(sid).name = me.body.data.name || person.name || person.user;
+    signins.started(
+        sid,
+        Object.assign(
+            {
+                user: person.user,
+                name: sessions.get(sid).name,
+                account: person.account,
+                superuser: me.body.data.superuser === true,
+                method
+            },
+            meta
+        )
+    );
     if (password) {
         offline.remember(person.user, password, me.body.data);
     }
@@ -455,9 +488,10 @@ function samePin(given, right) {
  * Handle /api/signin_pin: the second step for a shared account.
  *
  * @param {Object} body { pending, profile, pin }.
+ * @param {Object} meta Where the request came from (requestMeta), for the sign-in log.
  * @returns {Promise<{status: number, body: Object}>} The answer.
  */
-async function signInWithPin(body) {
+async function signInWithPin(body, meta) {
     const pending = pendingPins.get(String(body.pending || ''));
     if (!pending || Date.now() - pending.at > PENDING_PIN_MS) {
         return reply(HTTP.UNAUTHORISED, text.t('err.pinTooLate'));
@@ -478,6 +512,18 @@ async function signInWithPin(body) {
     }
     if (choice.pin !== null && !samePin(String(body.pin || '').trim(), choice.pin)) {
         countWrongPassword(triesKey);
+        signins.refused(
+            Object.assign(
+                {
+                    user: choice.username || pending.user,
+                    name: choice.name,
+                    account: pending.user,
+                    method: 'pin',
+                    reason: 'wrong PIN'
+                },
+                meta
+            )
+        );
         log.warn('wrong PIN', { account: pending.user, profile: choice.username });
         return reply(HTTP.UNAUTHORISED, text.t('err.wrongPin', { name: choice.name }));
     }
@@ -486,7 +532,8 @@ async function signInWithPin(body) {
     if (!choice.id) {
         return openSession(
             { user: pending.user, name: pending.user, tok: pending.tok, account: pending.user },
-            null
+            null,
+            meta
         );
     }
     return openSession(
@@ -497,7 +544,8 @@ async function signInWithPin(body) {
             prof: choice.id,
             account: pending.user
         },
-        null
+        null,
+        meta
     );
 }
 
@@ -505,20 +553,25 @@ async function signInWithPin(body) {
  * Sign a person in while EarthRanger cannot be reached: to view only, and only when they
  * signed in through EarthRanger recently with this password.
  *
- * @param {string} user Username.
- * @param {string} password The password given.
+ * @param {{user: string, password: string}} login Username and the password given.
  * @param {string} reason Why EarthRanger could not be reached.
+ * @param {Object} meta Where the request came from (requestMeta), for the sign-in log.
  * @returns {Promise<{status: number, body: Object}>} The answer.
  */
-async function signInOffline(user, password, reason) {
+async function signInOffline(login, reason, meta) {
+    const { user, password } = login;
     const known = offline.check(user, password);
     if (!known) {
         countWrongPassword(user);
+        signins.refused(
+            Object.assign({ user, method: 'offline', reason: 'EarthRanger unreachable' }, meta)
+        );
         log.warn('EarthRanger sign-in did not answer', reason);
         return reply(HTTP.BAD_GATEWAY, text.t('err.erNoAnswerOffline', { reason }));
     }
     const sid = newSession({ user, name: known.name, tok: null, offline: true });
     const me = await core.api('me', {}, Object.assign({ sid }, sessions.get(sid)));
+    signins.started(sid, Object.assign({ user, name: known.name, method: 'offline' }, meta));
     log.info('signed in offline, to view only', { user });
     return {
         status: HTTP.OK,
@@ -594,6 +647,22 @@ function readBody(req, maxBytes) {
         });
         req.on('error', reject);
     });
+}
+
+/**
+ * Where a sign-in comes from, for the sign-in log.
+ *
+ * @param {http.IncomingMessage} req The request.
+ * @returns {{from: {socket: string, forwarded: string}, agent: string}} Address and browser.
+ */
+function requestMeta(req) {
+    return {
+        from: {
+            socket: req.socket.remoteAddress || '',
+            forwarded: String(req.headers['x-forwarded-for'] || '')
+        },
+        agent: String(req.headers['user-agent'] || '').slice(0, 300)
+    };
 }
 
 /**
@@ -833,15 +902,15 @@ async function setupRequest(req, route, body) {
  */
 async function handleApi(req, route, body) {
     if (route === '/api/signin') {
-        return signIn(body);
+        return signIn(body, requestMeta(req));
     }
     if (route === '/api/signin_pin') {
-        return signInWithPin(body);
+        return signInWithPin(body, requestMeta(req));
     }
     const who = caller(req, body);
     if (route === '/api/signout') {
         if (who.session) {
-            endSession(who.sid);
+            endSession(who.sid, 'signout');
             log.info('signed out', who.session.user);
         }
         return { status: HTTP.OK, body: { ok: true } };

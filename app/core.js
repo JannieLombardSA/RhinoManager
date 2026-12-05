@@ -55,8 +55,10 @@ const update = require('./update.js');
 const jobs = require('./jobs.js');
 const alerts = require('./alerts.js');
 const ears = require('./ears.js');
+const signins = require('./signins.js');
+const layout = require('./layout.js');
 
-const MANAGER_VERSION = '1.4.4';
+const MANAGER_VERSION = '1.4.5';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
@@ -190,9 +192,10 @@ const READ = {
     manual: (c, body) => ({ data: help.manual(body.name) }),
     sync_status: () => ({ data: sightings.syncStatus() }),
     jobs: () => ({ data: jobs.list() }),
-    alerts_inbox: c => alerts.inbox(c.who),
-    alerts_seen: (c, body) => alerts.markSeen(c.who, body),
-    alerts_history: (c, body) => alerts.history(body),
+    db_layout: () => layout.layout(),
+    alerts_inbox: c => alerts.inbox(c),
+    alerts_seen: (c, body) => alerts.markSeen(c, body),
+    alerts_history: (c, body) => alerts.history(c, body),
     ears: (c, body) => ears.ears(body),
     ear_photo: (c, body) => ears.photoData(body),
     ear_er_pictures: (c, body) => ears.erPictures(body),
@@ -326,7 +329,13 @@ const WRITE = {
     ear_photo_hide: (c, body) => ears.hidePhoto(c.who, body),
     ear_photo_from_er: (c, body) => ears.photoFromEr(c.who, body),
     ear_er_look: (c, body) => ears.lookInEr(c.who, body),
-    ear_sketch_save: (c, body) => ears.saveSketch(c.who, body)
+    ear_sketch_save: (c, body) => ears.saveSketch(c.who, body),
+    signins_online: () => signins.whoIsOnline(),
+    signins_log: (c, body) => signins.history(body),
+    signins_people: () => ({ data: signins.people() }),
+    signins_end: (c, body) => signins.endOne(c.who, body),
+    team_save: (c, body) => signins.saveTeam(c.who, body),
+    team_remove: (c, body) => signins.removeTeam(c.who, body)
 };
 
 /**
@@ -619,6 +628,7 @@ function start(ctx) {
             });
         }
         sightings.onSynced(() => alerts.soon());
+        signins.closeLeftOpen();
         timers.push(setInterval(nightly, NIGHTLY_CHECK_MS));
         timers.push(setTimeout(nightly, FIRST_CHECK_MS));
         timers.push(setInterval(alerts.soon, ALERT_CHECK_MS));
