@@ -2658,9 +2658,11 @@ ul.er-pictures li {
         content: none;
     }
     /* forms open as a full sheet on a phone, with the buttons always in reach */
+    /* block, not flex: a flex item is held to the window's height and longer forms ran out
+       of their panel; as a block the panel grows with the form */
     .modal {
         padding: 0;
-        align-items: stretch;
+        display: block;
     }
     .modal-card {
         max-width: none;
@@ -2680,7 +2682,8 @@ ul.er-pictures li {
     .modal-card > .row.end button {
         flex: 1 1 0;
     }
-    .progress {
+    .modal.progress {
+        display: flex;
         padding: 16px;
         align-items: center;
     }
@@ -2715,4 +2718,162 @@ ul.er-pictures li {
 }
 .period .chips {
     align-self: flex-end;
+}
+
+/* Long text (manuals, release notes) on a solid panel: phone browsers stop drawing a
+   blurred see-through panel past a certain height, which left the lower part of the
+   release notes on the bare background. */
+.card.manual,
+.modal-card,
+#notes .modal-card {
+    background: #f8f6f2;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+@media (max-width: 760px) {
+    /* phones: solid panels everywhere (also lighter work for the phone) */
+    .card,
+    .head,
+    .stat,
+    .tablewrap tr {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+    .card,
+    .head {
+        background: #f3f1ec;
+    }
+    /* the More menu opens below the menu row, over the page, instead of inside the
+       sideways-scrolling row where only a sliver of it showed */
+    .nav-menu {
+        position: fixed;
+        top: 100%;
+        left: auto;
+        right: 10px;
+        width: min(260px, calc(100vw - 20px));
+        max-height: 70vh;
+        overflow: auto;
+    }
+    /* in the menu each page keeps its name; only the row above shows icons alone */
+    .nav-menu a span.label {
+        display: inline;
+    }
+}
+
+/* ---------- the Database page ---------- */
+.db-wrap {
+    padding: 12px;
+}
+.db-scroll {
+    overflow: auto;
+    max-height: 75vh;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-small);
+    background: #fbfaf7;
+}
+.db-diagram {
+    display: block;
+    max-width: none;
+    height: auto;
+}
+.db-group {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    fill: var(--gold-dark);
+}
+.db-box {
+    cursor: pointer;
+}
+.db-box > rect:first-child {
+    fill: #fff;
+    stroke: #cfc6b5;
+    stroke-width: 1.5;
+}
+.db-box .db-head {
+    fill: #f1ead9;
+    stroke: none;
+}
+.db-box.chosen > rect:first-child {
+    stroke: var(--gold);
+    stroke-width: 3;
+}
+.db-box.chosen .db-head {
+    fill: var(--ink);
+}
+.db-box.chosen .db-name,
+.db-box.chosen .db-rows {
+    fill: #fff;
+}
+.db-box.faint {
+    opacity: 0.45;
+}
+.db-box:hover > rect:first-child,
+.db-box:focus > rect:first-child {
+    stroke: var(--gold);
+}
+.db-box:focus {
+    outline: none;
+}
+.db-name {
+    font-size: 13px;
+    font-weight: 700;
+    fill: var(--ink);
+    font-family: var(--mono);
+}
+.db-rows {
+    font-size: 11px;
+    fill: var(--muted);
+    text-anchor: end;
+}
+.db-col,
+.db-more {
+    font-size: 11.5px;
+    fill: var(--ink-soft);
+    font-family: var(--mono);
+}
+.db-more {
+    fill: var(--muted);
+    font-family: var(--font);
+}
+.db-link {
+    fill: none;
+    stroke: #a99f8d;
+    stroke-width: 1.4;
+    opacity: 0.55;
+}
+.db-link.kept {
+    stroke-dasharray: 5 4;
+}
+.db-link.on {
+    stroke: var(--gold-dark);
+    stroke-width: 2.4;
+    opacity: 1;
+}
+.db-arrow {
+    fill: #a99f8d;
+}
+.db-arrow-on {
+    fill: var(--gold-dark);
+}
+.db-help {
+    margin-bottom: 14px;
+}
+.db-help summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.db-help ul {
+    margin: 10px 0 0;
+    padding-left: 20px;
+}
+.db-help li {
+    margin: 4px 0;
+}
+#db-details {
+    margin-top: 16px;
+}
+#db-details h2 {
+    margin: 0;
 }

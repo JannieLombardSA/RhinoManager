@@ -915,6 +915,19 @@
         signedIn: () => Boolean(state.me),
         superuser: () => Boolean(state.me && state.me.superuser)
     });
+    const signinsUi = window.RhinoSignins({
+        api,
+        T,
+        esc,
+        $,
+        $all,
+        banner,
+        form,
+        table,
+        fmtUtc,
+        period: periods
+    });
+    const databaseUi = window.RhinoDatabase({ api, T, esc, $, $all });
     const earsUi = window.RhinoEars({
         api,
         T,
@@ -1014,7 +1027,9 @@
             }
             await alertsUi.page(main, tab);
         },
-        ears: (main, id) => earsUi.page(main, id)
+        ears: (main, id) => earsUi.page(main, id),
+        signins: (main, tab) => signinsUi.page(main, tab),
+        database: (main, name) => databaseUi.page(main, name)
     };
 
     /**

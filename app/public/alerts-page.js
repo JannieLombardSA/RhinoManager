@@ -13,7 +13,7 @@ window.RhinoAlerts = function alertsPage(deps) {
     const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
     const AGE_CLASSES = ['A', 'B', 'C', 'D', 'E', 'F'];
     const SEXES = ['M', 'F', 'U'];
-    const TABS = ['history', 'rules', 'people', 'delivery'];
+    const TABS = ['history', 'rules', 'teams', 'people', 'delivery'];
     const view = { tab: 'history', severity: '' };
     let pollTimer = null;
     let lastUnseen = 0;
@@ -221,6 +221,7 @@ window.RhinoAlerts = function alertsPage(deps) {
         const parts = {
             history: drawHistory,
             rules: drawRules,
+            teams: drawTeams,
             people: drawPeople,
             delivery: drawDelivery
         };
@@ -385,7 +386,8 @@ window.RhinoAlerts = function alertsPage(deps) {
         const people = (rule.recipients || [])
             .map(id => config.recipients.find(r => r.id === id))
             .filter(Boolean)
-            .map(r => r.name);
+            .map(r => r.name)
+            .concat(teamNames(rule.recipient_teams));
         const channels = (rule.channels || ['app']).map(c => T('alerts.channel.' + c)).join(', ');
         const quiet =
             rule.quiet_from && rule.quiet_to
@@ -398,6 +400,38 @@ window.RhinoAlerts = function alertsPage(deps) {
             (people.length ? '<div class="small">' + esc(people.join(', ')) + '</div>' : '') +
             quiet
         );
+    }
+
+    /**
+     * The names of teams.
+     *
+     * @param {number[]} ids Team ids.
+     * @returns {string[]} Names.
+     */
+    function teamNames(ids) {
+        return (ids || [])
+            .map(id => config.teams.find(team => team.id === id))
+            .filter(Boolean)
+            .map(team => team.name);
+    }
+
+    /**
+     * Who sees a rule's alerts, in words.
+     *
+     * @param {Object} rule The rule.
+     * @returns {string} HTML.
+     */
+    function shownHtml(rule) {
+        const audience = rule.audience || {};
+        const names = teamNames(audience.teams).concat(
+            (audience.people || []).map(user => {
+                const person = config.people.find(p => p.username === user);
+                return person ? person.name : user;
+            })
+        );
+        return names.length > 0
+            ? esc(names.join(', '))
+            : '<span class="muted">' + esc(T('alerts.superusersOnly')) + '</span>';
     }
 
     /**
@@ -417,6 +451,7 @@ window.RhinoAlerts = function alertsPage(deps) {
                 '</div>',
             esc(ruleSummary(rule)),
             severityTag(rule.severity),
+            shownHtml(rule),
             sendsHtml(rule),
             '<div class="row nowrap"><button type="button" data-edit="' +
                 rule.id +
@@ -439,6 +474,7 @@ window.RhinoAlerts = function alertsPage(deps) {
                     'alerts.col.rule',
                     'alerts.col.settings',
                     'alerts.col.severity',
+                    'alerts.col.shownTo',
                     'alerts.col.sends',
                     'table.blank'
                 ],
@@ -536,6 +572,9 @@ window.RhinoAlerts = function alertsPage(deps) {
             severity: rule ? rule.severity : defaultSeverity(kind),
             channels: rule ? rule.channels : ['app'],
             recipients: rule ? (rule.recipients || []).map(String) : [],
+            recipient_teams: rule ? (rule.recipient_teams || []).map(String) : [],
+            shown_teams: rule && rule.audience ? (rule.audience.teams || []).map(String) : [],
+            shown_people: rule && rule.audience ? rule.audience.people || [] : [],
             repeat_hours: rule ? rule.repeat_hours : 0,
             quiet_from: rule ? rule.quiet_from : '',
             quiet_to: rule ? rule.quiet_to : '',
@@ -602,6 +641,19 @@ window.RhinoAlerts = function alertsPage(deps) {
                 o: SEVERITIES.map(s => [s, T('alerts.severity.' + s)])
             },
             {
+                k: 'shown_teams',
+                l: 'alerts.field.shownTeams',
+                t: 'checks',
+                help: config.teams.length ? 'alerts.field.shownHelp' : 'alerts.field.noTeams',
+                o: config.teams.map(team => [team.id, team.name])
+            },
+            {
+                k: 'shown_people',
+                l: 'alerts.field.shownPeople',
+                t: 'checks',
+                o: peopleOptions()
+            },
+            {
                 k: 'channels',
                 l: 'alerts.field.channels',
                 t: 'checks',
@@ -621,6 +673,13 @@ window.RhinoAlerts = function alertsPage(deps) {
                     r.id,
                     r.name + (r.active ? '' : ' (' + T('alerts.off') + ')')
                 ])
+            },
+            {
+                k: 'recipient_teams',
+                l: 'alerts.field.recipientTeams',
+                t: 'checks',
+                help: 'alerts.field.recipientTeamsHelp',
+                o: config.teams.map(team => [team.id, team.name])
             },
             {
                 k: 'repeat_hours',
@@ -668,6 +727,11 @@ window.RhinoAlerts = function alertsPage(deps) {
                     severity: v.severity,
                     channels: v.channels,
                     recipients: (v.recipients || []).map(Number),
+                    recipient_teams: (v.recipient_teams || []).map(Number),
+                    audience: {
+                        teams: (v.shown_teams || []).map(Number),
+                        people: v.shown_people || []
+                    },
                     repeat_hours: v.repeat_hours,
                     quiet_from: v.quiet_from || '',
                     quiet_to: v.quiet_to || '',
@@ -717,6 +781,127 @@ window.RhinoAlerts = function alertsPage(deps) {
                 await api('alert_rule_remove', { id: rule.id });
                 config = (await api('alerts_config')).data;
                 drawRules(out);
+            }
+        );
+    }
+
+    /* ---------- teams ---------- */
+
+    /**
+     * Everyone who has signed in, as choices: name, username and whether online.
+     *
+     * @returns {Array<Array>} [username, label] pairs.
+     */
+    function peopleOptions() {
+        return config.people.map(p => [
+            p.username,
+            p.name +
+                (p.name.toLowerCase() === p.username ? '' : ' (' + p.username + ')') +
+                (p.online ? ' ●' : '')
+        ]);
+    }
+
+    /**
+     * The teams.
+     *
+     * @param {Element} out Where to draw.
+     * @returns {void}
+     */
+    function drawTeams(out) {
+        const nameOf = user => {
+            const person = config.people.find(p => p.username === user);
+            return person ? person.name : user;
+        };
+        const rows = config.teams.map(team => [
+            '<strong>' +
+                esc(team.name) +
+                '</strong>' +
+                (team.note ? '<div class="small muted">' + esc(team.note) + '</div>' : ''),
+            team.members.length
+                ? esc(team.members.map(nameOf).join(', '))
+                : '<span class="muted">' + esc(T('alerts.noMembers')) + '</span>',
+            '<div class="row nowrap"><button type="button" data-edit="' +
+                team.id +
+                '">' +
+                esc(T('button.edit')) +
+                '</button><button type="button" class="danger" data-remove="' +
+                team.id +
+                '">' +
+                esc(T('button.remove')) +
+                '</button></div>'
+        ]);
+        out.innerHTML =
+            '<div class="card toolbar"><p class="small muted grow">' +
+            esc(T('alerts.teamsHelp')) +
+            '</p><a class="button-like" href="#/signins/people">' +
+            esc(T('alerts.seeSignins')) +
+            '</a><button type="button" class="primary" id="team-add">' +
+            esc(T('alerts.addTeam')) +
+            '</button></div>' +
+            table(
+                ['alerts.col.team', 'alerts.col.members', 'table.blank'],
+                rows,
+                T('alerts.noTeams')
+            );
+        $('#team-add').addEventListener('click', () => teamForm(null, out));
+        $all('[data-edit]', out).forEach(button => {
+            button.addEventListener('click', () =>
+                teamForm(
+                    config.teams.find(x => String(x.id) === button.dataset.edit),
+                    out
+                )
+            );
+        });
+        $all('[data-remove]', out).forEach(button => {
+            button.addEventListener('click', () => {
+                const team = config.teams.find(x => String(x.id) === button.dataset.remove);
+                form(
+                    {
+                        title: T('alerts.removeTeam', { name: team.name }),
+                        ok: 'button.remove',
+                        fields: [{ t: 'note', text: T('alerts.removeTeamNote') }],
+                        values: {}
+                    },
+                    async () => {
+                        await api('team_remove', { id: team.id });
+                        config = (await api('alerts_config')).data;
+                        drawTeams(out);
+                    }
+                );
+            });
+        });
+    }
+
+    /**
+     * The form for a team.
+     *
+     * @param {Object|null} team The team to change, or null.
+     * @param {Element} out The teams part.
+     * @returns {void}
+     */
+    function teamForm(team, out) {
+        form(
+            {
+                title: T(team ? 'alerts.editTeam' : 'alerts.addTeam'),
+                fields: [
+                    { k: 'name', l: 'alerts.col.team', req: true },
+                    { k: 'note', l: 'alerts.field.note' },
+                    {
+                        k: 'members',
+                        l: 'alerts.col.members',
+                        t: 'checks',
+                        help: 'alerts.field.membersHelp',
+                        o: peopleOptions()
+                    }
+                ],
+                values: team
+                    ? { name: team.name, note: team.note, members: team.members }
+                    : { members: [] }
+            },
+            async v => {
+                await api('team_save', Object.assign({ id: team ? team.id : undefined }, v));
+                config = (await api('alerts_config')).data;
+                drawTeams(out);
             }
         );
     }
@@ -834,6 +1019,13 @@ window.RhinoAlerts = function alertsPage(deps) {
                     { k: 'name', l: 'alerts.col.name', req: true },
                     { k: 'email', l: 'alerts.col.email', t: 'email' },
                     { k: 'whatsapp', l: 'alerts.col.whatsapp', help: 'alerts.field.phoneHelp' },
+                    {
+                        k: 'username',
+                        l: 'alerts.field.username',
+                        t: 'select',
+                        help: 'alerts.field.usernameHelp',
+                        o: [['', T('alerts.field.noUsername')]].concat(peopleOptions())
+                    },
                     { k: 'note', l: 'alerts.field.note' },
                     { k: 'active', l: 'alerts.field.personActive', t: 'check' },
                     { t: 'note', text: T('alerts.consentNote') }
