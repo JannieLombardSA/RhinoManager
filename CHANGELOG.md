@@ -16,7 +16,6 @@ Versions are numbered major.minor.patch. The first number changes when a registe
 - The menu stays on one row: Report quality, Change log, EarthRanger, Settings and Help are under "More".
 - The map is no longer shrunk into a corner by one report with a wrong position when no reserve boundary is loaded.
 - A person who may review but is not a superuser no longer lands on an error after signing in.
-- The README has an Origins section: where the program comes from and the published methods it uses.
 - Versions now go up by 0.0.1 per release.
 
 ## 1.4.0

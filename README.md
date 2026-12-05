@@ -157,17 +157,6 @@ npm test
 - Stage 4: reports (population summary, notch sheet, PDF).
 - Stage 5: setup for other reserves, updates from the release folder, gateway handover.
 
-## Origins
-
-Rhino Manager was written from scratch at Limpopo-Lipadi Wildlife and Wilderness Reserve, Botswana. What a rhino register must hold, and how the work around it runs, comes from Jan Louis Lombard's own years of rhino monitoring and reserve management. No code, screen design, text or table layout was taken from any other program.
-
-The methods it applies are published ones, named here so that anyone can check them:
-
-- Age classes and ear-notch patterns: the WWF Rhino Monitoring Handbook, and Monitoring Botswana Rhino (Kalahari Conservation Society, 2007).
-- Database design: Dawson (2012), Relational Databases: Design and Use; Connolly and Begg, Database Systems: A Practical Approach to Design, Implementation, and Management (6th edition); Sumathi and Esakkirajan, Fundamentals of Relational Database Management Systems.
-
-Rhino Manager is not connected to, derived from, or endorsed by Rouxcel Technology, the Rhino Database program, or any other rhino software. It works with EarthRanger through EarthRanger's public interface and is not an EarthRanger product.
-
 ## Licence
 
 Copyright (C) 2026 Jan Louis Lombard.
