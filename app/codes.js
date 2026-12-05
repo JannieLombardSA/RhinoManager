@@ -3,31 +3,37 @@
  * Rhino Manager: the ID codes field staff pick in EarthRanger.
  *
  * Adults carry their notch number. A calf too small to notch carries its mother's notch, C and
- * its year of birth (a calf of 365 born in 2026 is 365-C-2026). Codes are never reused: once a
+ * its year of birth (a calf of 365 born in 2026 is 365C2026): the ID in the register is the
+ * value in ER, which takes letters, digits and underscores only. Codes are never reused: once a
  * code has belonged to a rhino it stays in the register with the dates it was in use.
  *
  * @module codes
  */
 const { cfg, db } = require('./context.js');
+const { t } = require('./text.js');
 
 const KIND = { NOTCH: 'notch', CALF: 'calf', LEGACY: 'legacy' };
-/** Letters, digits and dashes only, up to 30 characters. */
-const CODE_PATTERN = /^[0-9A-Za-z-]{1,30}$/;
+/** Letters, digits and underscores only, as ER takes them, up to 30 characters. */
+const CODE_PATTERN = /^[0-9A-Za-z_]{1,30}$/;
 /** What ER accepts as the value of a dropdown choice: letters, digits and underscores. */
 const ER_VALUE_PATTERN = /^[0-9A-Za-z_]+$/;
 const ER_VALUE_OTHER = /[^0-9A-Za-z_]/g;
+/** Set when codes changed form, so the next fetch checks every held report again. */
+const RECHECK_KEY = 'recheck_once';
 
 /**
  * The code of a calf too small to notch.
  *
  * @param {string} motherNotch The mother's notch number.
  * @param {string} dob The calf's date of birth, yyyy-mm-dd.
- * @returns {string} e.g. "365-C-2026".
+ * @returns {string} e.g. "365C2026".
  */
 function calfCode(motherNotch, dob) {
-    return String(cfg('CALF_CODE_PATTERN'))
-        .replace('{mother}', motherNotch)
-        .replace('{year}', String(dob).slice(0, 4));
+    return erValue(
+        String(cfg('CALF_CODE_PATTERN'))
+            .replace('{mother}', motherNotch)
+            .replace('{year}', String(dob).slice(0, 4))
+    );
 }
 
 /**
@@ -132,7 +138,53 @@ function codeFree(code) {
 }
 
 /**
- * Give a rhino a code. The caller checks the code is free.
+ * Bring every code in the register to the form ER takes, so that the ID in the register is
+ * the value in ER: 365-C-2026 becomes 365C2026. The rhino, its sightings and every link stay
+ * as they are; only the text of the code and of its ER label changes. A code whose new form
+ * another rhino already has is left alone. Safe to run at every start: a second run finds
+ * nothing to change.
+ *
+ * @returns {{changed: number, left: string[]}} How many codes changed, and those left alone.
+ */
+function toErForm() {
+    const out = { changed: 0, left: [] };
+    const rows = db()
+        .all('SELECT * FROM rhino_code ORDER BY id')
+        .filter(row => row.code !== erValue(row.code));
+    if (rows.length === 0) {
+        return out;
+    }
+    db().tx(() => {
+        rows.forEach(row => {
+            const next = erValue(row.code);
+            if (!next || db().get('SELECT 1 FROM rhino_code WHERE code = ?', next)) {
+                out.left.push(row.code);
+                return;
+            }
+            db().run(
+                'UPDATE rhino_code SET code = ?, er_label = REPLACE(er_label, ?, ?) WHERE id = ?',
+                next,
+                row.code,
+                next,
+                row.id
+            );
+            db().audit({
+                action: 'ID changed',
+                entity: 'rhino',
+                entityId: row.rhino_id,
+                before: { code: row.code },
+                after: { code: next },
+                reason: t('info.idsErForm')
+            });
+            out.changed += 1;
+        });
+        db().setMeta(RECHECK_KEY, '1');
+    });
+    return out;
+}
+
+/**
+ * Give a rhino a code, kept in the form ER takes. The caller checks the code is free.
  *
  * @param {Object} code The code to add.
  * @param {number} code.rhinoId The rhino.
@@ -148,7 +200,7 @@ function addCode(code) {
         'INSERT INTO rhino_code (rhino_id, code, kind, valid_from, er_label, note) ' +
             'VALUES (?, ?, ?, ?, ?, ?)',
         code.rhinoId,
-        code.code,
+        erValue(code.code),
         code.kind,
         code.from || null,
         code.label || null,
@@ -170,6 +222,8 @@ function closeCode(codeId, day) {
 module.exports = {
     KIND,
     CODE_PATTERN,
+    RECHECK_KEY,
+    toErForm,
     calfCode,
     currentCode,
     notchOf,

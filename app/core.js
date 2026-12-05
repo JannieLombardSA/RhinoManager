@@ -50,9 +50,10 @@ const stats = require('./stats.js');
 const importer = require('./import.js');
 const erform = require('./erform.js');
 const quality = require('./quality.js');
+const codes = require('./codes.js');
 const update = require('./update.js');
 
-const MANAGER_VERSION = '1.4.2';
+const MANAGER_VERSION = '1.4.3';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
@@ -572,6 +573,10 @@ function start(ctx) {
         lockFile = takeLock(ctx.dataDir);
         state.db = new RhinoDB({ dataDir: ctx.dataDir, log: ctx.log }).open();
         loadBoundary();
+        const reformed = codes.toErForm();
+        if (reformed.changed > 0 || reformed.left.length > 0) {
+            log().info('IDs brought to the form EarthRanger takes', reformed);
+        }
         timers.push(setInterval(nightly, NIGHTLY_CHECK_MS));
         timers.push(setTimeout(nightly, FIRST_CHECK_MS));
         timers.forEach(timer => timer.unref());

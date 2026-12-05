@@ -16,7 +16,7 @@
 const { cfg, db, erFor, log, state } = require('./context.js');
 const { contains } = require('./boundary.js');
 const { Refuse, need, str, num, oneOf, plain, isMissing } = require('./check.js');
-const { ownerOf, addCode, KIND: CODE_KIND } = require('./codes.js');
+const { ownerOf, addCode, KIND: CODE_KIND, RECHECK_KEY } = require('./codes.js');
 const { nowText } = require('./db.js');
 const { t } = require('./text.js');
 const quality = require('./quality.js');
@@ -748,8 +748,9 @@ async function fetchAndStore(who, full) {
     const wanted = cfg('RHINO_SIGHTING_TYPES');
     const types = (await er.eventTypes()).filter(type => wanted.indexOf(type.value) >= 0);
     // the first fetch after report histories were added reads every report once, so that
-    // each one gets its creator and its faults
-    const everything = full || !db().meta('quality_from');
+    // each one gets its creator and its faults; so does the first fetch after the IDs changed
+    // form, so that held reports that now name a rhino are released
+    const everything = full || !db().meta('quality_from') || db().meta(RECHECK_KEY) === '1';
     const since = everything ? null : db().meta('last_sync_from');
     const started = new Date(Date.now() - OVERLAP_MS).toISOString();
     const out = {
@@ -786,6 +787,7 @@ async function fetchAndStore(who, full) {
         db().setMeta('last_sync', nowText());
         db().setMeta('last_sync_from', started);
         db().setMeta('quality_from', db().meta('quality_from') || started);
+        db().setMeta(RECHECK_KEY, '0');
     });
     return out;
 }

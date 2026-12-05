@@ -26,7 +26,7 @@ const zlib = require('zlib');
 const { t } = require('./text.js');
 const { SILENT } = require('./log.js');
 
-const DB_VERSION = '1.4.2';
+const DB_VERSION = '1.4.3';
 const SCHEMA_VERSION = 1;
 /** First bytes of every encrypted file, so a wrong file is recognised before decrypting. */
 const MAGIC = Buffer.from('RHINOMGR01');
@@ -125,7 +125,7 @@ CREATE TABLE rhino (
 CREATE TABLE rhino_code (
   id INTEGER PRIMARY KEY,
   rhino_id INTEGER NOT NULL REFERENCES rhino(id) ON DELETE CASCADE,
-  -- '237', '237-C-2024', or an old ER value such as '237B'
+  -- '237', '237C2024', or an old ER value such as '237B'
   code TEXT NOT NULL UNIQUE,
   kind TEXT NOT NULL CHECK (kind IN ('notch','calf','legacy')),
   valid_from TEXT,

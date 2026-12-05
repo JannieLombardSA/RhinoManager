@@ -44,8 +44,12 @@ const EDITABLE = {
     OFFLINE_DAYS: value => numberIn(value, 0, 90),
     EMBED_ORIGINS: value => originList(value),
     UPDATE_URL: value => matching(String(value || '').trim(), /^(https:\/\/[^\s]{4,300})?$/),
+    // dashes from a pattern set before 1.4.3 are dropped: ER takes none in a value
     CALF_CODE_PATTERN: value =>
-        matching(value, /^(?=.*\{mother\})(?=.*\{year\})[A-Za-z0-9{}_-]{8,40}$/)
+        matching(
+            String(value || '').replace(/-/g, ''),
+            /^(?=.*\{mother\})(?=.*\{year\})[A-Za-z0-9{}_]{8,40}$/
+        )
 };
 
 /**

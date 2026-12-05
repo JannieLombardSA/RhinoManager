@@ -24,7 +24,7 @@
  */
 const { db, cfg } = require('./context.js');
 const { need, isDate, str } = require('./check.js');
-const { calfCode, ownerOf, notchOf } = require('./codes.js');
+const { calfCode, ownerOf, notchOf, erValue } = require('./codes.js');
 const { readSheets, MAX_ROWS, MAX_HEADING_ROWS } = require('./sheet.js');
 const { nowText, today } = require('./db.js');
 const notch = require('./notch.js');
@@ -970,8 +970,8 @@ function insertRhino(rhino, now) {
 }
 
 /**
- * Write a newly loaded rhino's IDs. Those of a rhino that is gone are closed on the day
- * it went.
+ * Write a newly loaded rhino's IDs, in the form ER takes. Those of a rhino that is gone are
+ * closed on the day it went.
  *
  * @param {Object} rhino From readRow(), with its number.
  * @param {string|null} until Last day the IDs were in use; null while the rhino is here.
@@ -980,10 +980,10 @@ function insertRhino(rhino, now) {
 function insertCodes(rhino, until) {
     rhino.codes.forEach(code => {
         db().run(
-            'INSERT INTO rhino_code (rhino_id, code, kind, valid_from, valid_to, note) ' +
+            'INSERT OR IGNORE INTO rhino_code (rhino_id, code, kind, valid_from, valid_to, note) ' +
                 'VALUES (?, ?, ?, ?, ?, ?)',
             rhino.id,
-            code.code,
+            erValue(code.code),
             code.kind,
             code.kind === 'legacy' ? null : rhino.dob,
             code.kind === 'legacy' ? null : until,

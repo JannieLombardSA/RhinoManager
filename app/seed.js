@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { db } = require('./context.js');
 const { need } = require('./check.js');
+const { toErForm } = require('./codes.js');
 const { storeEvent, rhinosIn, localTime } = require('./sightings.js');
 const { nowText } = require('./db.js');
 
@@ -60,6 +61,8 @@ function importSeed(seed, who, fileName) {
             reason: seed.note || null
         });
     });
+    // a first register written before 1.4.3 holds calf IDs with dashes
+    toErForm();
     return {
         rhinos: seed.rhinos.length,
         sightings: db().get('SELECT COUNT(*) AS n FROM sighting').n,

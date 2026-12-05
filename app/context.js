@@ -25,7 +25,7 @@ const DEFAULTS = {
     /** [south, north, west, east] in degrees; a sighting outside goes to review. null: no check. */
     RESERVE_BOUNDS: null,
     /** Code of a calf too small to notch: {mother} is the mother's notch, {year} the birth year. */
-    CALF_CODE_PATTERN: '{mother}-C-{year}',
+    CALF_CODE_PATTERN: '{mother}C{year}',
     /**
      * The reserve's ear-notch pattern (a key of notch.js PATTERNS, e.g. 'botswana'); a notch
      * number that cannot be cut under it is pointed out. Empty: no check.

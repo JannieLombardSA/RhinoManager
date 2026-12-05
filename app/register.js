@@ -326,7 +326,7 @@ function cleanText(body, out) {
 
 /**
  * Add a rhino. A calf added with its mother and date of birth gets its calf code
- * (mother's notch-C-year) at once; an adult gets the notch sent.
+ * (mother's notch, C, year) at once; an adult gets the notch sent.
  *
  * @param {Object} who The signed-in person.
  * @param {Object} body The rhino's details, plus `notch` for an adult.
