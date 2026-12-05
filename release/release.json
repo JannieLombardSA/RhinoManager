@@ -1,23 +1,14 @@
 {
     "product": "rhino-manager",
-    "version": "1.4.1",
-    "file": "RhinoManager-1.4.1.zip",
-    "size": 1755824,
-    "sha256": "7dbd5a67650e8678fc5cc8cd69a626d8825af7f28a9018a8a70602c927ece312",
+    "version": "1.4.2",
+    "file": "RhinoManager-1.4.2.zip",
+    "size": 1757366,
+    "sha256": "b083ebd793c728c6550ba37b2e6ce9302b7d8202aec4d6097da39fe52afafe6c",
     "notes": [
-        "**EarthRanger page.** The \"ER list\" page is now \"EarthRanger\" and holds everything that touches EarthRanger: the rhino ID list and the sighting form builder, which is no longer under Settings. The page says in plain words what Rhino Manager reads, the two things it can change, and that it always asks first. Each line of the ID list comparison says why it is there.",
-        "Before the ID list is changed, the confirmation names every value that will be added, renamed or switched off. Buttons that change EarthRanger carry the mark \"Changes EarthRanger\". The warning on register changes now says what happens to that rhino's ID.",
-        "New setting: update the rhino ID list in EarthRanger with every register change (as before), or only from the EarthRanger page.",
-        "**To review: old IDs that EarthRanger still knows.** Where held reports record an ID no rhino has, and EarthRanger's ID list names one rhino for it, the page suggests keeping it as that rhino's old ID. The reports are then checked again and released.",
-        "A position of 0, 0 is held as \"no GPS fix\" instead of going into the register.",
-        "A held report that is accepted or linked keeps the condition score it recorded.",
-        "Notching by hand checks the number against the reserve's ear-notch pattern; a number outside it needs \"Outside the notch pattern\" selected.",
-        "**Change log:** each line shows what changed, value by value, before and after; find by person, action or value, and by date.",
-        "**Download any list as CSV** (superusers). Each download is written to the change log.",
-        "The menu stays on one row: Report quality, Change log, EarthRanger, Settings and Help are under \"More\".",
-        "The map is no longer shrunk into a corner by one report with a wrong position when no reserve boundary is loaded.",
-        "A person who may review but is not a superuser no longer lands on an error after signing in.",
-        "Versions now go up by 0.0.1 per release."
+        "**IDs go to EarthRanger in the form it accepts.** EarthRanger only takes letters, numbers and underscores in the value of a dropdown choice, so an ID with hyphens was refused. Rhino Manager now sends the value without them: `133-C-2026` is sent as `133C2026`. The label field staff see is unchanged (`133-C-2026 Mokabe`), and so is the ID in the register. This holds for the rhino ID list and for the sighting form builder.",
+        "A report that comes back from EarthRanger with `133C2026` is matched to the rhino whose ID is `133-C-2026`.",
+        "A new ID is refused when it would read the same in EarthRanger as an ID already in the register.",
+        "A value EarthRanger would refuse is stopped before it is sent, with a message that says why."
     ],
-    "signature": "zYKS93IXCrlWX4EeAPmjCNW2qb7bOoFD+cQDpRQqcXpWd1Az+v0h3LizFdWprxSwVvNOUfOwjm5YSo8zVprECg=="
+    "signature": "BLyZstAFGS4ttVvJCxel2OwxM9+DDQ02eJglyDDT9ElgowAyqMq+SzFDRzLrLLoHB82OIfpPB5eaaIQykeiQDQ=="
 }
