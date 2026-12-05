@@ -328,7 +328,7 @@ function makeRhinos(now, next) {
  * @returns {string} The code.
  */
 function calfCode(rhino) {
-    return rhino.mother.notch + '-C-' + new Date(rhino.born).getUTCFullYear();
+    return rhino.mother.notch + 'C' + new Date(rhino.born).getUTCFullYear();
 }
 
 /**
