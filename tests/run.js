@@ -491,6 +491,21 @@ async function testQuality(people) {
     check('held report shows who created it', review && review.created_by === 'Kim Capturer');
     const noted = await jan('quality_take_up', { er_serial: 999104, note: 'Spoken to Kim' });
     check('fault noted as taken up', noted.j.ok && noted.j.data.taken_up_by, noted.j);
+    await addEvent(sightingReport(999120, { minutes: 900, lat: 0, lon: 0 }));
+    await jan('sync');
+    const zero = (await jan('review')).j.data.find(x => x.er_serial === 999120);
+    check('a position of 0, 0 is held as no GPS fix', zero && /position/.test(zero.kinds), zero);
+    check(
+        'viewer may not note an export',
+        (await sam('export_note', { title: 'x' })).status === 403
+    );
+    await jan('export_note', { title: 'Animals', rows: 12 });
+    const log = (await jan('audit', { limit: 5 })).j.data.lines;
+    check(
+        'a downloaded list is written to the change log',
+        log.some(x => x.action === 'list exported' && /Animals/.test(x.after_json || '')),
+        log.map(x => x.action)
+    );
 }
 
 /**
