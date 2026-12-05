@@ -41,6 +41,8 @@ Rights are asked from EarthRanger again every few minutes, so a change there tak
 - **Start:** double-click **Rhino Manager** (desktop or the program folder). It starts in the background and opens in your browser.
 - **Stop:** double-click **Stop Rhino Manager**.
 - **Sign in** with your EarthRanger name and password. After a while without use you are signed out.
+- **The top of the page.** Your initials (top right) carry a green dot when EarthRanger can be reached and a red one when it cannot. Click them for your name, account and rights, the connection, and **Sign out**. Beside them are the **bell** (alerts, see 11f) and, while work runs in the background, a small progress bar (see 9).
+- **On a phone** the menu shows icons only; slide it sideways for the rest. Tables become a list of cards with each value named, and forms open as a full page with Save and Cancel at the bottom.
 - After signing in, a red band names any part of the EarthRanger connection that does not work. See section 12.
 
 ## 4. First use
@@ -172,9 +174,36 @@ If you set the months between dehornings and the class from which rhinos are deh
 
 Horn records are sensitive. They are in the encrypted register like everything else, and are seen only by people who may view rhino records in EarthRanger.
 
+**Ear drawings to check** lists the rhinos whose ear drawing needs a look: it no longer adds up to the notch number, a newer ear photo waits to be compared with it, or there is a photo but no drawing yet. Click a name to open its Ears page.
+
+## 8b. Ears: photos and the ear drawing
+
+Each rhino's page has an **Ears** card with its latest ear drawing and whether it still fits. **Open ears** opens the Ears page: the photos on the left, the drawing on the right (one under the other on a phone).
+
+**The drawing** shows both ears as seen from behind the rhino. Notches are V-shaped cuts in the edge, holes are circles inside the ear, and tears are red zigzags. Each notch and hole carries its value; tears count for nothing. Under the drawing it says what the marks add up to, and whether that is the notch number.
+
+Until a drawing is saved, Rhino Manager makes one from the notch number and the reserve's ear-notch pattern (Settings): the fewest positions whose values add up to the number, placed in the pattern's order along each ear's edge, with the hundreds as holes. This is a starting point, not the reserve's exact positions: move each mark to where the photo shows it. With no pattern chosen under Settings, start from an empty drawing.
+
+To correct the drawing (superusers):
+
+1. Choose **Add a notch**, **Add a hole** or **Add a tear** and click on the ear: on the edge for a notch or tear, inside for a hole.
+2. Click a mark to select it (it turns gold). Give it its value, or **Remove this mark**. With **Select or move**, click elsewhere on the ears to move the selected mark there.
+3. **Start again from the notch number** throws the changes away.
+4. **Save as a new version**: say which photo it was drawn from and what changed or was checked. To confirm that the drawing still matches a new photo, save it again unchanged; that clears the "new photo to compare" flag.
+
+Every saved version is kept and shown under **Earlier versions**, with who drew it, when, and the notch number at the time. A version is never changed afterwards.
+
+**Photos.** **Add a photo** takes a JPEG, PNG or WebP photo of up to 15 MB from the PC or the phone (on a phone this can open the camera). Give the date it was taken and which ear it shows. **From EarthRanger** lists the pictures attached to the rhino's recent reports: **Look** shows one, **Keep as ear photo** keeps it. Nothing in EarthRanger is changed. If a picture you expect is not listed, **Look in EarthRanger again** reads the rhino's recent reports once more; it runs in the background.
+
+Before a photo is kept, its hidden information is removed: the position where it was taken, the phone, the time and any comments. The picture itself is not changed. Each photo is kept encrypted in the folder `data\photos` beside the register, with a checksum checked every time it is shown, and is copied into the backup folder (in `photos`) with every backup. Use **Zoom** and **Turn** to look closely. A photo is never removed: **Hide this photo** hides one taken by mistake, with a reason, and it can be shown again.
+
+Rhino Manager does not read notches from a photo by itself. The person who reviews compares the photo with the drawing and corrects the drawing.
+
 ## 9. Sightings
 
-Sightings come only from EarthRanger. They are fetched by themselves while someone is signed in, and at once with **Fetch new sightings**. The pop-up shows the step and the percentage; it can be closed while the work carries on.
+Sightings come only from EarthRanger. They are fetched by themselves while someone is signed in, and at once with **Fetch new sightings**. Choose a rhino and a period (see *Periods* below); the page opens on the last 90 days.
+
+**Work in the background.** The progress window shows the step and the percentage. Close it, or press **Work on; show progress in the bar**, and carry on with anything else: the work runs on in Rhino Manager, even if you go to another page or reload it. A small bar at the top of the page shows what runs and how far it is; click it to open the progress window again. When the work ends, a message says how it went, and the page that started it is drawn again only if you are still on it. On a phone the bar sits at the bottom of the screen.
 
 A sighting enters the register only when the whole report passes every check. Otherwise it is held under **To review**.
 
@@ -263,6 +292,10 @@ Limits to know:
 - The first fetch after updating to 1.3.0 reads every report once to fill this page. Until then the page says how many reports have no creator yet.
 - Reports made before EarthRanger kept a history have no creator.
 
+## Periods
+
+Every page that filters by date has the same period filter: **Last 7 days**, **Last 30 days**, **Last 90 days**, **Last 12 months**, **This year** and **All time**, or your own **From** and **To** dates with **Show**. Days are reserve days. Each page remembers its choice until the browser tab is closed. The pages are Sightings, Map, Statistics, Report quality, Change log and Alerts.
+
 ## 11. Map
 
 Choose what to show, the rhinos (none chosen means all together) and the period, then **Draw**. **Save picture** saves the map as an image.
@@ -281,7 +314,7 @@ The methods and their references are stated under each result and in the README.
 
 ## 11a. Statistics
 
-What was recorded in a period. Choose **Last 30 days**, **Last 90 days**, **Last 12 months**, **This year** or **All time**, or give your own dates.
+What was recorded in a period (see *Periods*).
 
 - **The figures at the top:** how many of the living rhinos were seen, reports accepted, rhino sightings in them, people who recorded, and reports held for review with their share of all reports.
 - **In short:** the period in a few sentences: how many rhinos were seen, which were not, who recorded the most, and the most common reason reports are held.
@@ -355,6 +388,54 @@ On the form, the observer is EarthRanger's own Reported by, and the time and pos
 
 **More > Change log** lists every change to the register, newest first: when, who, what, which record and the reason. **What changed** opens the values of that change, each as before and after. Type in the box to find a person, an action or a value, and set the dates to narrow the period. The line at the top says whether the log checks out: lines can be added, never altered or removed.
 
+## 11f. Alerts
+
+The **bell** at the top of every page shows the latest alerts; the number on it is how many you have not seen (red when one of them is critical). Click an alert to go to the rhino or page it is about, or **Mark all as seen**. **All alerts** (or **More > Alerts**) lists every alert in a period, with what was sent and to whom. Everyone who may view rhino records sees the alerts. Each person's "seen" is their own.
+
+Superusers set the alerts up on three more tabs.
+
+**Rules.** **Add a rule**, choose what it watches, then its settings:
+
+| Watches | Alerts when |
+|---|---|
+| Rhino not seen | a living rhino (not in care) has not been seen for the days given |
+| Rhino seen again after a gap | a rhino is seen after not being seen for the days given |
+| Death recorded | a death or presumed death is recorded |
+| Rhino removed | a rhino is recorded as removed |
+| New calf added | a calf is added to the register |
+| Poor body condition | a sighting records a rhino at or below the condition given |
+| Report held for review | a new report is held, optionally only for some kinds of fault (for example position outside) |
+| Too many reports to review | the reports waiting reach the number given |
+| Due for notching, due for dehorning | a rhino becomes due (Settings decide when) |
+| Ear drawing needs a look | a drawing no longer fits, or a newer photo waits |
+| No sightings fetched | no fetch worked for the hours given |
+| No recent backup | no backup was written for the days given |
+| Change log does not check out | the register file was changed outside Rhino Manager |
+
+Rules about rhinos can be limited to chosen rhinos, sexes or age classes; leave them all unselected for every rhino. Each rule also has:
+
+- **Severity**: information, warning or critical.
+- **Send by** and **Send to**: the bell always; email and WhatsApp to the people chosen.
+- **Alert again after (hours)**: 0 alerts a finding once only; 24 repeats it daily while it lasts.
+- **Quiet hours** and **Days messages go out**: in quiet hours, and on days not selected, email and WhatsApp wait; the bell shows the alert at once. **Critical alerts go out in quiet hours as well** lets critical ones through.
+- **The rule is on**: switch a rule off without removing it.
+
+Rules are checked after every fetch of sightings, after every change to the register, and every ten minutes. **Check the rules now** checks them at once. A rule finds at most 60 new things at a time. Several new findings of one rule go out as one message.
+
+**People.** The people who receive alerts by email and WhatsApp, with their email address and WhatsApp number (with the country code, for example +267 71 234 567). They need no EarthRanger account. **Test email** and **Test WhatsApp** send them a test message. Add only people who work with the rhinos and agreed to receive alerts, and remove them when they leave.
+
+**Email and WhatsApp.** How messages go out:
+
+- **Email through a mail server (SMTP):** the server, port, encryption (STARTTLS on 587 or TLS on 465), user name, password and sender address. For Gmail use an app password. Microsoft 365 switches this kind of sign-in off by default from the end of December 2026, so for a Microsoft 365 mailbox use the next choice.
+- **Email through Microsoft 365:** an app registered in the reserve's Microsoft 365 (Entra ID) with the *Mail.Send* application permission, given by an administrator; the tenant, the app's client ID and secret, and the mailbox it sends from. Ask the administrator to limit the app to that mailbox.
+- **WhatsApp:** a WhatsApp Business account in Meta's developer pages with its own phone number, its *phone number ID*, a permanent access token, and an approved utility message template with one variable (`{{1}}`) that carries the alert. Plain text messages reach only people who wrote to that number in the last 24 hours, so use the template. Meta may charge per template message, and each person must agree to receive messages from that number.
+
+Passwords, secrets and tokens are kept in the encrypted register. Once saved they are never shown again: leave the field empty to keep them, or **Remove the passwords and tokens**. Every change here, and every test message, is in the change log; the secrets never are.
+
+**What a message holds.** The reserve, the rule and each new finding (for example "Mokabe (133C2026) not seen for 14 days or more: last seen 2 Dec 2026"). Messages never hold positions. **Name places in messages** adds the place written in the report; leave it off unless everyone receiving alerts may know where rhinos are. Give **Address of Rhino Manager for the team** to put a link in each message. Phones get lost: tell people not to forward rhino alerts.
+
+Fetches, and so alerts about sightings, happen while someone uses Rhino Manager (or the Rhino page of the Ops Dashboard). Alerts about the register (deaths, backups, the change log) are checked every ten minutes regardless.
+
 ## 12. Settings (superusers)
 
 - **Reserve:** name, hours ahead of UTC, language.
@@ -372,7 +453,7 @@ Changes apply at once and are logged.
 
 ## 13. Backups and the key
 
-- Every night an encrypted copy of the register is written to the backup folder.
+- Every night an encrypted copy of the register is written to the backup folder, and the ear photos are copied into its `photos` folder (each photo once; photos never change).
 - The register and every backup open only with the **register key**, shown once at setup. Keep it on paper or a USB stick in a safe, never in the backup folder. Without it the register cannot be recovered by anyone.
 - To put a backup back, see the programmer's manual, section "Commands".
 
@@ -394,6 +475,8 @@ The folder `demo` holds an invented register (`demo-register.json`) and an inven
 
 | What you see | What to do |
 |---|---|
+| An ear photo is "damaged or changed" or "missing" | Copy the file of the same name from the backup folder's `photos` folder into `data\photos` |
+| Alerts by email or WhatsApp do not arrive | Alerts > People > Test email or Test WhatsApp; the message shown says what the mail server, Microsoft 365 or WhatsApp answered. Check the history for "waiting for the quiet hours to end" |
 | The page does not open | Start Rhino Manager again. If it still fails, run `app\run-with-window.cmd` to see its messages |
 | "Could not reach EarthRanger" with a reason | Check the internet connection; then Settings > Test the EarthRanger connection |
 | "That PIN is not right" | Use your own EarthRanger PIN, the one you use in EarthRanger itself. After five wrong tries wait 15 minutes |

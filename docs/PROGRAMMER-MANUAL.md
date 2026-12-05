@@ -48,8 +48,12 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 | `app/launch.js` | Start in the background, stop, restart, open the browser |
 | `app/cli.js` | Commands with Rhino Manager stopped |
 | `app/seed.js` | Loading a first register |
+| `app/jobs.js` | Background work: started once per kind, followed by the pages with the `jobs` action |
+| `app/alerts.js`, `app/public/alerts-page.js` | Alert rules, people and delivery settings; finding, sending, the bell and the history |
+| `app/deliver.js` | Sending: SMTP (STARTTLS or TLS), Microsoft 365 (Graph `sendMail`) and the WhatsApp Business Cloud API |
+| `app/ears.js`, `app/public/ears-page.js` | Ear photos (cleaned, encrypted files in `data/photos`) and versioned ear drawings |
 | `app/check.js`, `app/text.js`, `app/log.js` | Input checks, words, log |
-| `app/public/` | The pages: `app.js` (most pages), `map-page.js`, `help-page.js`, `boundary-view.js`, `setup.js` |
+| `app/public/` | The pages: `app.js` (most pages, forms, the progress window and the background-work bar), `period-filter.js` (the period filter every page with dates uses), `map-page.js`, `help-page.js`, `boundary-view.js`, `setup.js` |
 | `tools/` | Checks and release tools |
 | `tests/` | `run.js` against a pretend EarthRanger (`fake-er.js`) |
 | `demo/` | Invented register and boundary |
@@ -59,6 +63,7 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 - `data/rhino.db`: the SQLite database serialised, compressed and encrypted with AES-256-GCM. The key is `data/rhino.key`.
 - Writes are atomic (written beside, then renamed).
 - The change log is append-only and hash-chained: each line carries the hash of the one before, and `verifyChain()` shows any line altered afterwards.
+- Ear photos are files in `data/photos/` (`<random>.rmp`: `RHINOPHO01`, IV, tag, then the picture encrypted with the same key). The register holds each photo's SHA-256, checked on every read. Photos are copied into the backup folder's `photos` folder once each.
 - `data/settings.json`, `data/boundary.json`, `data/logs/` and `data/update/` sit beside it. Nothing in `data/` belongs in the repository or in a release.
 
 ## 4. Actions
@@ -97,9 +102,21 @@ The ID in `rhino_code.code` is exactly the value of EarthRanger's dropdown: lett
 
 `offline.js` keeps a salted scrypt hash of each person's password inside the encrypted register. While EarthRanger cannot be reached, a matching sign-in younger than `OFFLINE_DAYS` gets view-only rights; nothing can be changed.
 
+### Background work
+
+`jobs.start({ kind, label, work })` runs one job per kind; a second start of the same kind returns the running one. `work(report)` reports progress with `report(percent, step)`. The pages read `jobs` (every 1.2 s while something runs, every 20 s otherwise), draw the bar, and tell whoever waits for a kind (`waitForJob`) when it ends. A page is drawn again after background work only when the person is still on it with no form open (`refreshWhenDone`). Long storing gives way to requests with `jobs.breathe()` between batches.
+
+### Alerts
+
+`alerts.check()` runs each active rule's `findings()`. A finding has a `key`; it becomes an `alert_event` unless the same rule made one with the same key less than `repeat_hours` ago. Events of rules that send by email or WhatsApp are `pending` until `sendPending()` sends them, one message per rule, outside quiet hours. A new kind of rule needs: an entry in `KINDS`, a case in `findings()`, its words (`alert.kind.`, `ui.alerts.kind.`, `ui.alerts.kindHelp.`) and its name in `ALERT_KINDS` in `tools/check-text.js`. Messages never carry coordinates. Secrets are meta keys `alert_secret.*`, never returned by any action and never written to the change log.
+
+### Ears
+
+`ears.cleanPicture()` checks the type by its first bytes and removes hidden data without decoding the picture: JPEG APP1 to APP15 and comments, PNG text, time and EXIF chunks, WebP EXIF and XMP. The EXIF orientation is read first and kept in the register, so the page can turn the photo. `marksFromNumber()` draws a number under a pattern: the pattern's values split in half (left ear, then right), values of 100 and up as holes. `ear_sketch` rows are never updated (a trigger stops it); each save is a new version.
+
 ### Known design limits
 
-The whole register is rewritten on every save, so large binary data (photos) belongs in files beside it, not in the database. A rhino's status is stored and also implied by its mortality or removal record. Removing or renaming a column needs a conversion step; adding one does not, because tables are restored by column name.
+The whole register is rewritten on every save, so large binary data (photos) is kept in files beside it, not in the database. A rhino's status is stored and also implied by its mortality or removal record. Removing or renaming a column needs a conversion step; adding one does not, because tables are restored by column name.
 
 ## 6. Language
 
