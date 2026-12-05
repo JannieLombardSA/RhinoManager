@@ -2,6 +2,14 @@
 
 Versions are numbered major.minor.patch. The first number changes when a register must be converted or the way of working changes; the second when features are added; the third for fixes.
 
+## 1.4.3
+
+- **The ID in the register is now the value in EarthRanger.** A calf's ID is written without separators: `133C2026`, not `133-C-2026`. New calves get their ID in this form, and an ID typed by hand may hold letters, numbers and underscores only.
+- **Existing registers are converted by themselves** the first time 1.4.3 starts. Every ID with a separator is rewritten (`365-C-2026` becomes `365C2026`), with its EarthRanger label. Nothing else changes: each rhino, its sightings and every link made on the To review page stay as they were. Each change is in the change log. An ID whose new form another rhino already has is left alone and named in the program log.
+- After the conversion, the next fetch reads every report once more, so that held reports that now name a rhino are released.
+- An ID written the old way (`133-C-2026`) is still found by the search and still matched when a report or spreadsheet carries it.
+- The calf ID pattern in Settings no longer takes dashes; the standard pattern is `{mother}C{year}`.
+
 ## 1.4.2
 
 - **IDs go to EarthRanger in the form it accepts.** EarthRanger only takes letters, numbers and underscores in the value of a dropdown choice, so an ID with hyphens was refused. Rhino Manager now sends the value without them: `133-C-2026` is sent as `133C2026`. The label field staff see is unchanged (`133-C-2026 Mokabe`), and so is the ID in the register. This holds for the rhino ID list and for the sighting form builder.
