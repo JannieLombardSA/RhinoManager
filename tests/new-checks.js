@@ -201,7 +201,8 @@ async function testAlerts(people, check, env) {
             params: { days: 1 },
             severity: 'warning',
             channels: ['app', 'email', 'whatsapp'],
-            recipients: [person.id]
+            recipients: [person.id],
+            audience: { people: ['sam'] }
         });
         check('a rule is added', res.j.ok && res.j.data.kind === 'not_seen', res.j);
         const rule = res.j.data;
@@ -255,6 +256,7 @@ async function testAlerts(people, check, env) {
             kind: 'not_seen',
             name: rule.name,
             params: { days: 1 },
+            audience: { people: ['sam'] },
             channels: ['app', 'email'],
             recipients: [person.id],
             repeat_hours: 0,
@@ -278,6 +280,7 @@ async function testAlerts(people, check, env) {
             res.j.ok && smtp.messages.length === before + 1,
             { check: res.j, mails: smtp.messages.length - before }
         );
+        await testAudience(people, check, env);
         res = await people.jan('alert_rule_remove', { id: rule.id });
         check(
             'a rule is removed; its alerts stay',
@@ -300,6 +303,98 @@ async function testAlerts(people, check, env) {
     } finally {
         smtp.close();
     }
+}
+
+/**
+ * Teams, who sees which alerts, and the sign-in log.
+ *
+ * @param {Object} people Callers.
+ * @param {Function} check Records a check.
+ * @param {Object} env signInAs, post.
+ * @returns {Promise<void>} Done.
+ */
+async function testAudience(people, check, env) {
+    await env.post('/api/signin', { username: 'sam', password: 'wrong' });
+    const log = (await people.jan('signins_log', {})).j.data;
+    check(
+        'the sign-in log has the sign-ins and the refused one, with the device',
+        log.some(l => l.username === 'jan' && l.ok === 1 && l.device) &&
+            log.some(l => l.username === 'sam' && l.ok === 0 && l.reason === 'wrong password'),
+        log.slice(0, 3)
+    );
+    check(
+        'a viewer may not read the sign-in log',
+        (await people.sam('signins_log', {})).status === 403
+    );
+    const online = (await people.jan('signins_online')).j.data;
+    check(
+        'who is online now, without their session numbers',
+        online.some(s => s.username === 'sam') && !JSON.stringify(online).includes('"sid"'),
+        online
+    );
+    const everyone = (await people.jan('signins_people')).j.data;
+    check(
+        'everyone who signed in is listed',
+        ['jan', 'sam'].every(u => everyone.some(p => p.username === u))
+    );
+    let res = await people.jan('team_save', { name: 'Ecology', members: ['sam', 'nobody-here'] });
+    check(
+        'a team is made from people who signed in',
+        res.j.ok && res.j.data.members.join() === 'sam',
+        res.j
+    );
+    const team = res.j.data;
+    res = await people.jan('team_save', { name: 'ecology' });
+    check('two teams cannot have one name', !res.j.ok);
+    // a rule for the Ops Room only: the ecology team does not see it
+    await people.jan('team_save', { name: 'Ops Room', members: ['ops'] });
+    const teams = (await people.jan('alerts_config')).j.data.teams;
+    const opsTeam = teams.find(x => x.name === 'Ops Room');
+    res = await people.jan('alert_rule_save', {
+        kind: 'review_backlog',
+        name: 'Backlog for the Ops Room',
+        params: { count: 1 },
+        audience: { teams: [opsTeam.id] }
+    });
+    const opsRule = res.j.data;
+    res = await people.jan('alert_rule_save', {
+        kind: 'dehorn_due',
+        name: 'Dehorning, ecology',
+        params: { months: 0 },
+        audience: { teams: [team.id] }
+    });
+    await people.jan('alert_check');
+    const samSees = (await people.sam('alerts_history', {})).j.data;
+    check(
+        'a team member sees only the alerts of rules shown to their team',
+        samSees.every(a => a.rule_name !== 'Backlog for the Ops Room') &&
+            samSees.some(a => a.rule_name === 'Dehorning, ecology'),
+        samSees.map(a => a.rule_name).slice(0, 5)
+    );
+    const janSees = (await people.jan('alerts_history', {})).j.data;
+    check(
+        'a superuser sees every alert',
+        janSees.some(a => a.rule_name === 'Backlog for the Ops Room') &&
+            janSees.some(a => a.rule_name === 'Not seen in 1 day')
+    );
+    check(
+        'the bell counts only what the person may see',
+        (await people.sam('alerts_inbox')).j.data.alerts.every(
+            a => a.rule_name !== 'Backlog for the Ops Room'
+        )
+    );
+    await people.jan('alert_rule_remove', { id: opsRule.id });
+    // a superuser ends another person's session
+    const extra = await env.signInAs('sam');
+    const ref = (await people.jan('signins_online')).j.data.find(s => s.username === 'sam').ref;
+    res = await people.jan('signins_end', { ref });
+    const after = await extra('alerts_inbox');
+    const samNow = await people.sam('alerts_inbox');
+    check(
+        'a superuser can end a session; that person must sign in again',
+        res.j.ok && (after.status === 401 || samNow.status === 401),
+        { end: res.j, after: after.status }
+    );
 }
 
 /**

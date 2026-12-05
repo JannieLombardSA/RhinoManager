@@ -1796,7 +1796,8 @@ async function main(seedFile) {
         await testBoundary(people);
         await testSearch(people);
         await newChecks.testJobs(people, check);
-        await newChecks.testAlerts(people, check, { erUrl: ER_URL });
+        await newChecks.testAlerts(people, check, { erUrl: ER_URL, signInAs, post });
+        people.sam = await signInAs('sam');
         await newChecks.testEars(people, check, { dataDir: DATA, addEvent });
         const reserveChecks = path.join(__dirname, 'reserve-checks.js');
         if (seedFile && fs.existsSync(reserveChecks)) {
