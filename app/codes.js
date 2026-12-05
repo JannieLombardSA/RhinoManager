@@ -13,6 +13,9 @@ const { cfg, db } = require('./context.js');
 const KIND = { NOTCH: 'notch', CALF: 'calf', LEGACY: 'legacy' };
 /** Letters, digits and dashes only, up to 30 characters. */
 const CODE_PATTERN = /^[0-9A-Za-z-]{1,30}$/;
+/** What ER accepts as the value of a dropdown choice: letters, digits and underscores. */
+const ER_VALUE_PATTERN = /^[0-9A-Za-z_]+$/;
+const ER_VALUE_OTHER = /[^0-9A-Za-z_]/g;
 
 /**
  * The code of a calf too small to notch.
@@ -68,27 +71,64 @@ function erLabel(code, name) {
 }
 
 /**
- * The rhino a code belongs to, if any.
+ * A code as ER accepts it for the value of a dropdown choice: ER takes letters, digits and
+ * underscores only, so 365-C-2026 goes to ER as 365C2026. The label keeps the code as written.
  *
  * @param {string} code The code.
- * @returns {Object|null} The rhino row.
+ * @returns {string} e.g. "365C2026".
  */
-function ownerOf(code) {
-    const row = db().get(
-        'SELECT r.* FROM rhino_code c JOIN rhino r ON r.id = c.rhino_id WHERE c.code = ?',
-        code
-    );
-    return row || null;
+function erValue(code) {
+    return String(code).replace(ER_VALUE_OTHER, '');
 }
 
 /**
- * True when no rhino has ever had this code.
+ * True when ER would accept the text as the value of a choice.
+ *
+ * @param {string} value The value.
+ * @returns {boolean} True when it holds letters, digits and underscores only.
+ */
+function isErValue(value) {
+    return ER_VALUE_PATTERN.test(String(value));
+}
+
+/**
+ * The code row a code or its ER value belongs to: the code as written first, then the code
+ * whose ER value is the same, which is how a report from ER names a calf.
+ *
+ * @param {string} code The code or ER value.
+ * @returns {Object|null} The rhino_code row.
+ */
+function codeRow(code) {
+    const exact = db().get('SELECT * FROM rhino_code WHERE code = ?', code);
+    if (exact) {
+        return exact;
+    }
+    const wanted = erValue(code);
+    const same = db()
+        .all('SELECT * FROM rhino_code')
+        .filter(row => erValue(row.code) === wanted);
+    return same.length > 0 ? same[0] : null;
+}
+
+/**
+ * The rhino a code belongs to, if any.
+ *
+ * @param {string} code The code, or the value ER holds for it.
+ * @returns {Object|null} The rhino row.
+ */
+function ownerOf(code) {
+    const row = codeRow(code);
+    return row ? db().get('SELECT * FROM rhino WHERE id = ?', row.rhino_id) || null : null;
+}
+
+/**
+ * True when no rhino has ever had this code, or one that reads the same in ER.
  *
  * @param {string} code The code.
  * @returns {boolean} True when free.
  */
 function codeFree(code) {
-    return !db().get('SELECT 1 FROM rhino_code WHERE code = ?', code);
+    return !codeRow(code);
 }
 
 /**
@@ -134,6 +174,8 @@ module.exports = {
     currentCode,
     notchOf,
     erLabel,
+    erValue,
+    isErValue,
     ownerOf,
     codeFree,
     addCode,

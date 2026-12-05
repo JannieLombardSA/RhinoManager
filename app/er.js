@@ -10,6 +10,9 @@
  */
 const { t } = require('./text.js');
 
+/** What ER accepts as the value of a dropdown choice. */
+const ER_VALUE_PATTERN = /^[0-9A-Za-z_]+$/;
+
 const TIMEOUT_MS = 60000;
 const SIGNIN_TIMEOUT_MS = 30000;
 /** HTTP answers that mean EarthRanger turned the username and password down. */
@@ -335,12 +338,16 @@ class ER {
     }
 
     /**
-     * Add a value to an ER dropdown.
+     * Add a value to an ER dropdown. ER refuses a value that holds anything but letters,
+     * digits and underscores, so such a value is stopped here with a clear message.
      *
      * @param {{field: string, value: string, display: string}} choice The new value.
      * @returns {Promise<Object>} The new choice.
      */
     addChoice(choice) {
+        if (!ER_VALUE_PATTERN.test(String(choice.value))) {
+            return Promise.reject(new Error(t('err.erValue', { value: choice.value })));
+        }
         return this.post('/api/v1.0/choices/', {
             model: 'activity.event',
             field: choice.field,

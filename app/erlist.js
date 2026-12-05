@@ -18,7 +18,7 @@
 const crypto = require('crypto');
 const { cfg, db, erFor } = require('./context.js');
 const { need } = require('./check.js');
-const { erLabel } = require('./codes.js');
+const { erLabel, erValue } = require('./codes.js');
 const { nowText } = require('./db.js');
 const { t } = require('./text.js');
 
@@ -142,9 +142,10 @@ function failOp(failure) {
  */
 async function applyOne(job) {
     const op = job.op;
-    const have = job.existing.find(choice => choice.value === op.code);
+    const value = erValue(op.code);
+    const have = job.existing.find(choice => choice.value === value);
     if (op.op === OP.ADD && !have) {
-        await job.er.addChoice({ field: job.field, value: op.code, display: op.label });
+        await job.er.addChoice({ field: job.field, value, display: op.label });
     } else if (op.op === OP.ADD && (!have.is_active || have.display !== op.label)) {
         await job.er.setChoice(have.id, { is_active: true, display: op.label });
     } else if (op.op === OP.OFF && have && have.is_active) {
@@ -182,7 +183,10 @@ function wantedList() {
             "WHERE c.kind IN ('notch','calf') AND c.valid_to IS NULL AND r.status = 'alive' " +
             'ORDER BY r.name'
     );
-    const wanted = rows.map(row => ({ value: row.code, display: erLabel(row.code, row.name) }));
+    const wanted = rows.map(row => ({
+        value: erValue(row.code),
+        display: erLabel(row.code, row.name)
+    }));
     wanted.push({ value: UNIDENTIFIED, display: t('label.unidentified') });
     return wanted;
 }

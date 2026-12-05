@@ -21,6 +21,7 @@
 const { cfg, erFor, db } = require('./context.js');
 const { need, str, bool } = require('./check.js');
 const text = require('./text.js');
+const { erValue } = require('./codes.js');
 
 const FORM_VALUE = 'rm_rhino_sighting';
 const SCHEMA_DIALECT = 'https://json-schema.org/draft/2020-12/schema';
@@ -208,7 +209,7 @@ function choicesShown() {
             'SELECT c.code, r.name FROM rhino_code c JOIN rhino r ON r.id = c.rhino_id ' +
                 "WHERE c.valid_to IS NULL AND r.status = 'alive' ORDER BY c.code"
         )
-        .map(row => ({ value: row.code, display: row.code + ' ' + row.name }));
+        .map(row => ({ value: erValue(row.code), display: row.code + ' ' + row.name }));
     return lists;
 }
 
