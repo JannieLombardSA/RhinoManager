@@ -2,6 +2,23 @@
 
 Versions are numbered major.minor.patch. The first number changes when a register must be converted or the way of working changes; the second when features are added; the third for fixes.
 
+## 1.4.1
+
+- **EarthRanger page.** The "ER list" page is now "EarthRanger" and holds everything that touches EarthRanger: the rhino ID list and the sighting form builder, which is no longer under Settings. The page says in plain words what Rhino Manager reads, the two things it can change, and that it always asks first. Each line of the ID list comparison says why it is there.
+- Before the ID list is changed, the confirmation names every value that will be added, renamed or switched off. Buttons that change EarthRanger carry the mark "Changes EarthRanger". The warning on register changes now says what happens to that rhino's ID.
+- New setting: update the rhino ID list in EarthRanger with every register change (as before), or only from the EarthRanger page.
+- **To review: old IDs that EarthRanger still knows.** Where held reports record an ID no rhino has, and EarthRanger's ID list names one rhino for it, the page suggests keeping it as that rhino's old ID. The reports are then checked again and released.
+- A position of 0, 0 is held as "no GPS fix" instead of going into the register.
+- A held report that is accepted or linked keeps the condition score it recorded.
+- Notching by hand checks the number against the reserve's ear-notch pattern; a number outside it needs "Outside the notch pattern" selected.
+- **Change log:** each line shows what changed, value by value, before and after; find by person, action or value, and by date.
+- **Download any list as CSV** (superusers). Each download is written to the change log.
+- The menu stays on one row: Report quality, Change log, EarthRanger, Settings and Help are under "More".
+- The map is no longer shrunk into a corner by one report with a wrong position when no reserve boundary is loaded.
+- A person who may review but is not a superuser no longer lands on an error after signing in.
+- The README has an Origins section: where the program comes from and the published methods it uses.
+- Versions now go up by 0.0.1 per release.
+
 ## 1.4.0
 
 - **Ear-notch patterns:** the sample from the 2007 guide *Monitoring Botswana Rhino* is added as "Botswana, 2007 guide (1-3-5)", next to the Botswana pattern of the WWF handbook (1-1-2-4).

@@ -2,7 +2,7 @@
 
 A rhino register for a reserve that uses EarthRanger. It keeps each rhino's details, ID codes, family, notching, immobilisations, mortalities and removals in one encrypted file, fetches rhino sightings from EarthRanger, and keeps EarthRanger's rhino dropdown in step with the register. It works on its own in a browser, and other programs (such as the LL Ops Dashboard through the LL Local Gateway) can read from it.
 
-Version 1.4.0.
+Version 1.4.1.
 
 ## Who may do what
 
@@ -10,7 +10,7 @@ Rights come from each person's own EarthRanger account. There are no separate Rh
 
 | EarthRanger account | In Rhino Manager |
 |---|---|
-| Superuser | Everything: add and change rhinos, record notching, mortalities and removals, update the ER rhino list, read the change log, make a backup |
+| Superuser | Everything: add and change rhinos, record notching, mortalities and removals, update the rhino ID list in EarthRanger, read the change log, make a backup |
 | May view rhino reports (rhino_monitoring) | See the register, family tree and sightings, and fetch new sightings |
 | May view, add and change rhino reports | As above, and review: check all reports again, and link, accept or set aside held reports |
 | Neither | Cannot sign in |
@@ -39,7 +39,7 @@ Every change in EarthRanger is made with the signed-in person's own account, so 
    - whether to put Rhino Manager on the desktop and start it with Windows.
 5. **Keep the key.** At the end, setup shows the register key once, with Copy and Save buttons. Keep it on paper or on a USB stick in the safe. Without it, the register and every backup are lost for good.
 6. If you loaded a first-register file, **delete that file**: it is not encrypted.
-7. As a superuser, open **ER list**, check the planned changes and press the button to make them. Until then, Rhino Manager does not change EarthRanger's dropdown.
+7. As a superuser, open **More > EarthRanger**, check the planned changes and press the button to make them. Until then, Rhino Manager does not change EarthRanger's dropdown.
 
 From then on, use the **Rhino Manager** shortcut on the desktop: it starts Rhino Manager if it is not running and opens it in the browser. **Stop Rhino Manager** stops it (also in the Rhino Manager folder). Other PCs on the network can reach it through the LL Local Gateway.
 
@@ -156,6 +156,17 @@ npm test
 - Stage 3: map, Excel and CSV import and export.
 - Stage 4: reports (population summary, notch sheet, PDF).
 - Stage 5: setup for other reserves, updates from the release folder, gateway handover.
+
+## Origins
+
+Rhino Manager was written from scratch at Limpopo-Lipadi Wildlife and Wilderness Reserve, Botswana. What a rhino register must hold, and how the work around it runs, comes from Jan Louis Lombard's own years of rhino monitoring and reserve management. No code, screen design, text or table layout was taken from any other program.
+
+The methods it applies are published ones, named here so that anyone can check them:
+
+- Age classes and ear-notch patterns: the WWF Rhino Monitoring Handbook, and Monitoring Botswana Rhino (Kalahari Conservation Society, 2007).
+- Database design: Dawson (2012), Relational Databases: Design and Use; Connolly and Begg, Database Systems: A Practical Approach to Design, Implementation, and Management (6th edition); Sumathi and Esakkirajan, Fundamentals of Relational Database Management Systems.
+
+Rhino Manager is not connected to, derived from, or endorsed by Rouxcel Technology, the Rhino Database program, or any other rhino software. It works with EarthRanger through EarthRanger's public interface and is not an EarthRanger product.
 
 ## Licence
 
