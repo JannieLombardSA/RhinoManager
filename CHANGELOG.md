@@ -2,6 +2,13 @@
 
 Versions are numbered major.minor.patch. The first number changes when a register must be converted or the way of working changes; the second when features are added; the third for fixes.
 
+## 1.4.2
+
+- **IDs go to EarthRanger in the form it accepts.** EarthRanger only takes letters, numbers and underscores in the value of a dropdown choice, so an ID with hyphens was refused. Rhino Manager now sends the value without them: `133-C-2026` is sent as `133C2026`. The label field staff see is unchanged (`133-C-2026 Mokabe`), and so is the ID in the register. This holds for the rhino ID list and for the sighting form builder.
+- A report that comes back from EarthRanger with `133C2026` is matched to the rhino whose ID is `133-C-2026`.
+- A new ID is refused when it would read the same in EarthRanger as an ID already in the register.
+- A value EarthRanger would refuse is stopped before it is sent, with a message that says why.
+
 ## 1.4.1
 
 - **EarthRanger page.** The "ER list" page is now "EarthRanger" and holds everything that touches EarthRanger: the rhino ID list and the sighting form builder, which is no longer under Settings. The page says in plain words what Rhino Manager reads, the two things it can change, and that it always asks first. Each line of the ID list comparison says why it is there.
