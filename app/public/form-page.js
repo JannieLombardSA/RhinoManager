@@ -181,11 +181,13 @@ window.RhinoFormPage = function formPage(deps) {
             .join('');
         const blocks = form.blocks.map(b => '<p class="error">' + esc(b) + '</p>').join('');
         main.innerHTML =
-            '<div class="head"><div><h1>' +
+            '<div class="card"><h2 style="margin-top:0">' +
             esc(T('erform.title')) +
-            '</h1><div class="muted">' +
+            '</h2><p>' +
             esc(T('erform.intro')) +
-            '</div></div></div><div class="map-layout"><div class="card">' +
+            '</p><p class="muted" style="margin-bottom:0">' +
+            esc(T('erform.steps')) +
+            '</p></div><div class="map-layout"><div class="card">' +
             '<label><span>' +
             esc(T('erform.formName')) +
             '</span><input id="erform-name" value="' +
@@ -210,7 +212,9 @@ window.RhinoFormPage = function formPage(deps) {
                 .join('') +
             '</ul>' +
             blocks +
-            '<div class="row end"><button type="button" class="primary" id="erform-create"' +
+            '<div class="row end"><span class="er-mark">' +
+            esc(T('er.mark')) +
+            '</span><button type="button" class="primary" id="erform-create"' +
             (form.blocks.length > 0 ? ' disabled' : '') +
             '>' +
             esc(T('erform.create')) +

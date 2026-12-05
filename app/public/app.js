@@ -239,7 +239,74 @@
                 tableEl.dataset.paged = '1';
                 pageTable(tableEl);
             }
+            if (!tableEl.dataset.csv && tableEl.querySelector('td:not([colspan])')) {
+                tableEl.dataset.csv = '1';
+                csvLink(tableEl);
+            }
         });
+    }
+
+    /**
+     * One value for a CSV file.
+     *
+     * @param {string} text The value.
+     * @returns {string} The value, quoted; a leading =, +, - or @ is made harmless so that a
+     *     spreadsheet does not run it as a formula.
+     */
+    function csvCell(text) {
+        const safe = /^[=+\-@]/.test(text) ? "'" + text : text;
+        return '"' + safe.replace(/"/g, '""') + '"';
+    }
+
+    /**
+     * Put "Download this list (CSV)" under a table, for superusers. Every row is written,
+     * also those on other pages of the table; buttons and boxes are left out. Each download
+     * is written to the change log.
+     *
+     * @param {Element} tableEl The table.
+     * @returns {void}
+     */
+    function csvLink(tableEl) {
+        if (!state.me || !state.me.can_change) {
+            return;
+        }
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'csv-link';
+        button.textContent = T('button.csv');
+        button.addEventListener('click', () => {
+            const lines = Array.from(tableEl.querySelectorAll('tr')).map(row =>
+                Array.from(row.children)
+                    .map(cell => {
+                        const copy = cell.cloneNode(true);
+                        copy.querySelectorAll('button, input, select, details').forEach(n =>
+                            n.remove()
+                        );
+                        return csvCell(copy.textContent.replace(/\s+/g, ' ').trim());
+                    })
+                    .join(',')
+            );
+            const heading = document.querySelector('#main h1');
+            const title = heading ? heading.textContent.trim() : 'list';
+            const blob = new Blob(['\ufeff' + lines.join('\r\n')], {
+                type: 'text/csv;charset=utf-8'
+            });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download =
+                title.toLowerCase().replace(/[^a-z0-9]+/g, '-') +
+                '-' +
+                new Date().toISOString().slice(0, 10) +
+                '.csv';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(link.href);
+            api('export_note', { title, rows: lines.length - 1 }).catch(err =>
+                console.warn('export not logged', err)
+            );
+        });
+        tableEl.closest('.tablewrap').after(button);
     }
 
     /**
@@ -580,6 +647,12 @@
         $('#who').textContent = name + ' \u00b7 ' + role;
         $('#avatar').textContent = initials(name);
         $all('.su').forEach(link => link.classList.toggle('hidden', !state.me.superuser));
+        const asked = location.hash.replace(/^#\/?/, '').split('/')[0];
+        const link = $('#nav a[data-page="' + (asked === 'erform' ? 'er' : asked) + '"]');
+        if (link && link.classList.contains('su') && !state.me.superuser) {
+            // the page left open by the last person is not one this person may see
+            location.hash = '#/overview';
+        }
         afterSignin()
             .then(route)
             .then(checkErAfterSignin)
@@ -617,6 +690,9 @@
         const page = Object.prototype.hasOwnProperty.call(PAGES, parts[0]) ? parts[0] : 'overview';
         const navPage = page === 'rhino' ? 'animals' : page;
         $all('#nav a').forEach(link => link.classList.toggle('on', link.dataset.page === navPage));
+        const more = $('#nav-more');
+        more.open = false;
+        more.classList.toggle('on', Boolean($('#nav-more a.on')));
         banner('');
         const main = $('#main');
         main.innerHTML = '<p class="muted">' + esc(T('msg.loading')) + '</p>';
@@ -687,7 +763,7 @@
         }
         const lines = [];
         if (writes.list_ready && ER_LIST_ACTIONS.indexOf(action) >= 0) {
-            lines.push(T('er.effect.list', { field: writes.field }));
+            lines.push(T('er.effect.list.' + action, { field: writes.field }));
         }
         if (writes.mortality_form && action === 'mortality') {
             lines.push(T('er.effect.mortality', { form: writes.mortality_form }));
@@ -846,7 +922,11 @@
         stats: main => extraPages.statsPage(main),
         import: main => extraPages.importPage(main),
         blackrhino: pageBlackRhino,
-        erform: main => formPages.page(main),
+        erform: async main => {
+            main.innerHTML = erHead('erform') + '<div id="er-part"></div>';
+            $all('#nav a').forEach(link => link.classList.toggle('on', link.dataset.page === 'er'));
+            await formPages.page($('#er-part'));
+        },
         fieldwork: main => fieldPages.page(main),
         quality: main => qualityPages.page(main),
         search: pageSearch
@@ -1852,6 +1932,9 @@
                 pageReview(main);
             });
         }
+        if (su && state.online !== false) {
+            oldIdCard(main).catch(err => console.warn('old IDs not looked up', err));
+        }
         $all('[data-link]', main).forEach(button => {
             button.addEventListener('click', () =>
                 linkForm(lines.find(x => String(x.id) === button.dataset.link))
@@ -1868,6 +1951,64 @@
         if (lines.length > 0) {
             wireReviewBar(main, su);
         }
+    }
+
+    /**
+     * Old IDs that held reports record and EarthRanger's rhino ID list still names: shown as
+     * suggestions above the list, to be kept as old IDs of their rhinos in one go.
+     *
+     * @param {Element} main The To review page.
+     * @returns {Promise<void>} Done.
+     */
+    async function oldIdCard(main) {
+        const found = (await api('review_old_ids')).data;
+        const head = $('.head', main);
+        if (found.length === 0 || !head || location.hash.indexOf('review') < 0) {
+            return;
+        }
+        const rows = found.map(x => [
+            '<label class="check"><input type="checkbox" class="old-id" checked value="' +
+                esc(x.code) +
+                '" data-rhino="' +
+                Number(x.rhino_id) +
+                '"> <span class="code">' +
+                esc(x.code) +
+                '</span></label>',
+            esc(x.label),
+            '<b>' + esc(x.name) + '</b>',
+            x.lines
+        ]);
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.style.marginBottom = '16px';
+        card.innerHTML =
+            '<h3 style="margin-top:0">' +
+            esc(T('review.oldIds.title', { n: found.length })) +
+            '</h3><p class="muted">' +
+            esc(T('review.oldIds.help')) +
+            '</p>' +
+            table(
+                ['review.oldIds.id', 'review.oldIds.label', 'table.rhino', 'review.oldIds.lines'],
+                rows
+            ) +
+            '<div class="row end"><button type="button" class="primary" id="old-ids-keep">' +
+            esc(T('review.oldIds.keep')) +
+            '</button></div>';
+        head.after(card);
+        $('#old-ids-keep').addEventListener('click', async () => {
+            const items = $all('.old-id:checked', card).map(box => ({
+                code: box.value,
+                rhino_id: Number(box.dataset.rhino)
+            }));
+            try {
+                const kept = (await api('review_keep_ids', { items })).data.kept;
+                banner(T('review.oldIds.kept', { n: kept }));
+                await syncNow(true);
+                pageReview(main);
+            } catch (err) {
+                banner(err.message, true);
+            }
+        });
     }
 
     /**
@@ -2155,7 +2296,8 @@
             esc(l.user_display || l.user_name),
             esc(l.action),
             esc((l.entity || '') + (l.entity_id ? ' #' + l.entity_id : '')),
-            esc(l.reason || '')
+            esc(l.reason || ''),
+            diffHtml(l)
         ]);
         const erRows = changes.map(x => [
             fmtUtc(x.at),
@@ -2177,18 +2319,177 @@
             '</div></div>' +
             badge +
             '</div>' +
+            '<div class="row" style="margin-bottom:10px">' +
+            '<input id="log-find" type="search" style="max-width:320px" placeholder="' +
+            esc(T('log.find')) +
+            '"><input id="log-from" type="date" style="width:auto" title="' +
+            esc(T('field.from')) +
+            '"><input id="log-to" type="date" style="width:auto" title="' +
+            esc(T('field.to')) +
+            '"></div><div id="log-lines">' +
             table(
-                ['table.when', 'table.who', 'table.what', 'table.record', 'table.reason'],
+                [
+                    'table.when',
+                    'table.who',
+                    'table.what',
+                    'table.record',
+                    'table.reason',
+                    'table.changed'
+                ],
                 logRows
             ) +
+            '</div>' +
             '<h3>' +
             esc(T('log.erTitle')) +
             '</h3>' +
             table(['table.when', 'table.who', 'table.what', 'table.code', 'table.result'], erRows);
+        const LOG_HEAD = [
+            'table.when',
+            'table.who',
+            'table.what',
+            'table.record',
+            'table.reason',
+            'table.changed'
+        ];
+        const narrow = () => {
+            const words = $('#log-find').value.trim().toLowerCase();
+            const from = $('#log-from').value;
+            const to = $('#log-to').value;
+            const kept = logRows.filter((cells, i) => {
+                const line = audit.lines[i];
+                const day = String(line.at).slice(0, 10);
+                const text = [line.user_display, line.user_name, line.action, line.entity]
+                    .concat([line.reason, line.before_json, line.after_json])
+                    .join(' ')
+                    .toLowerCase();
+                return (
+                    (!words || text.indexOf(words) >= 0) &&
+                    (!from || day >= from) &&
+                    (!to || day <= to)
+                );
+            });
+            $('#log-lines').innerHTML = table(LOG_HEAD, kept);
+        };
+        ['log-find', 'log-from', 'log-to'].forEach(id =>
+            $('#' + id).addEventListener('input', narrow)
+        );
     }
 
     /**
-     * The ER list plan, and the button that carries it out.
+     * What a change log line changed: each field with its value before and after.
+     *
+     * @param {Object} line The log line, with before_json and after_json.
+     * @returns {string} HTML; empty when the line holds no values.
+     */
+    function diffHtml(line) {
+        const read = text => {
+            try {
+                const value = JSON.parse(text || 'null');
+                return value && typeof value === 'object' ? value : {};
+            } catch (err) {
+                console.warn('log line holds no readable values', err);
+                return {};
+            }
+        };
+        const before = read(line.before_json);
+        const after = read(line.after_json);
+        const show = value =>
+            value === null || value === undefined || value === ''
+                ? T('word.nothing')
+                : String(typeof value === 'object' ? JSON.stringify(value) : value);
+        const items = Object.keys(Object.assign({}, before, after))
+            .filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+            .map(key => {
+                const was = key in before ? esc(show(before[key])) + ' \u2192 ' : '';
+                return '<li><b>' + esc(key) + '</b>: ' + was + esc(show(after[key])) + '</li>';
+            });
+        if (items.length === 0) {
+            return '';
+        }
+        return (
+            '<details class="diff"><summary>' +
+            esc(T('log.fields', { n: items.length })) +
+            '</summary><ul>' +
+            items.join('') +
+            '</ul></details>'
+        );
+    }
+
+    /**
+     * The top of the EarthRanger page: what Rhino Manager does with EarthRanger, in plain
+     * words, and the two parts of the page.
+     *
+     * @param {string} active The part shown: "er" (the rhino ID list) or "erform".
+     * @returns {string} HTML.
+     */
+    function erHead(active) {
+        const tab = (name, key) =>
+            '<a href="#/' +
+            name +
+            '" class="tab' +
+            (active === name ? ' on' : '') +
+            '">' +
+            esc(T(key)) +
+            '</a>';
+        const points = ['reads', 'list', 'form', 'asks', 'never']
+            .map(key => '<li>' + esc(T('er.what.' + key)) + '</li>')
+            .join('');
+        return (
+            '<div class="head"><div><h1>' +
+            esc(T('er.title')) +
+            '</h1><div class="muted">' +
+            esc(T('er.lead')) +
+            '</div></div></div><div class="card"><h3 style="margin-top:0">' +
+            esc(T('er.whatTitle')) +
+            '</h3><ul class="plain">' +
+            points +
+            '</ul></div><div class="tabs">' +
+            tab('er', 'er.tab.list') +
+            tab('erform', 'er.tab.form') +
+            '</div>'
+        );
+    }
+
+    /**
+     * The mark on a button that changes EarthRanger.
+     *
+     * @returns {string} HTML.
+     */
+    function erMark() {
+        return '<span class="er-mark">' + esc(T('er.mark')) + '</span>';
+    }
+
+    /**
+     * What pressing the button on the rhino ID list will change in EarthRanger, value by value.
+     *
+     * @param {Object} plan The plan: field and changes.
+     * @returns {string[]} One line per kind of change, naming every value.
+     */
+    function listEffects(plan) {
+        const MAX_NAMED = 40;
+        return ['add', 'set', 'off']
+            .map(op => {
+                const values = plan.changes.filter(c => c.op === op).map(c => c.display || c.value);
+                if (values.length === 0) {
+                    return '';
+                }
+                const named = values.slice(0, MAX_NAMED).join(', ');
+                const more =
+                    values.length > MAX_NAMED
+                        ? ' ' + T('er.andMore', { n: values.length - MAX_NAMED })
+                        : '';
+                return T('er.will.' + op, {
+                    field: plan.field,
+                    n: values.length,
+                    list: named + more
+                });
+            })
+            .filter(Boolean);
+    }
+
+    /**
+     * The EarthRanger page, part one: the list of rhino IDs field staff pick from in
+     * EarthRanger, compared with the register, and the button that brings it in step.
      *
      * @param {Element} main Where to draw.
      * @returns {Promise<void>} Done.
@@ -2196,31 +2497,45 @@
     async function pageErList(main) {
         const plan = (await api('er_list', {})).data;
         const rows = plan.changes.map(c => [
-            esc(T('plan.' + c.op)),
+            '<b>' + esc(T('plan.' + c.op)) + '</b>',
             '<span class="code">' + esc(c.value) + '</span>',
-            esc(c.display)
+            esc(c.display),
+            esc(T('er.why.' + c.op))
         ]);
+        const inStep = state.erWrites && state.erWrites.list_ready;
         const body =
             plan.changes.length > 0
-                ? table(['table.change', 'table.value', 'table.shownAs'], rows) +
-                  '<div class="row end"><button class="primary" id="apply">' +
+                ? '<p><b>' +
+                  esc(T('er.list.differs', { n: plan.changes.length })) +
+                  '</b></p>' +
+                  table(['table.change', 'table.value', 'table.shownAs', 'table.why'], rows) +
+                  '<div class="row end">' +
+                  erMark() +
+                  '<button class="primary" id="apply">' +
                   esc(T('er.apply', { n: plan.changes.length })) +
                   '</button></div>'
-                : '<div class="card">' + esc(T('er.matches')) + '</div>';
+                : '<p class="tag ok">' + esc(T('er.matches')) + '</p>';
         main.innerHTML =
-            '<div class="head"><div><h1>' +
-            esc(T('er.title')) +
-            '</h1><div class="muted">' +
-            esc(T('er.intro', { field: plan.field })) +
-            '</div></div><div class="row"><button type="button" id="er-form">' +
-            esc(T('erform.open')) +
-            '</button></div></div>' +
-            body;
-        $('#er-form').addEventListener('click', () => {
-            location.hash = '#/erform';
-        });
+            erHead('er') +
+            '<div class="card"><h2 style="margin-top:0">' +
+            esc(T('er.list.title')) +
+            '</h2><p>' +
+            esc(T('er.list.what', { field: plan.field })) +
+            '</p><p>' +
+            esc(T('er.list.holds')) +
+            '</p><p class="muted">' +
+            esc(T(inStep ? 'er.list.auto' : 'er.list.byHand')) +
+            '</p>' +
+            body +
+            '</div>';
         if ($('#apply')) {
-            $('#apply').addEventListener('click', () => applyPlan(plan.confirm));
+            $('#apply').addEventListener('click', async () => {
+                if (await confirmEr(listEffects(plan))) {
+                    applyPlan(plan.confirm);
+                } else {
+                    banner(T('er.cancelled'));
+                }
+            });
         }
     }
 
@@ -2256,6 +2571,7 @@
                 'RHINO_SIGHTING_TYPES',
                 'RHINO_MORTALITY_EVENT_TYPE',
                 'RHINO_ER_CHOICE_FIELD',
+                'ER_LIST_WITH_CHANGES',
                 'RHINO_SYNC_MINUTES'
             ]
         },
@@ -2295,7 +2611,7 @@
         'delete'
     ];
     const LIST_SETTINGS = ['RHINO_ONBEHALF_ACCOUNTS', 'EMBED_ORIGINS'];
-    const BOOL_SETTINGS = ['RHINO_PLUGIN_BREPP'];
+    const BOOL_SETTINGS = ['RHINO_PLUGIN_BREPP', 'ER_LIST_WITH_CHANGES'];
     /** How long the page waits for Rhino Manager to come back after a restart. */
     const RESTART_WAIT_MS = 12000;
     const NUMBER_SETTINGS = [
@@ -2625,8 +2941,6 @@
             esc(T('update.help')) +
             '</p><div class="row"><button type="button" id="update-check">' +
             esc(T('update.check')) +
-            '</button><button type="button" id="open-erform">' +
-            esc(T('erform.open')) +
             '</button><button type="button" id="open-help">' +
             esc(T('nav.help')) +
             '</button></div><div id="update-result" style="margin-top:12px"></div></div>'
@@ -2710,9 +3024,6 @@
      * @returns {Promise<void>} Done.
      */
     async function wireUpdates() {
-        $('#open-erform').addEventListener('click', () => {
-            location.hash = '#/erform';
-        });
         $('#open-help').addEventListener('click', () => {
             location.hash = '#/help';
         });
@@ -3651,7 +3962,8 @@
                         { k: 'right_ear', l: 'field.rightEar' },
                         { k: 'vet', l: 'field.vet' },
                         { k: 'notes', l: 'field.notes', t: 'textarea' },
-                        { k: 'override_reason', l: 'field.override' }
+                        { k: 'override_reason', l: 'field.override' },
+                        { k: 'outside_pattern', l: 'field.outsidePattern', t: 'check' }
                     ],
                     values: { date: today() }
                 },

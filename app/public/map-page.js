@@ -332,7 +332,38 @@ window.RhinoMapPage = function mapPage(deps) {
                 [box[2], box[3]]
             ];
         }
-        return data.points;
+        return withoutStrays(data.points);
+    }
+
+    /**
+     * The points without the few that lie far from all the others (a report with a wrong
+     * position), so that one stray point does not shrink the whole map to a corner.
+     *
+     * @param {Array<number[]>} points Positions [lon, lat].
+     * @returns {Array<number[]>} The points that decide what the map shows.
+     */
+    function withoutStrays(points) {
+        const MIN_POINTS = 8;
+        const SPREADS = 8;
+        const LEAST_DEGREES = 0.02;
+        if (points.length < MIN_POINTS) {
+            return points;
+        }
+        const middle = values => {
+            const sorted = values.slice().sort((a, b) => a - b);
+            return sorted[Math.floor(sorted.length / 2)];
+        };
+        const reach = axis => {
+            const centre = middle(points.map(p => p[axis]));
+            const spread = middle(points.map(p => Math.abs(p[axis] - centre)));
+            return { centre, far: Math.max(spread * SPREADS, LEAST_DEGREES) };
+        };
+        const lon = reach(0);
+        const lat = reach(1);
+        const near = points.filter(
+            p => Math.abs(p[0] - lon.centre) <= lon.far && Math.abs(p[1] - lat.centre) <= lat.far
+        );
+        return near.length > 0 ? near : points;
     }
 
     /**

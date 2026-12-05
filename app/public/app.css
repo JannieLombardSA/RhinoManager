@@ -1888,3 +1888,112 @@ tr.paged-out {
         display: none;
     }
 }
+
+/* the menu's "More": pages used less often, so the menu stays on one row */
+.nav-more {
+    position: relative;
+}
+.nav-more > summary {
+    list-style: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-soft);
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 500;
+}
+.nav-more > summary::-webkit-details-marker {
+    display: none;
+}
+.nav-more > summary::after {
+    content: '\25BE';
+    font-size: 11px;
+}
+.nav-more > summary:hover {
+    background: var(--gold-wash);
+}
+.nav-more.on > summary {
+    background: var(--ink);
+    color: #fff;
+}
+.nav-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 60;
+    min-width: 210px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-small);
+    box-shadow: var(--shadow);
+}
+.nav-menu a {
+    border-radius: var(--radius-small);
+}
+
+/* the two parts of the EarthRanger page */
+.tabs {
+    display: flex;
+    gap: 6px;
+    margin: 18px 0 12px;
+}
+.tabs .tab {
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 14px;
+}
+.tabs .tab:hover {
+    text-decoration: none;
+    background: var(--gold-wash);
+}
+.tabs .tab.on {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+}
+ul.plain {
+    margin: 0;
+    padding-left: 20px;
+    line-height: 1.6;
+}
+.er-mark {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--warn);
+    background: var(--warn-wash);
+    border-radius: 999px;
+    padding: 3px 10px;
+    align-self: center;
+}
+.csv-link {
+    display: inline-block;
+    margin: 6px 0 0;
+    font-size: 12.5px;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+}
+details.diff summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 13px;
+}
+details.diff ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    font-size: 13px;
+}
