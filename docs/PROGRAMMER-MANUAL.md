@@ -73,54 +73,33 @@ Sign-in has two steps for an account with PIN profiles. `/api/signin` checks the
 
 To add one: write the function in the module it belongs to, validate every input with `check.js`, write a change-log line with `db().audit(...)` inside `db().tx(...)` when it changes anything, add it to `READ` or `WRITE`, add its words to the language file, and add a test.
 
-## 5. Intake checks
+## 5. How the main parts work
 
-`sightings.js`, `inspect()`: every reason a report cannot be trusted is collected, and `storeEvent()` holds the whole report when there is any. A corrected report clears its own review lines at the next fetch; a superuser's earlier decision on a report stands. New checks go in `inspect()` with a word in the language file under `review.`.
+### Intake checks
 
-### Only new data
+`sightings.js`, `inspect()`: every reason a report cannot be trusted is collected (no rhino, no or impossible position, a time in the future, no observer, an ID not in the register, a rhino twice, an unreadable condition, impossible movement), and `storeEvent()` holds the whole report when there is any. A report corrected in EarthRanger clears its own review lines at the next fetch; a decision already made on a report stands. New checks go in `inspect()`, with their words under `review.` in the language file and a kind in `KIND`.
 
-`storeEvent()` leaves a report alone when it is already in the register and its `updated_at` from EarthRanger has not changed. A changed report is replaced. The counts `fresh`, `updated`, `already` and `review` go back to the page.
+A report already stored and unchanged in EarthRanger (same `updated_at`) is left alone.
 
-### Observers
+### Report quality
 
-`doubtAboutObserver()` holds a report with no "reported by" or one in the name of an account in `RHINO_ONBEHALF_ACCOUNTS`. `presentIn()` reads the line `<RHINO_PRESENT_LABEL>: Name; Name` from the report's notes into the table `sighting_observer`.
+`quality.record()` keeps each report's faults against the person who created it in EarthRanger, taken from the report's history (`include_updates=true`). Only faults of capture count towards a score (`COUNTED` in `quality.js`); the first faults seen are kept even after the report is corrected.
+
+### IDs
+
+The ID in `rhino_code.code` is exactly the value of EarthRanger's dropdown: letters, digits and underscores only (`codes.CODE_PATTERN`, `codes.erValue()`). An ID is never reused. `codes.ownerOf()` also finds an ID written the old way with dashes. `codes.toErForm()` converts older registers at start-up.
+
+### The EarthRanger dropdown
+
+`erlist.js` compares the dropdown with the register and shows a plan; it is carried out only with the plan's token, so nothing changes that the person did not see. Values are added, renamed or switched off, never deleted. Afterwards register changes are mirrored one by one (`applyOps()`), unless the setting `ER_LIST_WITH_CHANGES` is off.
 
 ### Offline
 
-`offline.js` keeps, in the encrypted register, a salted scrypt hash of the password at each sign-in through EarthRanger. When EarthRanger cannot be reached, `server.js` accepts a sign-in that fits the hash and is younger than `OFFLINE_DAYS`, and `core.js` gives view-only rights (`viewOnly()`); every change action and the actions in `NEEDS_ER` are refused. A wrong password is never a reason to forget the hash; EarthRanger refusing the kept password is.
+`offline.js` keeps a salted scrypt hash of each person's password inside the encrypted register. While EarthRanger cannot be reached, a matching sign-in younger than `OFFLINE_DAYS` gets view-only rights; nothing can be changed.
 
-### Design review against Dawson (2012)
+### Known design limits
 
-The tables were reviewed against Dawson, *Relational Databases: Design and Use* (2012). Sound: the many-to-many link between sightings and rhinos (`sighting_rhino`), observers in their own table, age class derived from date of birth. Still to restructure, with a migration: a rhino's status is stored and also implied by its mortality or removal record; held reports repeat report-level facts on every line; deleting a rhino cascades to its records and should be refused while records exist.
-
-### Who created a report, and its faults
-
-`er.events()` asks for the report's history (`include_updates=true`). `historyOf()` in `sightings.js` takes the creator from the `add_event` entry (the oldest entry when there is none) and the last editor from the newest later entry. `storeEvent()` calls `quality.record()` for every report, before anything else, with the problems `inspect(facts, seen, true)` finds; the third argument leaves out the check against the rhino's other sightings. `first_kinds` is written once and never changed; `kinds` follows the report. A report whose counted faults are gone gets `corrected_at` and `corrected_by`. The kinds that count are `COUNTED` in `quality.js`.
-
-The meta value `quality_from` is set by the first fetch that read histories; while it is missing, a fetch reads every report.
-
-### Added in 1.4.3
-
-- The code in `rhino_code.code` is the ER value. `codes.calfCode()` returns `erValue()` of the pattern, `codes.addCode()` and the importer store `erValue(code)`, `CODE_PATTERN` allows letters, digits and underscores, and the default `CALF_CODE_PATTERN` is `{mother}C{year}` (the settings check drops dashes from an older pattern).
-- `codes.toErForm()` rewrites every code that is not yet in ER form, with its `er_label`, inside one transaction and with an audit line per code ("ID changed"). Sightings and review decisions refer to the rhino's number, not to the text of the code, so nothing else is touched. A code whose new form is taken is left and returned in `left`. `core.start()` calls it after the register opens and `seed.importSeed()` after a first register is loaded; a second run finds nothing.
-- When `toErForm()` changed anything it sets meta `recheck_once` to 1. `sightings.fetchAndStore()` then fetches everything once, which re-inspects held reports, and sets it back to 0.
-- `codeRow()` still matches a code written the old way, so `ownerOf('365-C-2026')` finds the rhino whose code is now `365C2026`.
-
-### Added in 1.4.2
-
-- `codes.erValue(code)` gives a code as ER accepts it for a choice value (letters, digits and underscores only; anything else is dropped), and `codes.isErValue(value)` tests a value. `erlist.js` and `erform.js` send `erValue(code)` as the value and keep the code in the label.
-- `codes.ownerOf(code)` and `codes.codeFree(code)` go through `codeRow(code)`: the code as written first, then the code whose ER value is the same. This is how a report carrying `365C2026` finds the rhino with `365-C-2026`, and why two codes that read the same in ER cannot both exist.
-- `ER.addChoice` rejects a value ER would refuse (`err.erValue`) before any call is made. The test ER refuses such a value with HTTP 400, as the real one does.
-
-### Added in 1.4.1
-
-- `sighting_review.conditions` holds the condition scores a held report recorded, as JSON by ID, so that `linkReviewLine()` can keep them when the report is accepted or linked.
-- `inspect()` holds a position of exactly 0, 0 as a position fault.
-- `oldIdSuggestions()` and `keepOldIds()` in `sightings.js` (actions `review_old_ids`, `review_keep_ids`, in `REVIEW`) match unknown IDs of held reports against the labels of EarthRanger's rhino ID list.
-- `ER_LIST_WITH_CHANGES` (default on): when off, `erlist.applyOps()` changes nothing and the list is brought in step only by `erlist.syncList()` from the EarthRanger page.
-- `notchRhino()` refuses a number outside `NOTCH_PATTERN` unless `outside_pattern` is true.
-- `export_note` (in `WRITE`) writes a CSV download to the change log; the file itself is made in the browser from the table shown (`csvLink()` in `app.js`).
-- The EarthRanger page is `pageErList()` with `erHead()`; the form builder (`form-page.js`) is drawn inside it under `#/erform`.
+The whole register is rewritten on every save, so large binary data (photos) belongs in files beside it, not in the database. A rhino's status is stored and also implied by its mortality or removal record. Removing or renaming a column needs a conversion step; adding one does not, because tables are restored by column name.
 
 ## 6. Language
 
@@ -149,7 +128,7 @@ This writes the **private key** outside the program folder (`../rhino-manager-re
 
 ### Each release
 
-1. Set the version in `app/core.js` (`MANAGER_VERSION`), `app/db.js` and `package.json`. Versions are major.minor.patch: raise the last number for fixes, the middle one when features are added, the first when a register must be converted or the way of working changes.
+1. Set the version in `app/core.js` (`MANAGER_VERSION`), `app/db.js`, `package.json` and `README.md`. Versions are major.minor.patch: raise the last number for fixes, the middle one when features are added, the first when a register must be converted or the way of working changes.
 2. Write the release notes at the top of `CHANGELOG.md`. They are shown in the program after the update, so write them for users.
 3. Update the tutorial steps (`app/public/help-page.js` and `ui.tour.*`) and both manuals where the program changed.
 4. Run the checks and tests.
