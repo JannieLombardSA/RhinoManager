@@ -310,7 +310,7 @@ async function testChanges(people) {
         second.j
     );
     const calf = (await jan('rhino', { id: calfId })).j.data;
-    check('calf code made from the mother', calf.code === mother.code + '-C-2026', calf.code);
+    check('calf code made from the mother', calf.code === mother.code + 'C2026', calf.code);
     check('duplicate name refused', !(await jan('add', { name: 'testcalf', sex: 'M' })).j.ok);
     check(
         'update with a reason',
@@ -329,7 +329,7 @@ async function testChanges(people) {
     const active = (await erRecord()).choices.filter(c => c.is_active).map(c => c.value);
     check(
         'dead calf switched off in ER',
-        active.indexOf(mother.code + '-C-2026') < 0,
+        active.indexOf(mother.code + 'C2026') < 0,
         died.j.warnings
     );
     const wrong = await jan('delete', {
@@ -1154,7 +1154,7 @@ async function testImport(people) {
     check('Excel date read as a date', calf.dob === '2025-12-09', calf.dob);
     check(
         'calf linked to its mother and given its calf code',
-        /8811-C-2025/.test(JSON.stringify(record)),
+        /8811C2025/.test(JSON.stringify(record)),
         calf
     );
     res = await people.jan('import_load', { file: clean });
@@ -1363,7 +1363,7 @@ async function testImportAnalysis(people) {
     const calf = await record('Ana Calf');
     check(
         'calf gets its calf ID, keeps the old one and is month-precise',
-        /348-C-2026/.test(calf) && /348-A/.test(calf) && /"dob_precision":"month"/.test(calf),
+        /348C2026/.test(calf) && /348A/.test(calf) && /"dob_precision":"month"/.test(calf),
         calf
     );
     const gone = await record('Ana Gone');
