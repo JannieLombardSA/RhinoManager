@@ -2,7 +2,7 @@
 
 A rhino register for a reserve that uses EarthRanger. It keeps each rhino's details, ID codes, family, notching, ear photos and drawings, immobilisations, mortalities and removals in encrypted files, fetches rhino sightings from EarthRanger, and keeps EarthRanger's rhino dropdown in step with the register. It works on its own in a browser and other programs on the same PC can read from it.
 
-Version 1.4.6.
+Version 1.4.7.
 
 ## Who may do what
 
@@ -49,8 +49,9 @@ If something goes wrong, `app\run-with-window.cmd` runs Rhino Manager with its m
 
 - **Search** (top of every page, or press Ctrl+K): finds rhinos by name (also misspelt), by any code they have had (also old ER values such as 237B), by mother; sightings by place, person or ER number; mortalities; sightings to review; and, for superusers, the change log. Words such as *females*, *bulls*, *calves*, *class D*, *orphans*, *dead*, *2024* and *not seen 30 days* narrow the search, and the results say how the search was understood. For one field only: `code:237`, `mother:sister`, `place:"piets dam"`, `er:97590`.
 - **Overview**: population, age classes A to F by sex, rhinos not seen in 14 days.
-- **Animals**: every rhino; click one for its full record and the buttons to change it.
+- **Animals**: every rhino; click one for its full record and the buttons to change it, including its introductions, DNA samples and, when known, its father.
 - **Family tree**: mother lines on the left, the chosen line as a tree with photos, and the chosen rhino's details.
+- **Printouts**: identikits (one page per rhino, with photo, family and ear drawing), the notch sheet of every living rhino, and the population summary for a year, ready to print or save as PDF.
 - **Sightings**: from EarthRanger, fetched by themselves every 10 minutes while someone is using it, or with **Fetch new sightings**.
 - **Map**: the sightings on the reserve's outline, with heat map, home ranges, associations and space use (see *Map and analyses* below).
 - **To review**: reports that were **held back** from the register because they cannot be trusted, each with the reason: no rhino recorded, no GPS, GPS outside the reserve, a time in the future, a code not in the register, a rhino twice in one report, a sighting before birth or after death or removal, the same rhino at the same place within five minutes (a duplicate), or a rhino that would have had to move faster than the limit under Settings. Nothing of a held report goes into the register. Correct the report in EarthRanger and it clears itself at the next fetch; a superuser, or anyone who may add and change rhino reports in EarthRanger, may instead link it or set it aside, which is logged. Each line shows who created the report in EarthRanger. Below it, **Register checks** lists records that contradict themselves or white rhino biology (calf of a mother under five years, calves less than 16 months apart, dead without a mortality record, calf code that does not match mother or year, due for notching, not seen for 90 days).
@@ -155,8 +156,8 @@ npm test
 
 ## Still to come
 
-- Genetics and introductions per rhino.
-- Printed reports (population summary, notch sheet).
+- Reports to Excel and on a schedule.
+- Relatedness from DNA results.
 
 ## Licence
 

@@ -1,6 +1,30 @@
 # Changelog
 
-All notable changes to Rhino Manager are recorded in this file. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered major.minor.patch: the first number changes when a register must be converted or the way of working changes, the second when features are added, and the third for fixes.
+All notable changes to Rhino Manager are recorded in this file. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered major.minor.fix: the first number changes when a register must be converted or the way of working changes, the second when features are added, and the third for fixes. A correction to a release may carry a fourth number.
+
+## [1.4.7] - 2026-12-06
+
+### Added
+
+- **Printouts page.** Three printouts, shown on screen first and then printed or saved as a PDF from the browser's print window. Pages are laid out for A4 and are always printed black on white.
+  - **Identikits:** one page per rhino with its name, notch number, photo, sex, age class, date of birth and age, mother, father, origin, calves, last notching, last sighting, DNA sample numbers, notes and ear drawing. Identikits can be made for selected rhinos or for every living rhino.
+  - **Notch sheet:** every living rhino's ears with its notch number, sex, age class and mother, in order of notch number.
+  - **Population summary:** for a chosen year, the population by sex and age class, orphans in care, rhinos seen in the last 30 days, births, deaths, introductions, removals, rhinos not seen in the last 14 days and the number of sightings recorded.
+- **Introductions.** Each time a rhino is brought onto the reserve can be recorded: where it came from, its number or name there, the date of arrival, the permit and who moved it.
+- **DNA samples.** Samples taken for DNA (blood, tissue, hair, horn or dung) can be recorded with the sample or kit number, the laboratory, the date sent and the result.
+- **Father.** A rhino's father can be recorded when known. It is shown on the rhino's record and on its identikit.
+- A tutorial step for the Printouts page, and the keyboard shortcut g then p.
+
+### Changed
+
+- The update check accepts a fourth version number for corrections to a release (for example 1.4.7.1). Copies older than 1.4.7 do not recognise such numbers and must first be updated to 1.4.7.
+- The Database page lists the two new tables, `introduction` and `dna_sample`. Registers saved by earlier versions open unchanged.
+
+### Fixed
+
+- **Menu bar.** The menu, background-work marker and alert bell stay at the top of the screen while a page scrolls; previously they scrolled away with the page. This applies on phones and on wider screens.
+- **Page headings on phones.** A page's heading and description scroll with the page instead of staying fixed, so long descriptions no longer cover most of the screen.
+- **Background-work marker on phones.** The marker no longer stretches into an empty box over the page title.
 
 ## [1.4.6] - 2026-12-06
 
@@ -33,12 +57,6 @@ All notable changes to Rhino Manager are recorded in this file. The layout follo
 - **Alerts.** The Email and WhatsApp tab is now called Sending. A delivery setting left out of a save keeps its saved value.
 - **Release notes** now follow the Keep a Changelog layout, grouped by kind of change and dated.
 - The user manual, the programmer's manual and the tutorial were updated. The programmer's manual includes a checklist of the layout against the GUI guidelines of CERN (Antcheva, Brun and Rademakers) and the UI/UX design guide used for this release.
-
-### Fixed (patch, 6 December 2026)
-
-- **Phone layout.** The menu, background-work marker and alert bell stay at the top of the screen while a page scrolls; previously they scrolled away with the page. The same applies on wider screens.
-- **Page headings on phones.** A page's heading and description now scroll with the page instead of staying fixed, so long descriptions no longer cover most of the screen.
-- **Background-work marker on phones.** The marker no longer stretches into an empty box over the page title.
 
 ### Security
 
