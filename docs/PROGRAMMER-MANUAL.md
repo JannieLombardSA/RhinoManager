@@ -12,7 +12,7 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
                                         +-->  er.js  -->  EarthRanger
 ```
 
-- Nothing is stored in the browser except the session number of the tab and a note that the tutorial and release notes were shown.
+- Nothing is stored in the browser except the session number of the tab, a note that the tutorial and release notes were shown, and whether the person keeps the menu pinned. The service worker keeps only the page that says the PC cannot be reached.
 - Rights come from EarthRanger for the person signed in; changes in EarthRanger are made with that person's own token.
 - Every visible word is in `app/lang/<language>.json`.
 
@@ -50,7 +50,12 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 | `app/seed.js` | Loading a first register |
 | `app/jobs.js` | Background work: started once per kind, followed by the pages with the `jobs` action |
 | `app/alerts.js`, `app/public/alerts-page.js` | Alert rules, people and delivery settings; finding, sending, the bell and the history |
-| `app/deliver.js` | Sending: SMTP (STARTTLS or TLS), Microsoft 365 (Graph `sendMail`) and the WhatsApp Business Cloud API |
+| `app/deliver.js` | Sending: SMTP (STARTTLS or TLS), Microsoft 365 (Graph `sendMail`), the Telegram Bot API and the WhatsApp Business Cloud API |
+| `app/reach.js`, `app/public/reach-card.js` | Phone access through Tailscale Serve: finding the `tailscale` command, its state, switching Serve on and off for this PC only |
+| `app/support.js`, `app/public/support.js` | Support reports: pointing at a part, removing rhino records, the preview, sending to the maker through the reserve's email settings |
+| `app/public/shell.js` | The frame: sidebar (pinned or folded, kept per person), status bar, explanations behind (i), right-click menus, keyboard shortcuts |
+| `app/public/family-page.js` | The family tree: mother lines, the tree from left to right with photos, details |
+| `app/public/sw.js`, `app/public/manifest.webmanifest` | The installable page for phones and the "cannot be reached" page (`/offline.html`, made by `server.js` from the language file) |
 | `app/ears.js`, `app/public/ears-page.js` | Ear photos (cleaned, encrypted files in `data/photos`) and versioned ear drawings |
 | `app/signins.js`, `app/public/signins-page.js` | Sign-in log (`signin_log`), everyone who signed in (`person`), who is online (in memory, fed by `server.js`), teams (`team`, `team_member`) |
 | `app/layout.js`, `app/public/database-page.js` | The register's layout for the Database page: tables, columns, keys, links (foreign keys plus `VALUE_LINKS`), row counts; never rows |
@@ -128,9 +133,49 @@ The ID in `rhino_code.code` is exactly the value of EarthRanger's dropdown: lett
 
 `ears.cleanPicture()` checks the type by its first bytes and removes hidden data without decoding the picture: JPEG APP1 to APP15 and comments, PNG text, time and EXIF chunks, WebP EXIF and XMP. The EXIF orientation is read first and kept in the register, so the page can turn the photo. `marksFromNumber()` draws a number under a pattern: the pattern's values split in half (left ear, then right), values of 100 and up as holes. `ear_sketch` rows are never updated (a trigger stops it); each save is a new version.
 
+### Phones through Tailscale
+
+`reach.js` drives the `tailscale` command (`RHINO_TAILSCALE_BIN`, else the PATH, else the usual install places). `reach_start` runs `tailscale serve --bg --https=443 http://127.0.0.1:<port>` and keeps `REACH` and `PHONE_ADDRESS` in the settings; `reach_stop` runs `tailscale serve --https=443 off`. Both are refused unless the request comes from this PC itself (`auth.local`). Tailscale Serve forwards from 127.0.0.1 and adds `Tailscale-User-Login` and `Tailscale-User-Name`; `server.js` therefore never counts a request with those headers as local, and switches off bearer-token trust while `REACH` is `tailscale`. People still sign in with EarthRanger on the phone. `tests/fake-tailscale.js` stands in for the command in the tests (`FAKE_TS_STATE`, `FAKE_TS_NEED_HTTPS`).
+
+### Telegram and the email wizard
+
+`deliver.telegramCall()` posts to `https://api.telegram.org/bot<token>/<method>` (`RHINO_TEST_TELEGRAM_URL` in the tests); the token is checked against its shape before use and kept as the secret `telegram_token`. `alert_telegram` returns the bot and the chats from `getUpdates`, so a superuser picks chat numbers instead of looking them up. The email card's providers (`PROVIDERS` in `alerts-page.js`) only fill in the existing SMTP or Graph settings; `alert_test` with `to` sends a test to a typed address. A part left out of `alert_delivery_save` keeps its saved value.
+
+### Support reports
+
+`support.build()` makes the message and `scrub()` replaces every rhino name (three letters or more), every ID in `rhino_code` and anything shaped like a GPS position before the person sees the preview. `support_send` sends through `alerts.sendPlainEmail()`, at most five an hour per person, and logs it. The address is `SUPPORT_ADDRESS`.
+
+### The ear drawing
+
+The head is `app/public/ear-head.png` (1408 by 1408), seen from the front. Marks stay per ear as the rhino's own `L` and `R`, so the rhino's left ear is on the right of the picture; `EAR_SIDES` changes only the names shown. A notch or tear sits at `at` (0 at the base next to the head, 100 near the tip) along `RIM` in `ears-page.js`; a hole at `x`, `y` and a freehand line at `points` are hundredths of the ear's `BOX`. Freehand points may run 30 outside the box. `ears.positions()` lays out the pattern's positions (the first half of the values on `L`), `misfitOf()` says why a number cannot be drawn. A photo with side `portrait` is the whole rhino: it goes on the family tree card and is never compared with the drawing.
+
 ### Known design limits
 
 The whole register is rewritten on every save, so large binary data (photos) is kept in files beside it, not in the database. A rhino's status is stored and also implied by its mortality or removal record. Removing or renaming a column needs a conversion step; adding one does not, because tables are restored by column name.
+
+## 5a. The look, checked against the GUI guides
+
+The 1.4.6 look was checked against the two GUI guides in the LL Earth Ranger project: Antcheva, Brun and Rademakers, *Guidelines for developing a good GUI* (CERN), and the *UI/UX design guide* (Henderson). What each asks, and where Rhino Manager stands:
+
+| Guideline | Source | Rhino Manager |
+|---|---|---|
+| Show the basic functions; advanced ones only when needed | CERN, Simplicity | Explanations behind (i); the Database page opens on one table; the full diagram is a second view |
+| The same things work the same way | CERN, Consistency; Henderson, heuristic 4 | Every page's heading is its toolbar; one button shape; one segmented control for every either-or choice |
+| Immediate feedback; inform for anything over 5 seconds | CERN, Direct manipulation; Henderson, heuristic 1 | Progress window and bar for background work; status bar with the link, last fetch and backup on every page |
+| Undo, and an emergency exit | CERN, Direct manipulation; Henderson, heuristic 3 | Undo on the ear drawing; Esc closes menus, windows, point mode and close-ups; every change to the register asks first and is logged |
+| Same state when the user returns | CERN, Freedom | The menu's pinned or folded state is kept per person |
+| Keyboard support and accelerators for power users | CERN, Responsiveness | Ctrl K and / search, g then a letter for pages, [ for the menu, ? for the list, Delete and Ctrl Z on the ear drawing |
+| At most three fonts | CERN, typography | Aptos Display for headings, Aptos for text, a monospaced face for numbers and IDs (with system fallbacks) |
+| At most three font sizes | CERN, typography | **Not met strictly:** six sizes (`--fs-xs` to `--fs-fig`), down from about twenty-five. Tables, headings, figures and small print need more than three on this many pages |
+| No text in capitals | CERN, typography | No `text-transform: uppercase` anywhere; headings in sentence case |
+| Text fields left, numbers right | CERN, typography | Numeric table columns are right-aligned (`.num`) |
+| At most seven colours, each with one meaning | CERN, colour | Ink, gold (choice and attention), teal and rust (male and female), green, amber and red (good, warning, fault). Greys and surfaces are not counted |
+| No blue for text and small objects | CERN, colour | Blue is no longer used; male is teal |
+| Context menus at most ten entries; toolbars at most fifteen buttons | CERN, Table 1 | The rhino menu has six entries; no page toolbar has more than five buttons |
+| Clear, specific error messages that say what to do | Henderson, microcopy and heuristic 9 | Error words in the language file name the problem and the next step (for example the notch number that cannot be cut, with the pattern's values) |
+| Tooltips for help; progressive disclosure | Henderson, cognitive load | (i) explanations; manuals and questions under Help and support |
+| Responsive on phones | Henderson, usability friction | Below 760 px the menu opens over the page, tables become cards and forms take the whole screen |
+| Contrast, and colour not the only signal | Henderson, accessibility | Light and dark schemes follow the system; sexes are told apart by colour and by word; dead or moved rhinos by a dashed card as well as grey |
 
 ## 6. Language
 
@@ -179,6 +224,9 @@ node tools/make-release.js ../rhino-manager-release.key
 - `data/` is never read from a release and never replaced.
 
 ## 8a. Behind a gateway and inside a dashboard
+
+A reserve without a dashboard uses Tailscale for phones instead (section 5, *Phones through Tailscale*, and the user manual, section 3a).
+
 
 Rhino Manager listens only on the PC it runs on (`127.0.0.1`, port 8790 unless changed). To reach it from elsewhere, a gateway on the same PC passes requests through.
 

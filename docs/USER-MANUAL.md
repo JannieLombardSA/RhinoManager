@@ -1,6 +1,6 @@
 # Rhino Manager: user manual
 
-For everyone who uses Rhino Manager. It follows the version shown at the bottom of every page and is kept up to date with each release. The same text is under **Help** in the program.
+For everyone who uses Rhino Manager. It follows the version shown at the bottom of every page and is kept up to date with each release. The same text is under **Help and support** in the program.
 
 ## 1. What Rhino Manager is
 
@@ -41,17 +41,45 @@ Rights are asked from EarthRanger again every few minutes, so a change there tak
 - **Start:** double-click **Rhino Manager** (desktop or the program folder). It starts in the background and opens in your browser.
 - **Stop:** double-click **Stop Rhino Manager**.
 - **Sign in** with your EarthRanger name and password. After a while without use you are signed out.
-- **The top of the page.** Your initials (top right) carry a green dot when EarthRanger can be reached and a red one when it cannot. Click them for your name, account and rights, the connection, and **Sign out**. Beside them are the **bell** (alerts, see 11f) and, while work runs in the background, a small progress bar (see 9).
-- **On a phone** the menu shows icons only; slide it sideways for the rest. **More** opens a menu with the name of each page. Tables become a list of cards with each value named, and forms open as a full page with Save and Cancel at the bottom.
+- **The menu** on the left lists every page, grouped as Register, Field, Analysis and Team, with Settings and Help and support at the bottom. The pin at its top keeps it open; without the pin it folds to a row of icons (point at an icon for its name) and opens over the page with the menu button or the **[** key. Each person's choice is kept in the browser for the next sign-in.
+- **Your initials** at the bottom of the menu carry a green dot when EarthRanger can be reached and a red one when it cannot. Click them for your name, account and rights, the connection, the keyboard shortcuts and **Sign out**.
+- **The page's own bar** at the top holds its title and its buttons. At its right are the **bell** (alerts, see 11f) and, while work runs in the background, a small progress bar (see 9).
+- **The status bar** at the bottom shows on every page whether EarthRanger can be reached, when sightings were last fetched and when the last backup was made.
+- **Explanations** sit behind a small (i) beside a word: point at it, or tap it on a phone.
+- **Right-click a rhino** in any list for a short menu: open it, its ears, its family tree, its sightings, or copy its name or notch number.
+- **Keys:** **Ctrl K** or **/** searches; **g** then a letter opens a page (o overview, a animals, f family tree, s sightings, r to review, n notch and dehorn, m map, t statistics, l change log, h help); **[** folds or opens the menu; **?** lists the keys; **Esc** closes a menu or window.
+- **Light and dark.** Rhino Manager follows the light or dark setting of the PC or phone.
+- **On a phone** the menu opens with the menu button at the top left and closes when a page is chosen. Tables become a list of cards with each value named, and forms open as a full page with Save and Cancel at the bottom. How phones reach Rhino Manager is in section 3a.
 - After signing in, a red band names any part of the EarthRanger connection that does not work. See section 12.
+
+## 3a. Phones and other computers
+
+Rhino Manager runs on one PC. Phones and laptops open it from that PC through **Tailscale**, a private network between the reserve's own devices. Nothing is opened to the internet, there is no dashboard or gateway to set up, and it works the same on the reserve's Wi-Fi and away from it. A phone keeps no copy of the register: every page is read from the PC and every change is saved there at once, so there is nothing to keep in step.
+
+A superuser sets it up once, **on the PC that runs Rhino Manager** (**Settings > Phones and other computers**):
+
+1. Install Tailscale on the PC from tailscale.com and sign in with the reserve's account. The card shows the PC's name and the account once this is done.
+2. If asked, allow HTTPS certificates for the Tailscale network (one click on the Tailscale page that opens).
+3. Select **Let phones in**. The card shows the address phones open, for example `https://ops-pc.tail1234.ts.net`, with **Copy** beside it.
+4. On each phone or laptop: install the Tailscale app, sign in with the same account, open the address and add it to the home screen. Rhino Manager then opens like an app.
+
+People sign in on the phone with their own EarthRanger name and password, as on the PC, and have the same rights. The **Sign-ins** page shows them as "Tailscale: name". **Stop phone access** closes the door again. Phone access can be switched on and off only on the PC itself, never from a phone.
+
+When the PC is switched off or asleep, the phone shows a page saying that Rhino Manager cannot be reached, and nothing else; no rhino record is kept on the phone. Tailscale's free Personal plan covers up to six people for non-commercial use; a reserve run as a business may need a paid plan (see tailscale.com/pricing).
 
 ## 4. First use
 
-The first time a browser opens Rhino Manager, a short **tutorial** walks through the pages. Open it again at any time under **Help**. After an update, a **New in this version** note is shown once.
+The first time a browser opens Rhino Manager, a short **tutorial** walks through the pages. Open it again at any time under **Help and support**. After an update, a **New in this version** note is shown once.
+
+**Help and support** also holds:
+
+- **Questions:** short answers to the questions people ask most, with a box to find one.
+- **Report or suggest:** report a problem, raise a concern or suggest a feature. Point at the part of Rhino Manager it is about (open another page from the menu first if needed) and click it, or choose **The whole page**. Say what happened and what should have happened, and give an email address if you want an answer. The whole message is shown before it goes: rhino names, notch numbers, IDs and positions are taken out, but leave out anything else the reserve keeps private. When email is set up under **Alerts > Sending**, **Send** sends it to the maker of Rhino Manager (jan.louis.lombard@gmail.com); otherwise copy it, or open it in an email program, and send it from there. At most five reports an hour are sent per person.
+- the user manual, the programmer's manual and the release notes.
 
 ## 5. Overview
 
-The population today: rhinos alive, by sex and by age class A to F, orphans in care, deaths this year, reports waiting for review and the rhinos longest not seen. **Fetch new sightings** asks EarthRanger at once; **Print** gives a printable page.
+The population today, in one row of figures: rhinos alive, by sex, orphans in care, deaths this year, reports waiting for review and the rhinos not seen lately. The (i) beside a figure says what it counts. Below are the age classes A to F and the rhinos longest not seen. **Fetch new sightings** asks EarthRanger at once; **Print** gives a printable page.
 
 | Age class | Age |
 |---|---|
@@ -156,7 +184,13 @@ A rhino that is not yet notched has no notch number. It is known by its name and
 
 ## 8. Family tree
 
-One card per mother line, the largest families first, calf under mother. A line that starts with a mother from outside the reserve is headed by her name. Rhinos without a known mother and without calves are gathered in the last card. Click a rhino to open its record.
+The page has three parts:
+
+- **Mother lines** on the left: every line that starts with a cow (or a rhino with calves) whose own mother is not in the register, the largest first, with its notch number, its generations and how many rhinos it holds. **Find a rhino or line** narrows the list to the lines holding that name. Rhinos with no mother and no calves recorded are under **Others** at the end.
+- **The tree** in the middle: the chosen line from left to right, the line mother first, then her calves, grand-calves and great-grand-calves. Each card shows the rhino's photo (a photo of the whole rhino, otherwise its newest ear photo, otherwise an outline), its name, notch number, age class and year of birth. The coloured edge is the sex: rust for female, teal for male, grey for not yet sexed. Dashed cards died or left the reserve. **Everyone** or **Alive only** (alive only keeps a dead mother when calves of hers are alive); **−**, **+** and **Fit** zoom.
+- **Details** on the right: the selected rhino's age class, birth, mother, status, when it was last seen and its calves, with **Open**, **Sightings** and **Ears**. Double-click a card to open the rhino.
+
+To put a photo on a card, add a photo on the rhino's Ears page and choose **the whole rhino** where it asks which ear it shows. Such a photo is never compared with the ear drawing.
 
 ## 8a. Notching and dehorning
 
@@ -180,20 +214,25 @@ Horn records are sensitive. They are in the encrypted register like everything e
 
 Each rhino's page has an **Ears** card with its latest ear drawing and whether it still fits. **Open ears** opens the Ears page: the photos on the left, the drawing on the right (one under the other on a phone).
 
-**The drawing** shows both ears as seen from behind the rhino. Notches are V-shaped cuts in the edge, holes are circles inside the ear, and tears are red zigzags. Each notch and hole carries its value; tears count for nothing. Under the drawing it says what the marks add up to, and whether that is the notch number.
+**The drawing** shows the rhino's head from the front, as the rhino faces you, the same way as the ear-notching pages of the Botswana 2007 monitoring guide. By default the ears are named by the rhino's own sides, so its **right ear is on the left of the picture**; a superuser can name them by the viewer's sides instead (**Settings > Ear drawings**). Notches are V-shaped cuts in the edge, holes are circles inside the ear, tears are zigzags and freehand lines show any other shape. Each cut notch and hole carries its value in gold; the pattern's positions that are not cut are shown faintly with their values, so the drawing reads like the guide's ear chart. Tears and freehand lines count for nothing. Under the drawing it says what the marks add up to, and whether that is the notch number.
+
+**Whole head**, **Right ear** and **Left ear** above the picture switch between the whole head and one ear close up; clicking an ear (with **Select**, and nothing selected) does the same. **Esc** goes back to the whole head.
+
+If the notch number cannot be drawn, a yellow note says why in plain words: no pattern is chosen under Settings, the number is not a plain number, or no combination of the pattern's positions adds up to it (for example 7 under a pattern of 1, 3, 5 and 100). Check the notch number, or the pattern.
 
 Until a drawing is saved, Rhino Manager makes one from the notch number and the reserve's ear-notch pattern (Settings): the fewest positions whose values add up to the number, placed in the pattern's order along each ear's edge, with the hundreds as holes. This is a starting point, not the reserve's exact positions: move each mark to where the photo shows it. With no pattern chosen under Settings, start from an empty drawing.
 
 To correct the drawing (superusers):
 
-1. Choose **Add a notch**, **Add a hole** or **Add a tear** and click on the ear: on the edge for a notch or tear, inside for a hole.
-2. Click a mark to select it (it turns gold). Give it its value, or **Remove this mark**. With **Select or move**, click elsewhere on the ears to move the selected mark there.
-3. **Start again from the notch number** throws the changes away.
-4. **Save as a new version**: say which photo it was drawn from and what changed or was checked. To confirm that the drawing still matches a new photo, save it again unchanged; that clears the "new photo to compare" flag.
+1. Choose **Notch**, **Hole** or **Tear** and click on the ear: on the edge for a notch or tear, inside for a hole.
+2. For a tear, a piece missing or any shape that no tool covers, choose **Draw** and draw it on the ear with the mouse, a finger or a pen. Close up is easier.
+3. Click a mark to select it (it turns gold). Give it its value, or **Remove this mark** (or press **Delete**). With **Select**, click elsewhere to move the selected mark there.
+4. **Undo** (↶, or **Ctrl Z**) takes back the last change, as many times as needed. **Start again from the notch number** throws all changes away.
+5. **Save as a new version**: say which photo it was drawn from and what changed or was checked. To confirm that the drawing still matches a new photo, save it again unchanged; that clears the "new photo to compare" flag.
 
 Every saved version is kept and shown under **Earlier versions**, with who drew it, when, and the notch number at the time. A version is never changed afterwards.
 
-**Photos.** **Add a photo** takes a JPEG, PNG or WebP photo of up to 15 MB from the PC or the phone (on a phone this can open the camera). Give the date it was taken and which ear it shows. **From EarthRanger** lists the pictures attached to the rhino's recent reports: **Look** shows one, **Keep as ear photo** keeps it. Nothing in EarthRanger is changed. If a picture you expect is not listed, **Look in EarthRanger again** reads the rhino's recent reports once more; it runs in the background.
+**Photos.** **Add a photo** takes a JPEG, PNG or WebP photo of up to 15 MB from the PC or the phone (on a phone this can open the camera). Give the date it was taken and which ear it shows, or **the whole rhino** for a photo for the family tree. **From EarthRanger** lists the pictures attached to the rhino's recent reports: **Look** shows one, **Keep as ear photo** keeps it. Nothing in EarthRanger is changed. If a picture you expect is not listed, **Look in EarthRanger again** reads the rhino's recent reports once more; it runs in the background.
 
 Before a photo is kept, its hidden information is removed: the position where it was taken, the phone, the time and any comments. The picture itself is not changed. Each photo is kept encrypted in the folder `data\photos` beside the register, with a checksum checked every time it is shown, and is copied into the backup folder (in `photos`) with every backup. Use **Zoom** and **Turn** to look closely. A photo is never removed: **Hide this photo** hides one taken by mistake, with a reason, and it can be shown again.
 
@@ -357,7 +396,7 @@ Buttons that change EarthRanger carry the mark **Changes EarthRanger**. Before a
 
 ## 11d. The EarthRanger page (superusers)
 
-**More > EarthRanger** holds everything that touches EarthRanger, in two parts. The top of the page says what Rhino Manager reads and the two things it can change.
+**EarthRanger** (menu, Team) holds everything that touches EarthRanger, in two parts. The top of the page says what Rhino Manager reads and the two things it can change.
 
 **1. Rhino ID list.** The dropdown field staff pick the rhino from on the sighting form. The page compares the list in EarthRanger with the register and gives a line for each difference, with the reason:
 
@@ -373,7 +412,7 @@ Press the button to make the changes; the pop-up names every value first. If the
 
 ### The standard sighting form
 
-**More > EarthRanger > 2. Sighting form** creates a new form in EarthRanger that fits the register. Use it when you want field staff to pick rhino IDs from the register's list instead of typing them.
+**EarthRanger > 2. Sighting form** creates a new form in EarthRanger that fits the register. Use it when you want field staff to pick rhino IDs from the register's list instead of typing them.
 
 1. Make the rhino ID list first, in part 1 of the page.
 2. Choose the form's name and the category it goes under, and untick the optional fields you do not want (place, activity, body condition).
@@ -386,11 +425,11 @@ On the form, the observer is EarthRanger's own Reported by, and the time and pos
 
 ## 11e. Change log (superusers)
 
-**More > Change log** lists every change to the register, newest first: when, who, what, which record and the reason. **What changed** opens the values of that change, each as before and after. Type in the box to find a person, an action or a value, and set the dates to narrow the period. The line at the top says whether the log checks out: lines can be added, never altered or removed.
+**Change log** (menu, Team) lists every change to the register, newest first: when, who, what, which record and the reason. **What changed** opens the values of that change, each as before and after. Type in the box to find a person, an action or a value, and set the dates to narrow the period. The line at the top says whether the log checks out: lines can be added, never altered or removed.
 
 ## 11f. Alerts
 
-The **bell** at the top of every page shows the latest alerts; the number on it is how many you have not seen (red when one of them is critical). Click an alert to go to the rhino or page it is about, or **Mark all as seen**. **All alerts** (or **More > Alerts**) lists every alert in a period, with what was sent and to whom. Each person sees only the alerts of the rules shown to them (see *Shown to* below); superusers see every alert. Each person's "seen" is their own.
+The **bell** at the top of every page shows the latest alerts; the number on it is how many you have not seen (red when one of them is critical). Click an alert to go to the rhino or page it is about, or **Mark all as seen**. **All alerts** (or **Alerts** in the menu) lists every alert in a period, with what was sent and to whom. Each person sees only the alerts of the rules shown to them (see *Shown to* below); superusers see every alert. Each person's "seen" is their own.
 
 Superusers set the alerts up on four more tabs.
 
@@ -425,13 +464,29 @@ Rules are checked after every fetch of sightings, after every change to the regi
 
 **Teams.** Groups of people, for example Ops Room, Ecology, Security and Management. Members are chosen from everyone who has signed in to Rhino Manager at least once (● means online now; see *Sign-ins*). Someone who has never signed in cannot be chosen yet. A person may be in several teams. A shared account with PIN profiles (the Ops Room) appears as each person who signed in with their own PIN, and as the account itself when someone signed in without choosing a profile.
 
-**People.** The people who receive alerts by email and WhatsApp, with their email address and WhatsApp number (with the country code, for example +267 71 234 567). They need no EarthRanger account; when they have one, choose it as their **EarthRanger user**, so that sending to their team reaches them too. **Test email** and **Test WhatsApp** send them a test message. Add only people who work with the rhinos and agreed to receive alerts, and remove them when they leave.
+**People.** The people who receive alerts by email, Telegram and WhatsApp, with their email address, Telegram chat and WhatsApp number (with the country code, for example +267 71 234 567). They need no EarthRanger account; when they have one, choose it as their **EarthRanger user**, so that sending to their team reaches them too. **Test email**, **Test Telegram** and **Test WhatsApp** send them a test message. Add only people who work with the rhinos and agreed to receive alerts, and remove them when they leave.
 
-**Email and WhatsApp.** How messages go out:
+**Sending.** How messages go out. Each way has its own card with numbered steps.
 
-- **Email through a mail server (SMTP):** the server, port, encryption (STARTTLS on 587 or TLS on 465), user name, password and sender address. For Gmail use an app password. Microsoft 365 switches this kind of sign-in off by default from the end of December 2026, so for a Microsoft 365 mailbox use the next choice.
-- **Email through Microsoft 365:** an app registered in the reserve's Microsoft 365 (Entra ID) with the *Mail.Send* application permission, given by an administrator; the tenant, the app's client ID and secret, and the mailbox it sends from. Ask the administrator to limit the app to that mailbox.
-- **WhatsApp:** a WhatsApp Business account in Meta's developer pages with its own phone number, its *phone number ID*, a permanent access token, and an approved utility message template with one variable (`{{1}}`) that carries the alert. Plain text messages reach only people who wrote to that number in the last 24 hours, so use the template. Meta may charge per template message, and each person must agree to receive messages from that number.
+*Email.* Choose what the reserve sends from:
+
+- **Gmail:** the server settings are filled in. Switch on 2-Step Verification on the Google account, create an *app password* at myaccount.google.com/apppasswords, and enter the Gmail address and that app password (not the normal password).
+- **Microsoft 365:** an app registered in the reserve's Microsoft 365 (Entra ID) with the *Mail.Send* application permission, given by an administrator; the tenant, the app's client ID and secret, and the mailbox it sends from. Ask the administrator to limit the app to that mailbox. Microsoft switches plain password sign-in for mail programs off by default from the end of December 2026, so this is the way for Microsoft 365.
+- **Outlook.com or Hotmail:** these addresses can no longer send for programs (Microsoft switched it off in September 2024). Use another way.
+- **Another mail server (SMTP):** the server, port, encryption (STARTTLS on 587 or TLS on 465), user name, password and sender address, as given by the reserve's internet or mail provider.
+
+**Send a test** sends a test email to any address typed beside it and says what the mail server answered. If the server accepted it but it does not arrive, look in the receiver's spam folder.
+
+Rhino Manager does not run a mail server of its own. Mail sent straight from a PC on an ordinary internet line is refused or put in spam by Gmail, Outlook and most others, so it would not reach people; a mail account the reserve already has is the dependable way.
+
+*Telegram* costs nothing and needs no business account:
+
+1. In Telegram, open **@BotFather**, send `/newbot`, give the bot a name and a username ending in "bot". BotFather answers with a **token**.
+2. Paste the token and select **Find chats**. Rhino Manager shows the bot's name, so you know the token works.
+3. Ask each person to open the bot in Telegram and press **Start** (or add the bot to a group, such as the Ops Room's group). Select **Find chats** again: the chats that wrote to the bot are listed with their numbers.
+4. Put each person's chat number under **People > Telegram chat**, and choose Telegram under a rule's **Send by**.
+
+*WhatsApp* needs a WhatsApp Business account with Meta. **How to set up WhatsApp, step by step** on the card walks through it: a Meta business portfolio, an app with WhatsApp in Meta's developer pages, a phone number that is not used in the WhatsApp app (or the reserve's existing WhatsApp Business app number, joined through a Meta partner), its *phone number ID*, a permanent access token from a system user, and an approved *utility* message template with one variable (`{{1}}`) that carries the alert. Plain text messages reach only people who wrote to that number in the last 24 hours, so use the template. Since 1 July 2025 Meta charges for each template message delivered, at the rate for the receiver's country; each person must agree to receive messages from that number.
 
 Passwords, secrets and tokens are kept in the encrypted register. Once saved they are never shown again: leave the field empty to keep them, or **Remove the passwords and tokens**. Every change here, and every test message, is in the change log; the secrets never are.
 
@@ -441,7 +496,7 @@ Fetches, and so alerts about sightings, happen while someone uses Rhino Manager 
 
 ## 11g. Sign-ins (superusers)
 
-**More > Sign-ins** shows, much like the connection list of a router:
+**Sign-ins** (menu, Team) shows, much like the connection list of a router:
 
 - **Online now**: everyone signed in at this moment, with their rights, the address they came from, the device (for example "Chrome on Android"), when they signed in and when they last did something (active, or idle after 5 minutes). It refreshes itself every 15 seconds. **End this session** signs a person out at once; this is written to the change log. Through the Ops Dashboard, the address is the one the gateway passes on, or "this PC" when it passes none.
 - **Sign-in log**: every sign-in and every refused one (wrong password, wrong PIN, blocked after too many tries, no rhino rights in EarthRanger, EarthRanger unreachable), with the period filter, a search, and when and why each session ended (signed out, idle too long, time limit, ended by a superuser, Rhino Manager restarted). The last 20,000 lines are kept.
@@ -449,7 +504,11 @@ Fetches, and so alerts about sightings, happen while someone uses Rhino Manager 
 
 ## 11h. Database layout
 
-**More > Database** shows how the register is built, for anyone who wants to understand it or analyse it. It shows no records, only how many rows each table has.
+**Database** (menu, Team) shows how the register is built, for anyone who wants to understand it or analyse it. It shows no records, only how many rows each table has.
+
+**One table and its links** (the first view) shows the chosen table in the middle with all its columns, the tables it points to on the left and the tables that point to it on the right, each with the columns that make the link and what the table holds. Click any table to put it in the middle, or choose one at the top. Dashed boxes are links Rhino Manager keeps by matching values; the others the database itself guards.
+
+**Everything** shows every table at once:
 
 - Each **box** is a table, grouped by subject: rhinos, field work and ears, sightings, alerts, people and sign-ins, and the program itself. The number in its corner is how many rows it has.
 - **◆** marks the key: the number that names each row. **→** marks a column that points at a row in another table.
@@ -467,6 +526,8 @@ On a phone the diagram scrolls sideways inside its frame.
 - **Backup:** folder, hour and number of backups kept. Any folder works: another disk, a USB disk, a network share, or a folder that OneDrive, Google Drive or Dropbox synchronises.
 - **Observers:** the accounts that capture for other people, and the word that names who else was present.
 - **Plug-ins:** BREPP site (black rhino). Switching it on adds the Black rhino page; that part is still in development.
+- **Ear drawings:** whether the ear drawing names the ears by the rhino's own left and right (the default, as in the Botswana 2007 guide) or by the viewer's.
+- **Phones and other computers:** let phones in through Tailscale (section 3a). Shown and changed only on the PC that runs Rhino Manager.
 - **Show inside a dashboard:** the addresses of dashboards that may show Rhino Manager in one of their pages. Leave it empty if you have no dashboard. People still sign in to Rhino Manager inside the dashboard.
 - **Updates:** the update address, **Check for updates**, and installing a release (section 14).
 - **Connection and backup:** **Test the EarthRanger connection** lists each part with a tick or a cross; **Back up now** writes a backup at once.
