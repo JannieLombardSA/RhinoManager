@@ -3975,3 +3975,39 @@ ul.db-cols li {
         display: none;
     }
 }
+
+/* ---------- 1.4.7: the bar stays in place; phones get a bar of their own ---------- */
+.top {
+    position: sticky;
+    margin-bottom: calc(-1 * var(--bar));
+    justify-content: flex-end;
+}
+.banner {
+    margin: 12px 150px 0 24px;
+}
+@media (max-width: 760px) {
+    .top {
+        height: 52px;
+        margin-bottom: 0;
+        padding: 0 8px;
+        gap: 6px;
+        background: var(--bg);
+        border-bottom: 1px solid var(--line);
+    }
+    .bell-wrap {
+        margin-right: 0;
+    }
+    .jobs-chip {
+        width: auto;
+        max-width: none;
+        margin: 0;
+    }
+    #main > .head {
+        position: static;
+        margin: 0 -12px 14px;
+        padding: 12px;
+    }
+    .banner {
+        margin: 10px 12px 0;
+    }
+}

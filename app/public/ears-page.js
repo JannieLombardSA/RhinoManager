@@ -42,14 +42,14 @@ window.RhinoEars = function earsPage(deps) {
     const HEAD_SIZE = 1408;
     const MIDDLE = HEAD_SIZE / 2;
     const VIEW = {
-        all: '190 40 1028 1270',
-        L: '905 40 320 400',
-        R: '183 40 320 400',
-        small: '215 50 978 360'
+        all: '190 0 1028 1310',
+        L: '905 0 320 440',
+        R: '183 0 320 440',
+        small: '215 0 978 410'
     };
     /**
-     * Each ear's rim from the base next to the head (0) to near the tip (100), every 20:
-     * x, y and the outward direction there.
+     * Each ear's rim from the base next to the head (0) through the tip (120) to the top
+     * edge (140), every 20: x, y and the outward direction there.
      */
     const RIM = {
         L: [
@@ -58,7 +58,9 @@ window.RhinoEars = function earsPage(deps) {
             [1080, 322, 0.62, 0.78],
             [1123, 256, 0.95, 0.32],
             [1133, 168, 1, 0.02],
-            [1137, 95, 1, -0.15]
+            [1137, 95, 1, -0.15],
+            [1141, 70, 0.7, -0.7],
+            [1095, 76, 0.05, -1]
         ],
         R: [
             [423, 360, -0.05, 1],
@@ -66,7 +68,9 @@ window.RhinoEars = function earsPage(deps) {
             [330, 320, -0.62, 0.78],
             [288, 256, -0.95, 0.32],
             [282, 168, -1, 0.02],
-            [271, 95, -1, -0.15]
+            [271, 95, -1, -0.15],
+            [267, 70, -0.7, -0.7],
+            [313, 76, -0.05, -1]
         ]
     };
     /** The box over each ear that holes and freehand lines are measured in (0 to 100). */
@@ -85,19 +89,20 @@ window.RhinoEars = function earsPage(deps) {
     const MAX_MARKS = 40;
     const MAX_UNDO = 50;
     const PERCENT = 100;
+    const RIM_END = 140;
     const TOOLS = ['select', 'notch', 'hole', 'tear', 'free'];
 
     /**
      * The point on an ear's rim.
      *
      * @param {string} ear "L" or "R" (the rhino's own).
-     * @param {number} at 0 (base next to the head) to 100 (near the tip).
+     * @param {number} at 0 (base next to the head) to 140 (the top edge past the tip).
      * @returns {{x: number, y: number, nx: number, ny: number}} The point and the outward
      *     direction there.
      */
     function edgePoint(ear, at) {
         const rim = RIM[ear];
-        const a = Math.max(0, Math.min(PERCENT, Number(at) || 0));
+        const a = Math.max(0, Math.min(RIM_END, Number(at) || 0));
         const k = Math.min(rim.length - 2, Math.floor(a / RIM_STEP));
         const f = (a - k * RIM_STEP) / RIM_STEP;
         const mix = i => rim[k][i] + (rim[k + 1][i] - rim[k][i]) * f;
@@ -892,7 +897,7 @@ window.RhinoEars = function earsPage(deps) {
         }
         let best = 0;
         let bestDistance = Infinity;
-        for (let at = 0; at <= PERCENT; at += 0.5) {
+        for (let at = 0; at <= RIM_END; at += 0.5) {
             const p = edgePoint(ear, at);
             const distance = Math.hypot(p.x - pt.x, p.y - pt.y);
             if (distance < bestDistance) {
