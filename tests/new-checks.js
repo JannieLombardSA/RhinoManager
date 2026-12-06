@@ -421,6 +421,18 @@ async function testEars(people, check, env) {
             ears.data.from_number.length === 3,
         ears.data && ears.data.from_number
     );
+    await people.jan('settings_set', { values: { NOTCH_PATTERN: 'botswana_tip' } });
+    ears = (await people.sam('ears', { rhino_id: id })).j;
+    const tipPlaces = ears.ok ? ears.data.positions.map(x => x.value + '@' + x.at) : [];
+    check(
+        'the tip layout cuts 4 and 40 on the top edge past the tip',
+        tipPlaces.indexOf('4@130') >= 0 &&
+            tipPlaces.indexOf('40@130') >= 0 &&
+            tipPlaces.indexOf('2@88') >= 0 &&
+            ears.data.from_number.some(m => m.value === 2 && m.at === 88),
+        tipPlaces
+    );
+    await people.jan('settings_set', { values: { NOTCH_PATTERN: 'botswana' } });
     const jpeg = phoneJpeg();
     let res = await people.sam('ear_photo_add', { rhino_id: id, data: jpeg.toString('base64') });
     check('a viewer may not add ear photos', res.status === 403);
