@@ -34,6 +34,12 @@ All notable changes to Rhino Manager are recorded in this file. The layout follo
 - **Release notes** now follow the Keep a Changelog layout, grouped by kind of change and dated.
 - The user manual, the programmer's manual and the tutorial were updated. The programmer's manual includes a checklist of the layout against the GUI guidelines of CERN (Antcheva, Brun and Rademakers) and the UI/UX design guide used for this release.
 
+### Fixed (patch, 6 December 2026)
+
+- **Phone layout.** The menu, background-work marker and alert bell stay at the top of the screen while a page scrolls; previously they scrolled away with the page. The same applies on wider screens.
+- **Page headings on phones.** A page's heading and description now scroll with the page instead of staying fixed, so long descriptions no longer cover most of the screen.
+- **Background-work marker on phones.** The marker no longer stretches into an empty box over the page title.
+
 ### Security
 
 - Requests forwarded by Tailscale are never treated as coming from the PC itself, and trust in local EarthRanger tokens is switched off while phone access is on.
