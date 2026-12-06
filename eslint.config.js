@@ -2,7 +2,7 @@
 /**
  * Lint rules for Rhino Manager.
  *
- * Taken from the two guides in the LL Earth Ranger project:
+ * Taken from two coding guides:
  *   "JavaScript Best Practices Guide" (IBM, 2013) and "Good Coding Practices" (Perrefort, 2020).
  * Where the 2013 guide predates modern JavaScript (it was written for `var`), the rule that keeps
  * its intent is used instead; see docs/CODING-STANDARD.md.

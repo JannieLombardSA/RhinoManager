@@ -1,6 +1,6 @@
 # Rhino Manager
 
-A rhino register for a reserve that uses EarthRanger. It keeps each rhino's details, ID codes, family, notching, ear photos and drawings, immobilisations, mortalities and removals in encrypted files, fetches rhino sightings from EarthRanger, and keeps EarthRanger's rhino dropdown in step with the register. It works on its own in a browser, and other programs (such as the LL Ops Dashboard through the LL Local Gateway) can read from it.
+A rhino register for a reserve that uses EarthRanger. It keeps each rhino's details, ID codes, family, notching, ear photos and drawings, immobilisations, mortalities and removals in encrypted files, fetches rhino sightings from EarthRanger, and keeps EarthRanger's rhino dropdown in step with the register. It works on its own in a browser and other programs on the same PC can read from it.
 
 Version 1.4.6.
 
@@ -21,7 +21,7 @@ Every change in EarthRanger is made with the signed-in person's own account, so 
 
 ## What it needs
 
-- A Windows PC that stays on (at LL: the Ops Room PC).
+- A Windows PC that stays on.
 - Node.js 22.13 or newer. Check with `node --version` in a Command Prompt. If it is older, install the LTS version from nodejs.org.
 - Nothing else is installed.
 
@@ -41,7 +41,7 @@ Every change in EarthRanger is made with the signed-in person's own account, so 
 6. If you loaded a first-register file, **delete that file**: it is not encrypted.
 7. As a superuser, open **EarthRanger** in the menu, check the planned changes and press the button to make them. Until then, Rhino Manager does not change EarthRanger's dropdown.
 
-From then on, use the **Rhino Manager** shortcut on the desktop: it starts Rhino Manager if it is not running and opens it in the browser. **Stop Rhino Manager** stops it (also in the Rhino Manager folder). Phones and other computers reach it through Tailscale, which a superuser switches on under **Settings > Phones and other computers** (no dashboard or gateway is needed); see section 3a of the user manual. A reserve that already runs a gateway can pass Rhino Manager through it instead.
+From then on, use the **Rhino Manager** shortcut on the desktop: it starts Rhino Manager if it is not running and opens it in the browser. **Stop Rhino Manager** stops it (also in the Rhino Manager folder). Phones and other computers reach it through Tailscale, which a superuser switches on under **Settings > Phones and other computers** (no dashboard or gateway is needed); see section 3a of the user manual. A reserve that already runs a web gateway on the PC can pass Rhino Manager through it instead (programmer's manual, section 8a).
 
 If something goes wrong, `app\run-with-window.cmd` runs Rhino Manager with its messages on screen. The same messages are kept in `data\logs`.
 
@@ -132,7 +132,7 @@ Rhino Manager looks for new releases in the `release` folder of its public repos
 - `node app\cli.js export-key`: show the key
 - `node app\cli.js restore <file>`: put a backup back
 
-## For the LL Local Gateway
+## For other programs on the same PC
 
 Rhino Manager listens only on this PC (127.0.0.1:8790). A program on the same PC may call `POST /api/<action>` with `Authorization: Bearer <the person's ER token>` instead of a Rhino Manager session. EarthRanger's answer for that token decides what it gets.
 
@@ -155,10 +155,8 @@ npm test
 
 ## Still to come
 
-- Stage 2: photos and documents per rhino, dehorning, genetics, introductions.
-- Stage 3: map, Excel and CSV import and export.
-- Stage 4: reports (population summary, notch sheet, PDF).
-- Stage 5: setup for other reserves, updates from the release folder, gateway handover.
+- Genetics and introductions per rhino.
+- Printed reports (population summary, notch sheet).
 
 ## Licence
 
