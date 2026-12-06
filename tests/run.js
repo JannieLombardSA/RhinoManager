@@ -808,7 +808,9 @@ async function testUpdates() {
         check('same version is not newer', !(await update.check(made.version)).newer);
         check(
             'versions compare by number, not as text',
-            update.compareVersions('1.10.0', '1.9.11') > 0
+            update.compareVersions('1.10.0', '1.9.11') > 0 &&
+                update.compareVersions('1.4.7.1', '1.4.7') > 0 &&
+                update.compareVersions('1.4.8', '1.4.7.1') > 0
         );
         const staged = await update.stage(OLD, { user: 'jan' });
         const filesDir = applier.places(dataDir).files;
@@ -1805,6 +1807,7 @@ async function main(seedFile) {
         await newChecks.testReach(people, check, { post });
         people.sam = await signInAs('sam');
         await newChecks.testEars(people, check, { dataDir: DATA, addEvent });
+        await newChecks.testPrintouts(people, check);
         const reserveChecks = path.join(__dirname, 'reserve-checks.js');
         if (seedFile && fs.existsSync(reserveChecks)) {
             await require(reserveChecks)(people, check);

@@ -729,4 +729,117 @@ async function testSupport(people, check) {
     }
 }
 
-module.exports = { testJobs, testAlerts, testEars, testReach, testTelegram, testSupport };
+/**
+ * Introductions, DNA samples, the father, and the three printouts (1.4.7).
+ *
+ * @param {Object} people Callers.
+ * @param {Function} check Records a check.
+ * @returns {Promise<void>} Done.
+ */
+async function testPrintouts(people, check) {
+    const cow = (
+        await people.jan('add', { name: 'Printcow', sex: 'F', notch: '25', reason: 'test' })
+    ).j.data;
+    const bull = (
+        await people.jan('add', { name: 'Printbull', sex: 'M', notch: '37', reason: 'test' })
+    ).j.data;
+    let res = await people.sam('introduction', {
+        rhino_id: cow.id,
+        date: '2023-04-12',
+        source: 'X'
+    });
+    check('a viewer may not record an introduction', res.status === 403);
+    res = await people.jan('introduction', { rhino_id: cow.id, date: '2023-04-12' });
+    check('an introduction needs where the rhino came from', !res.j.ok, res.j);
+    res = await people.jan('introduction', {
+        rhino_id: cow.id,
+        date: '2023-04-12',
+        source: 'Test Park',
+        source_id: 'TP 7',
+        permit: 'P1'
+    });
+    check(
+        'an introduction is kept',
+        res.j.ok &&
+            res.j.data.introductions.length === 1 &&
+            res.j.data.introductions[0].source === 'Test Park',
+        res.j
+    );
+    const introId = res.j.id;
+    res = await people.jan('dna_sample', { rhino_id: cow.id, date: '2023-04-12', kind: 'bone' });
+    check('an unknown kind of DNA sample is refused', !res.j.ok, res.j);
+    res = await people.jan('dna_sample', {
+        rhino_id: cow.id,
+        date: '2023-04-12',
+        kind: 'blood',
+        sample_number: 'KIT 42',
+        sent_on: '2023-04-20'
+    });
+    check(
+        'a DNA sample is kept',
+        res.j.ok && res.j.data.dna_samples[0].sample_number === 'KIT 42',
+        res.j
+    );
+    res = await people.jan('update', { id: cow.id, fields: { sire_id: cow.id }, reason: 'test' });
+    check('a cow cannot be a father', !res.j.ok, res.j);
+    res = await people.jan('update', { id: cow.id, fields: { sire_id: bull.id }, reason: 'test' });
+    const seen = (await people.sam('rhino', { id: cow.id })).j.data;
+    check('the father is kept and named', res.j.ok && seen.sire_name === 'Printbull', res.j);
+
+    res = await people.sam('printout', {
+        kind: 'identikits',
+        ids: [cow.id]
+    });
+    const kit = res.j.ok ? res.j.data.rhinos[0] : null;
+    check(
+        'a viewer may print an identikit with its family, origin, DNA and ears',
+        kit &&
+            kit.father === 'Printbull' &&
+            kit.introduction.source === 'Test Park' &&
+            kit.dna.length === 1 &&
+            kit.ears.source === 'number' &&
+            kit.ears.sum === 25,
+        res.j
+    );
+    res = await people.sam('printout', { kind: 'identikits' });
+    const alive = (await people.sam('list', {})).j.data.length;
+    check(
+        'with no rhinos chosen, every living rhino gets an identikit',
+        res.j.ok && res.j.data.rhinos.length === alive,
+        res.j.data && res.j.data.rhinos.length
+    );
+    res = await people.sam('printout', { kind: 'notch_sheet' });
+    const numbers = res.j.ok ? res.j.data.rhinos.map(r => Number(r.ears.number) || Infinity) : [];
+    check(
+        'the notch sheet lists every living rhino by notch number',
+        numbers.length === alive && numbers.every((n, i) => i === 0 || numbers[i - 1] <= n),
+        numbers
+    );
+    res = await people.sam('printout', { kind: 'population', year: '2023' });
+    check(
+        'the population summary counts the introductions of the year',
+        res.j.ok &&
+            res.j.data.summary.year === '2023' &&
+            res.j.data.summary.introductions.some(i => i.name === 'Printcow'),
+        res.j
+    );
+    res = await people.sam('printout', { kind: 'poster' });
+    check('an unknown printout is refused', !res.j.ok);
+    res = await people.jan('delete', {
+        entity: 'introduction',
+        id: introId,
+        confirm: introId,
+        reason: 'test'
+    });
+    check('an introduction recorded by mistake can be deleted', res.j.ok, res.j);
+}
+
+module.exports = {
+    testJobs,
+    testAlerts,
+    testEars,
+    testReach,
+    testTelegram,
+    testSupport,
+    testPrintouts
+};
