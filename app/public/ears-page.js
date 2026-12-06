@@ -11,28 +11,19 @@
 window.RhinoEars = function earsPage(deps) {
     const { api, T, esc, $, $all, banner, form, fmtUtc, fmtDate } = deps;
     const SVG_NS = 'http://www.w3.org/2000/svg';
-    const WIDTH = 520;
-    const HEIGHT = 300;
-    /** Centre and size of each ear in the drawing. */
-    const EAR = {
-        L: { cx: 130, base: 266, rx: 100, ry: 228, flip: false },
-        R: { cx: 390, base: 266, rx: 100, ry: 228, flip: true }
-    };
-    const NOTCH_DEPTH = 22;
-    const NOTCH_HALF = 12;
-    const HOLE_RADIUS = 10;
-    const HIT_PX = 18;
-    const PERCENT = 100;
-    const TOOLS = ['select', 'notch', 'hole', 'tear'];
     /** EXIF orientation as a turn in degrees (mirrored photos are shown turned only). */
     const TURNS = { 1: 0, 2: 0, 3: 180, 4: 180, 5: 90, 6: 90, 7: 270, 8: 270 };
     const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
-    const SIDES = ['left', 'right', 'both', 'unknown'];
+    const SIDES = ['left', 'right', 'both', 'unknown', 'portrait'];
+    let keysWired = false;
     const state = {
         data: null,
         marks: [],
         selected: -1,
         tool: 'select',
+        view: 'all',
+        undo: [],
+        drawing: null,
         dirty: false,
         photoId: null,
         turn: 0,
@@ -42,43 +33,122 @@ window.RhinoEars = function earsPage(deps) {
 
     /* ---------- geometry ---------- */
 
+    /*
+     * The drawing is the head seen from the front (app/public/ear-head.png, 1408 by 1408).
+     * Marks are kept per ear as the rhino's own left (L) and right (R), so the rhino's left
+     * ear is on the right of the picture. Points below are in the picture's pixels.
+     */
+    const HEAD_SRC = 'ear-head.png';
+    const HEAD_SIZE = 1408;
+    const MIDDLE = HEAD_SIZE / 2;
+    const VIEW = {
+        all: '190 40 1028 1270',
+        L: '905 40 320 400',
+        R: '183 40 320 400',
+        small: '215 50 978 360'
+    };
     /**
-     * The point on an ear's edge.
+     * Each ear's rim from the base next to the head (0) to near the tip (100), every 20:
+     * x, y and the outward direction there.
+     */
+    const RIM = {
+        L: [
+            [985, 360, 0.05, 1],
+            [1014, 352, 0.12, 1],
+            [1080, 322, 0.62, 0.78],
+            [1123, 256, 0.95, 0.32],
+            [1133, 168, 1, 0.02],
+            [1137, 95, 1, -0.15]
+        ],
+        R: [
+            [423, 360, -0.05, 1],
+            [392, 352, -0.12, 1],
+            [330, 320, -0.62, 0.78],
+            [288, 256, -0.95, 0.32],
+            [282, 168, -1, 0.02],
+            [271, 95, -1, -0.15]
+        ]
+    };
+    /** The box over each ear that holes and freehand lines are measured in (0 to 100). */
+    const BOX = {
+        L: { inner: 960, outer: 1160, top: 70, bottom: 370 },
+        R: { inner: 448, outer: 248, top: 70, bottom: 370 }
+    };
+    const RIM_STEP = 20;
+    const NOTCH_DEPTH = 36;
+    const NOTCH_HALF = 22;
+    const TEAR_DEPTH = 44;
+    const HOLE_RADIUS = 18;
+    const LABEL_OUT = 50;
+    const HIT = 34;
+    const FREE_STEP = 4;
+    const MAX_MARKS = 40;
+    const MAX_UNDO = 50;
+    const PERCENT = 100;
+    const TOOLS = ['select', 'notch', 'hole', 'tear', 'free'];
+
+    /**
+     * The point on an ear's rim.
      *
-     * @param {string} ear "L" or "R".
-     * @param {number} at 0 (outer base) to 100 (inner base), over the tip.
+     * @param {string} ear "L" or "R" (the rhino's own).
+     * @param {number} at 0 (base next to the head) to 100 (near the tip).
      * @returns {{x: number, y: number, nx: number, ny: number}} The point and the outward
      *     direction there.
      */
     function edgePoint(ear, at) {
-        const e = EAR[ear];
-        const angle = (Math.PI * at) / PERCENT;
-        const side = e.flip ? 1 : -1;
-        const x = e.cx + side * e.rx * Math.cos(angle);
-        const y = e.base - e.ry * Math.sin(angle);
-        let nx = (x - e.cx) / (e.rx * e.rx);
-        let ny = (y - e.base) / (e.ry * e.ry);
+        const rim = RIM[ear];
+        const a = Math.max(0, Math.min(PERCENT, Number(at) || 0));
+        const k = Math.min(rim.length - 2, Math.floor(a / RIM_STEP));
+        const f = (a - k * RIM_STEP) / RIM_STEP;
+        const mix = i => rim[k][i] + (rim[k + 1][i] - rim[k][i]) * f;
+        let nx = mix(2);
+        let ny = mix(3);
         const length = Math.hypot(nx, ny) || 1;
         nx /= length;
         ny /= length;
-        return { x, y, nx, ny };
+        return { x: mix(0), y: mix(1), nx, ny };
     }
 
     /**
-     * Where a hole sits.
+     * A point measured in an ear's box, as a point in the picture.
      *
      * @param {string} ear "L" or "R".
-     * @param {number} px 0 (outer side) to 100 (inner side).
-     * @param {number} py 0 (tip) to 100 (base).
+     * @param {number} u 0 (next to the head) to 100 (outer side).
+     * @param {number} v 0 (top) to 100 (base).
      * @returns {{x: number, y: number}} The point.
      */
-    function holePoint(ear, px, py) {
-        const e = EAR[ear];
-        const across = (px / PERCENT) * 2 * e.rx;
+    function fromBox(ear, u, v) {
+        const b = BOX[ear];
         return {
-            x: e.flip ? e.cx + e.rx - across : e.cx - e.rx + across,
-            y: e.base - e.ry + (py / PERCENT) * e.ry
+            x: b.inner + ((b.outer - b.inner) * u) / PERCENT,
+            y: b.top + ((b.bottom - b.top) * v) / PERCENT
         };
+    }
+
+    /**
+     * A point in the picture, measured in an ear's box.
+     *
+     * @param {string} ear "L" or "R".
+     * @param {{x: number, y: number}} pt The point.
+     * @returns {{u: number, v: number}} The measure, rounded to a tenth.
+     */
+    function toBox(ear, pt) {
+        const b = BOX[ear];
+        const round = n => Math.round(n * 10) / 10;
+        return {
+            u: round(((pt.x - b.inner) / (b.outer - b.inner)) * PERCENT),
+            v: round(((pt.y - b.top) / (b.bottom - b.top)) * PERCENT)
+        };
+    }
+
+    /**
+     * Which ear a point of the picture is nearer to.
+     *
+     * @param {{x: number}} pt The point.
+     * @returns {string} "L" (right of the picture) or "R".
+     */
+    function earAt(pt) {
+        return pt.x >= MIDDLE ? 'L' : 'R';
     }
 
     /**
@@ -88,12 +158,76 @@ window.RhinoEars = function earsPage(deps) {
      * @returns {{x: number, y: number}} The point.
      */
     function markPoint(mark) {
-        return mark.kind === 'hole'
-            ? holePoint(mark.ear, mark.x, mark.y)
-            : edgePoint(mark.ear, mark.at);
+        if (mark.kind === 'hole') {
+            return fromBox(mark.ear, mark.x, mark.y);
+        }
+        if (mark.kind === 'free') {
+            const first = mark.points[0];
+            return fromBox(mark.ear, first[0], first[1]);
+        }
+        return edgePoint(mark.ear, mark.at);
+    }
+
+    /**
+     * How far a point is from a mark.
+     *
+     * @param {Object} mark The mark.
+     * @param {{x: number, y: number}} pt The point.
+     * @returns {number} The distance in the picture's pixels.
+     */
+    function distanceTo(mark, pt) {
+        if (mark.kind === 'free') {
+            return Math.min.apply(
+                null,
+                mark.points.map(p => {
+                    const q = fromBox(mark.ear, p[0], p[1]);
+                    return Math.hypot(q.x - pt.x, q.y - pt.y);
+                })
+            );
+        }
+        const p = markPoint(mark);
+        return Math.hypot(p.x - pt.x, p.y - pt.y);
+    }
+
+    /**
+     * An ear's name, by the reserve's choice of sides (Settings, Ear drawings).
+     *
+     * @param {string} ear "L" or "R" (the rhino's own).
+     * @returns {string} The name.
+     */
+    function earName(ear) {
+        if (state.data && state.data.sides === 'viewer') {
+            return T(ear === 'L' ? 'ears.rightSeen' : 'ears.leftSeen');
+        }
+        return T(ear === 'L' ? 'ears.left' : 'ears.right');
     }
 
     /* ---------- drawing ---------- */
+
+    /**
+     * Points as an SVG points list.
+     *
+     * @param {number[][]} points The points.
+     * @returns {string} "x,y x,y".
+     */
+    function pointList(points) {
+        return points.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    }
+
+    /**
+     * Where a mark's value is written: outside the rim, or under a hole.
+     *
+     * @param {Object} mark The mark (or an empty position).
+     * @returns {{x: number, y: number}} The point.
+     */
+    function labelPoint(mark) {
+        if (mark.kind === 'hole') {
+            const p = fromBox(mark.ear, mark.x, mark.y);
+            return { x: p.x, y: p.y + HOLE_RADIUS + 40 };
+        }
+        const p = edgePoint(mark.ear, mark.at);
+        return { x: p.x + p.nx * LABEL_OUT, y: p.y + p.ny * LABEL_OUT + 12 };
+    }
 
     /**
      * One mark as SVG.
@@ -104,118 +238,144 @@ window.RhinoEars = function earsPage(deps) {
      * @returns {string} SVG.
      */
     function markSvg(mark, chosen, withValue) {
-        const ring = chosen ? ' class="chosen"' : '';
         let shape;
-        let label;
         if (mark.kind === 'hole') {
             const p = markPoint(mark);
             shape =
                 '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + HOLE_RADIUS + '" class="hole"/>';
-            label = { x: p.x, y: p.y + HOLE_RADIUS + 16 };
+        } else if (mark.kind === 'free') {
+            shape =
+                '<polyline class="free" points="' +
+                pointList(
+                    mark.points.map(q => {
+                        const p = fromBox(mark.ear, q[0], q[1]);
+                        return [p.x, p.y];
+                    })
+                ) +
+                '"/>';
         } else {
             const p = edgePoint(mark.ear, mark.at);
             const tx = -p.ny;
             const ty = p.nx;
-            const inX = p.x - p.nx * NOTCH_DEPTH;
-            const inY = p.y - p.ny * NOTCH_DEPTH;
             if (mark.kind === 'notch') {
+                const side = (sign, out) => [
+                    p.x + sign * tx * NOTCH_HALF + p.nx * out,
+                    p.y + sign * ty * NOTCH_HALF + p.ny * out
+                ];
+                const tip = [p.x - p.nx * NOTCH_DEPTH, p.y - p.ny * NOTCH_DEPTH];
                 shape =
-                    '<polygon class="notch" points="' +
-                    [
-                        [p.x + tx * NOTCH_HALF + p.nx * 2, p.y + ty * NOTCH_HALF + p.ny * 2],
-                        [inX, inY],
-                        [p.x - tx * NOTCH_HALF + p.nx * 2, p.y - ty * NOTCH_HALF + p.ny * 2]
-                    ]
-                        .map(pt => pt[0].toFixed(1) + ',' + pt[1].toFixed(1))
-                        .join(' ') +
+                    '<polygon class="cut-out" points="' +
+                    pointList([side(1, 10), tip, side(-1, 10)]) +
+                    '"/><polyline class="notch" points="' +
+                    pointList([side(1, 2), tip, side(-1, 2)]) +
                     '"/>';
             } else {
-                const zig = [0, 1, 2, 3].map(i => {
-                    const depth = (i * NOTCH_DEPTH) / 3;
-                    const swing = i % 2 === 0 ? -4 : 4;
-                    return (
-                        (p.x - p.nx * depth + tx * swing).toFixed(1) +
-                        ',' +
-                        (p.y - p.ny * depth + ty * swing).toFixed(1)
-                    );
+                const zig = [0, 1, 2, 3, 4].map(i => {
+                    const depth = (i * TEAR_DEPTH) / 4 - 4;
+                    const swing = i % 2 === 0 ? -7 : 7;
+                    return [p.x - p.nx * depth + tx * swing, p.y - p.ny * depth + ty * swing];
                 });
-                shape = '<polyline class="tear" points="' + zig.join(' ') + '"/>';
+                shape = '<polyline class="tear" points="' + pointList(zig) + '"/>';
             }
-            label = { x: p.x - p.nx * (NOTCH_DEPTH + 16), y: p.y - p.ny * (NOTCH_DEPTH + 16) + 5 };
         }
-        const value =
-            withValue && mark.value
-                ? '<text x="' +
-                  label.x.toFixed(1) +
-                  '" y="' +
-                  label.y.toFixed(1) +
-                  '" class="mark-value">' +
-                  esc(mark.value) +
-                  '</text>'
-                : '';
-        return '<g' + ring + '>' + shape + value + '</g>';
+        let value = '';
+        if (withValue && mark.value && mark.kind !== 'free' && mark.kind !== 'tear') {
+            const at = labelPoint(mark);
+            value =
+                '<text x="' +
+                at.x.toFixed(1) +
+                '" y="' +
+                at.y.toFixed(1) +
+                '" class="mark-value">' +
+                esc(mark.value) +
+                '</text>';
+        }
+        return '<g' + (chosen ? ' class="chosen"' : '') + '>' + shape + value + '</g>';
     }
 
     /**
-     * Both ears with their marks.
+     * The pattern's positions that no mark uses yet, faint, with their values.
      *
      * @param {Object[]} marks The marks.
-     * @param {Object} [opts] selected (index), small (no words), id.
+     * @returns {string} SVG.
+     */
+    function emptyPositionsSvg(marks) {
+        const slots = (state.data && state.data.positions) || [];
+        const used = marks.slice();
+        return slots
+            .filter(slot => {
+                const i = used.findIndex(
+                    m =>
+                        m.ear === slot.ear && m.kind === slot.kind && Number(m.value) === slot.value
+                );
+                if (i >= 0) {
+                    used.splice(i, 1);
+                    return false;
+                }
+                return true;
+            })
+            .map(slot => {
+                const at = labelPoint(slot);
+                const p = markPoint(slot);
+                const dot =
+                    slot.kind === 'hole'
+                        ? '<circle cx="' +
+                          p.x +
+                          '" cy="' +
+                          p.y +
+                          '" r="' +
+                          HOLE_RADIUS +
+                          '" class="slot-hole"/>'
+                        : '<circle cx="' +
+                          p.x.toFixed(1) +
+                          '" cy="' +
+                          p.y.toFixed(1) +
+                          '" r="6" class="slot"/>';
+                return (
+                    dot +
+                    '<text x="' +
+                    at.x.toFixed(1) +
+                    '" y="' +
+                    at.y.toFixed(1) +
+                    '" class="slot-value">' +
+                    esc(slot.value) +
+                    '</text>'
+                );
+            })
+            .join('');
+    }
+
+    /**
+     * The head with both ears and their marks.
+     *
+     * @param {Object[]} marks The marks.
+     * @param {Object} [opts] selected (index), small (ears only, no values), id, view.
      * @returns {string} SVG.
      */
     function earsSvg(marks, opts) {
         const o = opts || {};
-        const outline = ear => {
-            const e = EAR[ear];
-            return (
-                '<path class="ear" d="M' +
-                (e.cx - e.rx) +
-                ' ' +
-                e.base +
-                ' A' +
-                e.rx +
-                ' ' +
-                e.ry +
-                ' 0 0 1 ' +
-                (e.cx + e.rx) +
-                ' ' +
-                e.base +
-                ' Z"/>'
-            );
-        };
-        const words = o.small
-            ? ''
-            : '<text x="' +
-              EAR.L.cx +
-              '" y="' +
-              (HEIGHT - 2) +
-              '" class="ear-name">' +
-              esc(T('ears.left')) +
-              '</text><text x="' +
-              EAR.R.cx +
-              '" y="' +
-              (HEIGHT - 2) +
-              '" class="ear-name">' +
-              esc(T('ears.right')) +
-              '</text>';
+        const view = o.small ? VIEW.small : VIEW[o.view || 'all'];
         return (
             '<svg xmlns="' +
             SVG_NS +
-            '" viewBox="0 0 ' +
-            WIDTH +
-            ' ' +
-            HEIGHT +
+            '" viewBox="' +
+            view +
             '" class="ears-svg' +
             (o.small ? ' small' : '') +
+            (o.tool ? ' tool-' + o.tool : '') +
             '"' +
             (o.id ? ' id="' + o.id + '"' : '') +
             ' role="img" aria-label="' +
             esc(T('ears.drawing')) +
-            '">' +
-            outline('L') +
-            outline('R') +
+            '"><image href="' +
+            HEAD_SRC +
+            '" x="0" y="0" width="' +
+            HEAD_SIZE +
+            '" height="' +
+            HEAD_SIZE +
+            '"/>' +
+            (o.small ? '' : emptyPositionsSvg(marks)) +
             marks.map((mark, i) => markSvg(mark, i === o.selected, !o.small)).join('') +
-            words +
             '</svg>'
         );
     }
@@ -228,7 +388,8 @@ window.RhinoEars = function earsPage(deps) {
      */
     function sumOf(marks) {
         return marks.reduce(
-            (sum, mark) => sum + (mark.kind === 'tear' ? 0 : Number(mark.value) || 0),
+            (sum, mark) =>
+                sum + (mark.kind === 'tear' || mark.kind === 'free' ? 0 : Number(mark.value) || 0),
             0
         );
     }
@@ -251,6 +412,9 @@ window.RhinoEars = function earsPage(deps) {
             : (data.from_number || []).map(m => Object.assign({}, m));
         state.selected = -1;
         state.tool = 'select';
+        state.view = 'all';
+        state.undo = [];
+        state.drawing = null;
         state.dirty = !latest && state.marks.length > 0;
         const shown = data.photos.find(p => !p.hidden);
         state.photoId = shown ? shown.id : null;
@@ -294,9 +458,11 @@ window.RhinoEars = function earsPage(deps) {
             '<div class="card"><div class="row between"><h3>' +
             esc(T('ears.drawingTitle')) +
             '</h3><span class="small muted">' +
-            esc(T('ears.fromBehind')) +
+            esc(T('ears.facing')) +
             '</span></div>' +
+            misfitHtml() +
             (su ? toolsHtml() : '') +
+            viewsHtml() +
             '<div id="ear-canvas" class="ear-canvas"></div>' +
             '<div id="ear-mark" class="ear-mark"></div>' +
             '<p id="ear-sum" class="small"></p>' +
@@ -315,8 +481,15 @@ window.RhinoEars = function earsPage(deps) {
         drawViewer();
         drawCanvas();
         drawVersions();
+        $all('[data-view]').forEach(b =>
+            b.addEventListener('click', () => setView(b.dataset.view))
+        );
         if (su) {
             wireTools();
+        }
+        if (!keysWired) {
+            document.addEventListener('keydown', onKey);
+            keysWired = true;
         }
     }
 
@@ -332,27 +505,104 @@ window.RhinoEars = function earsPage(deps) {
     }
 
     /**
-     * The tools for drawing.
+     * Why the notch number cannot be drawn, in plain words, when it cannot.
+     *
+     * @returns {string} HTML, or nothing.
+     */
+    function misfitHtml() {
+        const d = state.data;
+        if (!d.misfit || d.misfit === 'none') {
+            return '';
+        }
+        const words = T('ears.misfit.' + d.misfit, {
+            number: d.notch_number,
+            pattern: d.pattern ? T('notchPattern.' + d.pattern) : '',
+            values: d.pattern_values.join(', ')
+        });
+        return '<p class="note warn">' + esc(words) + '</p>';
+    }
+
+    /**
+     * The tools for drawing, and undo.
      *
      * @returns {string} HTML.
      */
     function toolsHtml() {
         return (
-            '<div class="chips ear-tools">' +
+            '<div class="row ear-tools"><div class="segmented" role="group">' +
             TOOLS.map(
                 tool =>
-                    '<button type="button" class="chip' +
-                    (tool === state.tool ? ' on' : '') +
+                    '<button type="button" class="' +
+                    (tool === state.tool ? 'on' : '') +
                     '" data-tool="' +
                     tool +
+                    '" title="' +
+                    esc(T('ears.toolTip.' + tool)) +
                     '">' +
                     esc(T('ears.tool.' + tool)) +
                     '</button>'
             ).join('') +
-            '</div><p class="small muted">' +
-            esc(T('ears.toolHelp')) +
-            '</p>'
+            '</div><button type="button" id="ear-undo" class="icon" title="' +
+            esc(T('ears.undo')) +
+            '" aria-label="' +
+            esc(T('ears.undo')) +
+            '" disabled>↶</button></div>'
         );
+    }
+
+    /**
+     * Whole head, or one ear close up. The ear on the left of the picture comes first.
+     *
+     * @returns {string} HTML.
+     */
+    function viewsHtml() {
+        return (
+            '<div class="row ear-views"><div class="segmented" role="group">' +
+            [
+                ['all', T('ears.view.all')],
+                ['R', earName('R')],
+                ['L', earName('L')]
+            ]
+                .map(
+                    v =>
+                        '<button type="button" data-view="' +
+                        v[0] +
+                        '" class="' +
+                        (v[0] === state.view ? 'on' : '') +
+                        '">' +
+                        esc(v[1]) +
+                        '</button>'
+                )
+                .join('') +
+            '</div></div>'
+        );
+    }
+
+    /**
+     * Keep the marks as they are, so the next change can be undone.
+     *
+     * @returns {void}
+     */
+    function remember() {
+        state.undo.push(JSON.stringify(state.marks));
+        if (state.undo.length > MAX_UNDO) {
+            state.undo.shift();
+        }
+    }
+
+    /**
+     * Undo the last change to the drawing.
+     *
+     * @returns {void}
+     */
+    function undo() {
+        if (state.undo.length === 0) {
+            return;
+        }
+        state.marks = JSON.parse(state.undo.pop());
+        state.selected = -1;
+        state.dirty = true;
+        drawCanvas();
     }
 
     /**
@@ -361,10 +611,21 @@ window.RhinoEars = function earsPage(deps) {
      * @returns {void}
      */
     function drawCanvas() {
-        $('#ear-canvas').innerHTML = earsSvg(state.marks, {
-            selected: state.selected,
-            id: 'ear-svg'
-        });
+        let names = '<span>' + esc(earName('R')) + '</span><span>' + esc(earName('L')) + '</span>';
+        if (state.view !== 'all') {
+            names = '<span>' + esc(earName(state.view)) + '</span>';
+        }
+        $('#ear-canvas').innerHTML =
+            '<div class="ear-names">' +
+            names +
+            '</div>' +
+            earsSvg(state.marks, {
+                selected: state.selected,
+                id: 'ear-svg',
+                view: state.view,
+                tool: deps.superuser() ? state.tool : ''
+            });
+        $('#ear-canvas').classList.toggle('close-up', state.view !== 'all');
         const number = state.data.notch_number;
         const sum = sumOf(state.marks);
         let words;
@@ -379,8 +640,13 @@ window.RhinoEars = function earsPage(deps) {
         sumEl.textContent = words + (state.dirty ? ' ' + T('ears.unsaved') : '');
         sumEl.className = 'small ' + (number && sum !== Number(number) ? 'error' : 'muted');
         drawMarkEditor();
+        const svg = $('#ear-svg');
+        svg.addEventListener('click', onCanvasClick);
         if (deps.superuser()) {
-            $('#ear-svg').addEventListener('click', onCanvasClick);
+            svg.addEventListener('pointerdown', onPointerDown);
+            if ($('#ear-undo')) {
+                $('#ear-undo').disabled = state.undo.length === 0;
+            }
         }
     }
 
@@ -419,9 +685,9 @@ window.RhinoEars = function earsPage(deps) {
             '<div class="row"><strong>' +
             esc(T('ears.kind.' + mark.kind)) +
             ', ' +
-            esc(T(mark.ear === 'L' ? 'ears.left' : 'ears.right')) +
+            esc(earName(mark.ear)) +
             '</strong>' +
-            (mark.kind === 'tear'
+            (mark.kind === 'tear' || mark.kind === 'free'
                 ? ''
                 : '<label class="inline">' +
                   esc(T('ears.value')) +
@@ -433,12 +699,14 @@ window.RhinoEars = function earsPage(deps) {
             '</button></div>';
         if ($('#mark-value')) {
             $('#mark-value').addEventListener('change', event => {
+                remember();
                 mark.value = event.target.value ? Number(event.target.value) : null;
                 state.dirty = true;
                 drawCanvas();
             });
         }
         $('#mark-remove').addEventListener('click', () => {
+            remember();
             state.marks.splice(state.selected, 1);
             state.selected = -1;
             state.dirty = true;
@@ -447,42 +715,83 @@ window.RhinoEars = function earsPage(deps) {
     }
 
     /**
-     * A click on the drawing: select a mark, move the selected mark, or add one.
+     * A point of the page as a point of the picture.
+     *
+     * @param {Event} event A mouse or pointer event on the drawing.
+     * @returns {{x: number, y: number}|null} The point.
+     */
+    function pictureAt(event) {
+        const svg = $('#ear-svg');
+        const ctm = svg && svg.getScreenCTM();
+        if (!ctm) {
+            return null;
+        }
+        return new window.DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
+    }
+
+    /**
+     * Pixels of the picture per pixel of the screen, so marks are as easy to hit at any size.
+     *
+     * @returns {number} The scale, at least 1.
+     */
+    function hitScale() {
+        const svg = $('#ear-svg');
+        const width = Number(svg.getAttribute('viewBox').split(' ')[2]);
+        return Math.max(1, width / svg.getBoundingClientRect().width);
+    }
+
+    /**
+     * Show the whole head, or one ear close up.
+     *
+     * @param {string} view all, L or R.
+     * @returns {void}
+     */
+    function setView(view) {
+        state.view = view;
+        $all('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+        drawCanvas();
+    }
+
+    /**
+     * A click on the drawing: select a mark, move the selected mark, add one, or, with
+     * nothing to do, show the ear clicked close up.
      *
      * @param {MouseEvent} event The click.
      * @returns {void}
      */
     function onCanvasClick(event) {
-        const svg = $('#ear-svg');
-        const ctm = svg.getScreenCTM();
-        if (!ctm) {
+        const pt = pictureAt(event);
+        if (!pt || state.tool === 'free') {
             return;
         }
-        const pt = new window.DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
-        const scale = WIDTH / svg.getBoundingClientRect().width;
-        const hit = state.marks.findIndex(mark => {
-            const p = markPoint(mark);
-            return Math.hypot(p.x - pt.x, p.y - pt.y) < HIT_PX * Math.max(scale, 1);
-        });
-        if (hit >= 0) {
+        const reach = HIT * hitScale();
+        const hit = state.marks.findIndex(mark => distanceTo(mark, pt) < reach);
+        const su = deps.superuser();
+        if (hit >= 0 && su) {
             state.selected = hit === state.selected ? -1 : hit;
             drawCanvas();
             return;
         }
-        const ear = pt.x < WIDTH / 2 ? 'L' : 'R';
-        if (state.tool === 'select') {
-            if (state.selected >= 0) {
-                // move the selected mark to the place clicked on the same kind of spot
-                placeMark(state.marks[state.selected], ear, pt);
-                state.dirty = true;
+        const ear = earAt(pt);
+        if (!su || (state.tool === 'select' && state.selected < 0)) {
+            if (state.view === 'all') {
+                setView(ear);
             }
+            return;
+        }
+        if (state.tool === 'select') {
+            // move the selected mark to the place clicked
+            remember();
+            placeMark(state.marks[state.selected], ear, pt);
+            state.dirty = true;
             drawCanvas();
             return;
         }
-        if (state.marks.length >= 40) {
+        if (state.marks.length >= MAX_MARKS) {
             banner(T('ears.tooMany'), true);
             return;
         }
+        remember();
         const mark = { ear, kind: state.tool, value: null };
         placeMark(mark, ear, pt);
         state.marks.push(mark);
@@ -492,24 +801,92 @@ window.RhinoEars = function earsPage(deps) {
     }
 
     /**
-     * Put a mark where the drawing was clicked: on the nearest point of the ear's edge, or,
+     * Freehand: start a line where the pen or mouse goes down.
+     *
+     * @param {PointerEvent} event The pointer.
+     * @returns {void}
+     */
+    function onPointerDown(event) {
+        if (state.tool !== 'free') {
+            return;
+        }
+        if (state.marks.length >= MAX_MARKS) {
+            banner(T('ears.tooMany'), true);
+            return;
+        }
+        const pt = pictureAt(event);
+        if (!pt) {
+            return;
+        }
+        event.preventDefault();
+        const svg = $('#ear-svg');
+        svg.setPointerCapture(event.pointerId);
+        const line = document.createElementNS(SVG_NS, 'polyline');
+        line.setAttribute('class', 'free');
+        svg.appendChild(line);
+        state.drawing = { ear: earAt(pt), picture: [[pt.x, pt.y]], line };
+        line.setAttribute('points', pointList(state.drawing.picture));
+        const move = e => {
+            const p = pictureAt(e);
+            const last = state.drawing.picture[state.drawing.picture.length - 1];
+            if (p && Math.hypot(p.x - last[0], p.y - last[1]) >= FREE_STEP * hitScale()) {
+                state.drawing.picture.push([p.x, p.y]);
+                line.setAttribute('points', pointList(state.drawing.picture));
+            }
+        };
+        const end = () => {
+            svg.removeEventListener('pointermove', move);
+            svg.removeEventListener('pointerup', end);
+            svg.removeEventListener('pointercancel', end);
+            const done = state.drawing;
+            state.drawing = null;
+            if (done.picture.length >= 2) {
+                remember();
+                const points = done.picture.slice(0, 300).map(p => {
+                    const b = toBox(done.ear, { x: p[0], y: p[1] });
+                    return [b.u, b.v];
+                });
+                state.marks.push({ ear: done.ear, kind: 'free', value: null, points });
+                state.selected = -1;
+                state.dirty = true;
+            }
+            drawCanvas();
+        };
+        svg.addEventListener('pointermove', move);
+        svg.addEventListener('pointerup', end);
+        svg.addEventListener('pointercancel', end);
+    }
+
+    /**
+     * Put a mark where the drawing was clicked: on the nearest point of the ear's rim, or,
      * for a hole, at the point inside the ear.
      *
      * @param {Object} mark The mark.
      * @param {string} ear "L" or "R".
-     * @param {{x: number, y: number}} pt Where, in the drawing.
+     * @param {{x: number, y: number}} pt Where, in the picture.
      * @returns {void}
      */
     function placeMark(mark, ear, pt) {
+        if (mark.kind === 'free') {
+            // a freehand line keeps its shape and moves to the place clicked
+            const from = mark.ear;
+            const inNew = mark.points.map(p => {
+                const q = fromBox(from, p[0], p[1]);
+                const r = toBox(ear, q);
+                return [r.u, r.v];
+            });
+            const target = toBox(ear, pt);
+            const du = target.u - inNew[0][0];
+            const dv = target.v - inNew[0][1];
+            mark.points = inNew.map(p => [p[0] + du, p[1] + dv]);
+            mark.ear = ear;
+            return;
+        }
         mark.ear = ear;
-        const e = EAR[ear];
         if (mark.kind === 'hole') {
-            const left = e.cx - e.rx;
-            const across = ((pt.x - left) / (2 * e.rx)) * PERCENT;
-            mark.x = Math.round(Math.max(5, Math.min(95, e.flip ? PERCENT - across : across)));
-            mark.y = Math.round(
-                Math.max(10, Math.min(95, ((pt.y - (e.base - e.ry)) / e.ry) * PERCENT))
-            );
+            const b = toBox(ear, pt);
+            mark.x = Math.round(Math.max(5, Math.min(95, b.u)));
+            mark.y = Math.round(Math.max(5, Math.min(95, b.v)));
             delete mark.at;
             return;
         }
@@ -540,13 +917,16 @@ window.RhinoEars = function earsPage(deps) {
                 $all('[data-tool]').forEach(other =>
                     other.classList.toggle('on', other === button)
                 );
+                drawCanvas();
             });
         });
+        $('#ear-undo').addEventListener('click', undo);
         $('#ear-reset').addEventListener('click', () => {
             if (!state.data.from_number) {
                 banner(T('ears.cannotFromNumber'), true);
                 return;
             }
+            remember();
             state.marks = state.data.from_number.map(m => Object.assign({}, m));
             state.selected = -1;
             state.dirty = true;
@@ -561,6 +941,32 @@ window.RhinoEars = function earsPage(deps) {
             }
         });
         $('#ear-er').addEventListener('click', drawErList);
+    }
+
+    /**
+     * Keys on the Ears page: Ctrl+Z undoes, Delete removes the selected mark, Escape lets
+     * it go and shows the whole head again.
+     *
+     * @param {KeyboardEvent} event The key.
+     * @returns {void}
+     */
+    function onKey(event) {
+        if (!$('#ear-svg') || /input|select|textarea/i.test(event.target.tagName)) {
+            return;
+        }
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+            event.preventDefault();
+            undo();
+        } else if (event.key === 'Delete' && state.selected >= 0 && deps.superuser()) {
+            remember();
+            state.marks.splice(state.selected, 1);
+            state.selected = -1;
+            state.dirty = true;
+            drawCanvas();
+        } else if (event.key === 'Escape') {
+            state.selected = -1;
+            setView('all');
+        }
     }
 
     /**

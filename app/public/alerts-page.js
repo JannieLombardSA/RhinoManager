@@ -14,6 +14,7 @@ window.RhinoAlerts = function alertsPage(deps) {
     const AGE_CLASSES = ['A', 'B', 'C', 'D', 'E', 'F'];
     const SEXES = ['M', 'F', 'U'];
     const TABS = ['history', 'rules', 'teams', 'people', 'delivery'];
+    const CHAT_COLUMNS = ['alerts.col.chat', 'alerts.col.chatKind', 'alerts.col.chatNumber'];
     const view = { tab: 'history', severity: '' };
     let pollTimer = null;
     let lastUnseen = 0;
@@ -661,7 +662,8 @@ window.RhinoAlerts = function alertsPage(deps) {
                 o: [
                     ['app', T('alerts.channel.app'), true],
                     ['email', T('alerts.channel.email')],
-                    ['whatsapp', T('alerts.channel.whatsapp')]
+                    ['whatsapp', T('alerts.channel.whatsapp')],
+                    ['telegram', T('alerts.channel.telegram')]
                 ]
             },
             {
@@ -923,6 +925,7 @@ window.RhinoAlerts = function alertsPage(deps) {
                 (person.note ? '<div class="small muted">' + esc(person.note) + '</div>' : ''),
             esc(person.email || ''),
             esc(person.whatsapp || ''),
+            esc(person.telegram || ''),
             '<div class="row nowrap"><button type="button" data-edit="' +
                 person.id +
                 '">' +
@@ -942,6 +945,13 @@ window.RhinoAlerts = function alertsPage(deps) {
                       esc(T('alerts.testWhatsapp')) +
                       '</button>'
                     : '') +
+                (person.telegram
+                    ? '<button type="button" data-test="telegram" data-id="' +
+                      person.id +
+                      '">' +
+                      esc(T('alerts.testTelegram')) +
+                      '</button>'
+                    : '') +
                 '<button type="button" class="danger" data-remove="' +
                 person.id +
                 '">' +
@@ -955,7 +965,13 @@ window.RhinoAlerts = function alertsPage(deps) {
             esc(T('alerts.addPerson')) +
             '</button></div>' +
             table(
-                ['alerts.col.name', 'alerts.col.email', 'alerts.col.whatsapp', 'table.blank'],
+                [
+                    'alerts.col.name',
+                    'alerts.col.email',
+                    'alerts.col.whatsapp',
+                    'alerts.col.telegram',
+                    'table.blank'
+                ],
                 rows,
                 T('alerts.noPeople')
             );
@@ -1019,6 +1035,7 @@ window.RhinoAlerts = function alertsPage(deps) {
                     { k: 'name', l: 'alerts.col.name', req: true },
                     { k: 'email', l: 'alerts.col.email', t: 'email' },
                     { k: 'whatsapp', l: 'alerts.col.whatsapp', help: 'alerts.field.phoneHelp' },
+                    { k: 'telegram', l: 'alerts.col.telegram', help: 'alerts.field.telegramHelp' },
                     {
                         k: 'username',
                         l: 'alerts.field.username',
@@ -1100,6 +1117,240 @@ window.RhinoAlerts = function alertsPage(deps) {
     }
 
     /**
+     * Numbered steps from the language file.
+     *
+     * @param {string} prefix Key prefix; keys prefix.1, prefix.2 ... are used while they exist.
+     * @param {string} [show] The choice the steps belong to.
+     * @returns {string} HTML.
+     */
+    function steps(prefix, show) {
+        const items = [];
+        for (let i = 1; T(prefix + '.' + i) !== prefix + '.' + i && i < 20; i++) {
+            items.push('<li>' + esc(T(prefix + '.' + i)) + '</li>');
+        }
+        return (
+            '<ol class="steps"' +
+            (show ? ' data-show="' + show + '"' : '') +
+            '>' +
+            items.join('') +
+            '</ol>'
+        );
+    }
+
+    /** Settings each email provider fills in. */
+    const PROVIDERS = {
+        gmail: { method: 'smtp', host: 'smtp.gmail.com', port: 587, security: 'starttls' },
+        m365: { method: 'graph' },
+        outlook: { method: 'off' },
+        other: { method: 'smtp' },
+        off: { method: 'off' }
+    };
+
+    /**
+     * The provider a saved setting belongs to.
+     *
+     * @param {Object} email The email settings.
+     * @returns {string} The provider.
+     */
+    function providerOf(email) {
+        if (email.provider && PROVIDERS[email.provider]) {
+            return email.provider;
+        }
+        if (email.method === 'graph') {
+            return 'm365';
+        }
+        if (email.method === 'smtp') {
+            return email.host === 'smtp.gmail.com' ? 'gmail' : 'other';
+        }
+        return 'off';
+    }
+
+    /**
+     * The email part of the Sending tab.
+     *
+     * @param {Object} d The delivery settings.
+     * @param {function(string): string} secretHint Says whether a secret is kept.
+     * @returns {string} HTML.
+     */
+    function emailCard(d, secretHint) {
+        const smtp = 'gmail other';
+        return (
+            '<div class="card"><h3>' +
+            esc(T('alerts.emailTitle')) +
+            '</h3>' +
+            field({
+                name: 'email_provider',
+                label: 'alerts.field.provider',
+                value: providerOf(d.email),
+                options: ['off', 'gmail', 'm365', 'other', 'outlook'].map(x => [
+                    x,
+                    T('alerts.provider.' + x)
+                ])
+            }) +
+            steps('alerts.steps.gmail', 'gmail') +
+            steps('alerts.steps.m365', 'm365') +
+            steps('alerts.steps.other', 'other') +
+            '<p class="small" data-show="outlook">' +
+            esc(T('alerts.outlookNote')) +
+            '</p>' +
+            field({
+                name: 'email_host',
+                label: 'alerts.field.host',
+                value: d.email.host,
+                show: 'other'
+            }) +
+            field({
+                name: 'email_port',
+                label: 'alerts.field.port',
+                value: d.email.port,
+                type: 'number',
+                show: 'other'
+            }) +
+            field({
+                name: 'email_security',
+                label: 'alerts.field.security',
+                value: d.email.security,
+                show: 'other',
+                options: [
+                    ['starttls', 'STARTTLS'],
+                    ['tls', 'TLS'],
+                    ['none', T('alerts.field.securityNone')]
+                ]
+            }) +
+            field({
+                name: 'email_user',
+                label: 'alerts.field.user',
+                value: d.email.user,
+                show: smtp
+            }) +
+            field({
+                name: 'smtp_password',
+                label: 'alerts.field.password',
+                value: '',
+                type: 'password',
+                show: smtp,
+                placeholder: secretHint('smtp_password')
+            }) +
+            field({
+                name: 'email_from',
+                label: 'alerts.field.from',
+                value: d.email.from,
+                type: 'email',
+                show: smtp
+            }) +
+            field({
+                name: 'email_fromName',
+                label: 'alerts.field.fromName',
+                value: d.email.fromName,
+                show: smtp
+            }) +
+            field({
+                name: 'email_tenant',
+                label: 'alerts.field.tenant',
+                value: d.email.tenant,
+                show: 'm365'
+            }) +
+            field({
+                name: 'email_client_id',
+                label: 'alerts.field.clientId',
+                value: d.email.client_id,
+                show: 'm365'
+            }) +
+            field({
+                name: 'graph_secret',
+                label: 'alerts.field.clientSecret',
+                value: '',
+                type: 'password',
+                show: 'm365',
+                placeholder: secretHint('graph_secret')
+            }) +
+            field({
+                name: 'email_sender',
+                label: 'alerts.field.sender',
+                value: d.email.sender,
+                type: 'email',
+                show: 'm365',
+                help: 'alerts.field.senderHelp'
+            }) +
+            '<div class="test-row" data-show="gmail other m365"><label>' +
+            esc(T('alerts.field.testTo')) +
+            '<input name="test_to" type="email" autocomplete="off"></label>' +
+            '<button type="button" id="email-test">' +
+            esc(T('alerts.sendTest')) +
+            '</button></div><p class="small muted" data-show="gmail other m365">' +
+            esc(T('alerts.testHelp')) +
+            '</p></div>'
+        );
+    }
+
+    /**
+     * The Telegram part of the Sending tab.
+     *
+     * @param {Object} d The delivery settings.
+     * @param {function(string): string} secretHint Says whether a secret is kept.
+     * @returns {string} HTML.
+     */
+    function telegramCard(d, secretHint) {
+        return (
+            '<div class="card"><h3>' +
+            esc(T('alerts.telegramTitle')) +
+            '</h3>' +
+            field({
+                name: 'telegram_method',
+                label: 'alerts.field.method',
+                value: d.telegram.method,
+                options: [
+                    ['off', T('alerts.method.off')],
+                    ['bot', T('alerts.method.bot')]
+                ]
+            }) +
+            steps('alerts.steps.telegram', 'bot') +
+            field({
+                name: 'telegram_token',
+                label: 'alerts.field.botToken',
+                value: '',
+                type: 'password',
+                show: 'bot',
+                placeholder: secretHint('telegram_token')
+            }) +
+            '<div class="row" data-show="bot"><button type="button" id="telegram-look">' +
+            esc(T('alerts.findChats')) +
+            '</button></div><div id="telegram-chats" data-show="bot"></div>' +
+            '<p class="small muted" data-show="bot">' +
+            esc(T('alerts.telegramNote')) +
+            '</p></div>'
+        );
+    }
+
+    /**
+     * Show the bot and the chats that wrote to it.
+     *
+     * @param {HTMLFormElement} formEl The form.
+     * @returns {Promise<void>} Done.
+     */
+    async function lookTelegram(formEl) {
+        const box = $('#telegram-chats');
+        box.innerHTML = '<p class="muted small">' + esc(T('alerts.looking')) + '</p>';
+        try {
+            const found = (
+                await api('alert_telegram', { token: formEl.elements.telegram_token.value.trim() })
+            ).data;
+            const rows = found.chats.map(chat => [
+                esc(chat.name),
+                esc(T('alerts.chatKind.' + (chat.kind || 'private'))),
+                '<code>' + esc(chat.id) + '</code>'
+            ]);
+            box.innerHTML =
+                '<p class="small">' +
+                esc(T('alerts.botFound', { name: found.bot.name, username: found.bot.username })) +
+                '</p>' +
+                table(CHAT_COLUMNS, rows, T('alerts.noChats'));
+        } catch (err) {
+            box.innerHTML = '<p class="error small">' + esc(err.message) + '</p>';
+        }
+    }
+
+    /**
      * The delivery settings.
      *
      * @param {Element} out Where to draw.
@@ -1111,103 +1362,8 @@ window.RhinoAlerts = function alertsPage(deps) {
         const secretHint = key => (set[key] ? T('alerts.secretSet') : T('alerts.secretNotSet'));
         out.innerHTML =
             '<form id="delivery" class="grid g2">' +
-            '<div class="card"><h3>' +
-            esc(T('alerts.emailTitle')) +
-            '</h3>' +
-            field({
-                name: 'email_method',
-                label: 'alerts.field.method',
-                value: d.email.method,
-                options: [
-                    ['off', T('alerts.method.off')],
-                    ['smtp', T('alerts.method.smtp')],
-                    ['graph', T('alerts.method.graph')]
-                ]
-            }) +
-            field({
-                name: 'email_host',
-                label: 'alerts.field.host',
-                value: d.email.host,
-                show: 'smtp'
-            }) +
-            field({
-                name: 'email_port',
-                label: 'alerts.field.port',
-                value: d.email.port,
-                type: 'number',
-                show: 'smtp'
-            }) +
-            field({
-                name: 'email_security',
-                label: 'alerts.field.security',
-                value: d.email.security,
-                show: 'smtp',
-                options: [
-                    ['starttls', 'STARTTLS'],
-                    ['tls', 'TLS'],
-                    ['none', T('alerts.field.securityNone')]
-                ]
-            }) +
-            field({
-                name: 'email_user',
-                label: 'alerts.field.user',
-                value: d.email.user,
-                show: 'smtp'
-            }) +
-            field({
-                name: 'smtp_password',
-                label: 'alerts.field.password',
-                value: '',
-                type: 'password',
-                show: 'smtp',
-                placeholder: secretHint('smtp_password')
-            }) +
-            field({
-                name: 'email_from',
-                label: 'alerts.field.from',
-                value: d.email.from,
-                type: 'email',
-                show: 'smtp'
-            }) +
-            field({
-                name: 'email_fromName',
-                label: 'alerts.field.fromName',
-                value: d.email.fromName,
-                show: 'smtp'
-            }) +
-            field({
-                name: 'email_tenant',
-                label: 'alerts.field.tenant',
-                value: d.email.tenant,
-                show: 'graph'
-            }) +
-            field({
-                name: 'email_client_id',
-                label: 'alerts.field.clientId',
-                value: d.email.client_id,
-                show: 'graph'
-            }) +
-            field({
-                name: 'graph_secret',
-                label: 'alerts.field.clientSecret',
-                value: '',
-                type: 'password',
-                show: 'graph',
-                placeholder: secretHint('graph_secret')
-            }) +
-            field({
-                name: 'email_sender',
-                label: 'alerts.field.sender',
-                value: d.email.sender,
-                type: 'email',
-                show: 'graph',
-                help: 'alerts.field.senderHelp'
-            }) +
-            '<p class="small muted" data-show="smtp">' +
-            esc(T('alerts.smtpNote')) +
-            '</p><p class="small muted" data-show="graph">' +
-            esc(T('alerts.graphNote')) +
-            '</p></div>' +
+            emailCard(d, secretHint) +
+            telegramCard(d, secretHint) +
             '<div class="card"><h3>' +
             esc(T('alerts.whatsappTitle')) +
             '</h3>' +
@@ -1220,6 +1376,15 @@ window.RhinoAlerts = function alertsPage(deps) {
                     ['cloud', T('alerts.method.cloud')]
                 ]
             }) +
+            '<details class="guide"><summary>' +
+            esc(T('alerts.whatsappGuide')) +
+            '</summary>' +
+            steps('alerts.steps.whatsapp') +
+            '<p class="small muted">' +
+            esc(T('alerts.whatsappCost')) +
+            '</p><p class="small muted">' +
+            esc(T('alerts.whatsappExisting')) +
+            '</p></details>' +
             field({
                 name: 'whatsapp_phone_id',
                 label: 'alerts.field.phoneId',
@@ -1264,9 +1429,7 @@ window.RhinoAlerts = function alertsPage(deps) {
                 value: d.whatsapp.api_version,
                 show: 'cloud'
             }) +
-            '<p class="small muted" data-show="cloud">' +
-            esc(T('alerts.whatsappNote')) +
-            '</p></div>' +
+            '</div>' +
             '<div class="card"><h3>' +
             esc(T('alerts.messageTitle')) +
             '</h3><label class="check"><input type="checkbox" name="places"' +
@@ -1290,19 +1453,33 @@ window.RhinoAlerts = function alertsPage(deps) {
             '</button></div></div></form>';
         const formEl = $('#delivery');
         const showFor = () => {
-            const email = formEl.elements['email_method'].value;
-            const wa = formEl.elements['whatsapp_method'].value;
+            const chosen = [
+                formEl.elements['email_provider'].value,
+                formEl.elements['whatsapp_method'].value,
+                formEl.elements['telegram_method'].value
+            ];
             $all('[data-show]', formEl).forEach(el => {
-                const want = el.dataset.show;
-                el.classList.toggle('hidden', want !== email && want !== wa);
+                const wants = el.dataset.show.split(' ');
+                el.classList.toggle('hidden', !wants.some(w => chosen.indexOf(w) >= 0));
             });
         };
-        formEl.elements['email_method'].addEventListener('change', showFor);
-        formEl.elements['whatsapp_method'].addEventListener('change', showFor);
+        ['email_provider', 'whatsapp_method', 'telegram_method'].forEach(name => {
+            formEl.elements[name].addEventListener('change', showFor);
+        });
         showFor();
         formEl.addEventListener('submit', event => {
             event.preventDefault();
             saveDelivery(formEl, [], out);
+        });
+        $('#telegram-look').addEventListener('click', () => lookTelegram(formEl));
+        $('#email-test').addEventListener('click', async () => {
+            const to = formEl.elements.test_to.value.trim();
+            try {
+                await api('alert_test', { channel: 'email', to });
+                banner(T('alerts.testAccepted', { to }), false);
+            } catch (err) {
+                banner(err.message, true);
+            }
         });
         $('#delivery-clear').addEventListener('click', () => {
             form(
@@ -1313,7 +1490,11 @@ window.RhinoAlerts = function alertsPage(deps) {
                     values: {}
                 },
                 async () =>
-                    saveDelivery(formEl, ['smtp_password', 'graph_secret', 'whatsapp_token'], out)
+                    saveDelivery(
+                        formEl,
+                        ['smtp_password', 'graph_secret', 'whatsapp_token', 'telegram_token'],
+                        out
+                    )
             );
         });
     }
@@ -1328,12 +1509,15 @@ window.RhinoAlerts = function alertsPage(deps) {
      */
     async function saveDelivery(formEl, clear, out) {
         const el = name => formEl.elements[name].value.trim();
+        const provider = el('email_provider');
+        const preset = PROVIDERS[provider] || PROVIDERS.off;
         const body = {
             email: {
-                method: el('email_method'),
-                host: el('email_host'),
-                port: Number(el('email_port')) || 587,
-                security: el('email_security'),
+                provider,
+                method: preset.method,
+                host: preset.host || el('email_host'),
+                port: preset.port || Number(el('email_port')) || 587,
+                security: preset.security || el('email_security'),
                 user: el('email_user'),
                 from: el('email_from'),
                 fromName: el('email_fromName'),
@@ -1349,11 +1533,13 @@ window.RhinoAlerts = function alertsPage(deps) {
                 language: el('whatsapp_language'),
                 api_version: el('whatsapp_api_version')
             },
+            telegram: { method: el('telegram_method') },
             places: formEl.elements.places.checked,
             link: el('link'),
             smtp_password: el('smtp_password'),
             graph_secret: el('graph_secret'),
             whatsapp_token: el('whatsapp_token'),
+            telegram_token: el('telegram_token'),
             clear_secrets: clear
         };
         try {

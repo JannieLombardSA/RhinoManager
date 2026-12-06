@@ -18,7 +18,7 @@ window.RhinoDatabase = function databasePage(deps) {
     const TOP = 34;
     const LEFT = 16;
     const MAX_LINES = 6;
-    const state = { data: null, chosen: 'rhino' };
+    const state = { data: null, chosen: 'rhino', mode: 'focus' };
 
     /**
      * The columns drawn in a table's box: the key and the columns that link elsewhere.
@@ -371,12 +371,99 @@ window.RhinoDatabase = function databasePage(deps) {
     }
 
     /**
+     * One neighbouring table in the simple view: its name, rows, the link and what it holds.
+     *
+     * @param {string} name The table.
+     * @param {string} how The columns that link, e.g. "rhino_id → id".
+     * @param {boolean} kept True when the link is kept by Rhino Manager, not the database.
+     * @returns {string} HTML.
+     */
+    function neighbour(name, how, kept) {
+        const t = state.data.tables.find(x => x.name === name);
+        return (
+            '<button type="button" class="db-near' +
+            (kept ? ' kept' : '') +
+            '" data-table="' +
+            esc(name) +
+            '"><span class="db-near-head"><b class="code">' +
+            esc(name) +
+            '</b><span class="muted">' +
+            esc(t ? T('dbview.rows', { n: t.rows }) : '') +
+            '</span></span><span class="code small">' +
+            esc(how) +
+            '</span><span class="small muted">' +
+            esc(T('dbview.t.' + name)) +
+            '</span></button>'
+        );
+    }
+
+    /**
+     * The simple view: the chosen table in the middle, the tables it points to on the left
+     * and the tables that point to it on the right.
+     *
+     * @returns {string} HTML.
+     */
+    function focusView() {
+        const table = state.data.tables.find(t => t.name === state.chosen);
+        const out = state.data.links.filter(l => l.from === table.name && l.to !== table.name);
+        const into = state.data.links.filter(l => l.to === table.name && l.from !== table.name);
+        const self = state.data.links.filter(l => l.from === table.name && l.to === table.name);
+        const column = (title, list, html) =>
+            '<div class="db-side"><h3>' +
+            esc(T(title)) +
+            '</h3>' +
+            (list.length
+                ? list.map(html).join('')
+                : '<p class="small muted">' + esc(T('dbview.noLinks')) + '</p>') +
+            '</div>';
+        return (
+            '<div class="db-focus">' +
+            column('dbview.pointsTo', out, l =>
+                neighbour(l.to, l.column + ' → ' + l.toColumn, !l.enforced)
+            ) +
+            '<div class="db-centre"><div class="db-main">' +
+            '<div class="db-near-head"><b class="code">' +
+            esc(table.name) +
+            '</b><span>' +
+            esc(T('dbview.rows', { n: table.rows })) +
+            '</span></div><p class="small">' +
+            esc(T('dbview.t.' + table.name)) +
+            '</p><ul class="db-cols">' +
+            table.columns
+                .map(
+                    c =>
+                        '<li><span class="code">' +
+                        (c.key ? '◆ ' : '') +
+                        esc(c.name) +
+                        '</span><span class="muted small">' +
+                        esc(kind(c)) +
+                        '</span></li>'
+                )
+                .join('') +
+            '</ul>' +
+            (self.length
+                ? '<p class="small muted">' +
+                  esc(T('dbview.selfLink', { column: self.map(l => l.column).join(', ') })) +
+                  '</p>'
+                : '') +
+            '</div></div>' +
+            column('dbview.pointedFrom', into, l =>
+                neighbour(l.from, l.column + ' → ' + l.toColumn, !l.enforced)
+            ) +
+            '</div>'
+        );
+    }
+
+    /**
      * Draw the diagram and the chosen table, and make them work.
      *
      * @returns {void}
      */
     function draw() {
-        $('#db-diagram').innerHTML = diagram();
+        $('#db-diagram').innerHTML = state.mode === 'all' ? diagram() : focusView();
+        $('#db-diagram').classList.toggle('db-scroll', state.mode === 'all');
+        $('#db-legend').classList.toggle('hidden', state.mode !== 'all');
+        $all('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === state.mode));
         $('#db-details').innerHTML = details();
         const choose = name => {
             state.chosen = name;
@@ -438,7 +525,12 @@ window.RhinoDatabase = function databasePage(deps) {
                     links: state.data.links.length
                 })
             ) +
-            '</div></div><div class="row"><select id="db-pick" class="fit">' +
+            '</div></div><div class="row"><div class="segmented" role="group">' +
+            '<button type="button" data-mode="focus">' +
+            esc(T('dbview.mode.focus')) +
+            '</button><button type="button" data-mode="all">' +
+            esc(T('dbview.mode.all')) +
+            '</button></div><select id="db-pick" class="fit">' +
             options +
             '</select></div></div>' +
             '<details class="card db-help"><summary>' +
@@ -449,9 +541,15 @@ window.RhinoDatabase = function databasePage(deps) {
                 .join('') +
             '</ul></details>' +
             '<div class="card db-wrap"><div class="db-scroll" id="db-diagram"></div>' +
-            '<p class="small muted">' +
+            '<p class="small muted" id="db-legend">' +
             esc(T('dbview.legend')) +
             '</p></div><div id="db-details"></div>';
+        $all('[data-mode]').forEach(b =>
+            b.addEventListener('click', () => {
+                state.mode = b.dataset.mode;
+                draw();
+            })
+        );
         $('#db-pick').addEventListener('change', event => {
             state.chosen = event.target.value;
             draw();

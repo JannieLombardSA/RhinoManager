@@ -18,7 +18,6 @@
     const UNKNOWN_CLASS = '?';
     const STATUS_ALIVE = 'alive';
     const STATUS_PRESUMED_DEAD = 'presumed_dead';
-    const SEX_SYMBOL = { M: '♂', F: '♀', U: '?' };
     const PRECISIONS = ['day', 'month', 'year', 'estimate'];
     const CAUSES = [
         'pending',
@@ -453,6 +452,10 @@
         }
         band.textContent = message;
         band.className = 'banner' + (bad ? ' bad' : '');
+        if (bad) {
+            // the last error shown goes with a support report
+            state.lastError = String(message).slice(0, 600);
+        }
     }
 
     /* ---------- starting and signing in ---------- */
@@ -461,6 +464,25 @@
      * Load the words and settings, then show the sign-in page or the register.
      *
      * @returns {Promise<void>} Done.
+     */
+    /**
+     * On phones and other devices: keep the page that says the PC cannot be reached, so it
+     * shows instead of a browser error. Nothing else is kept on the device.
+     *
+     * @returns {void}
+     */
+    function keepOfflinePage() {
+        if ('serviceWorker' in window.navigator && window.isSecureContext) {
+            window.navigator.serviceWorker.register('sw.js').catch(err => {
+                console.warn('no offline page', err);
+            });
+        }
+    }
+
+    /**
+     * Start the page: words, the signed-in person, then the first page.
+     *
+     * @returns {Promise<void>}
      */
     async function boot() {
         try {
@@ -473,6 +495,7 @@
             return;
         }
         fillWords(document);
+        keepOfflinePage();
         document.title = state.cfg.title || 'Rhino Manager';
         $('#app-reserve').textContent = state.cfg.reserve || '';
         $('#top-reserve').textContent = state.cfg.reserve || '';
@@ -516,6 +539,7 @@
      */
     function showSignin(message) {
         $('#app').classList.add('hidden');
+        document.body.classList.remove('in-app');
         $('#signin').classList.remove('hidden');
         $('#signin-form').classList.remove('hidden');
         $('#pin-form').classList.add('hidden');
@@ -663,6 +687,7 @@
     function enter() {
         $('#signin').classList.add('hidden');
         $('#app').classList.remove('hidden');
+        document.body.classList.add('in-app');
         let role = T('role.viewOnly');
         if (state.me.superuser) {
             role = T('role.superuser');
@@ -676,6 +701,9 @@
         $('#who-user').textContent = state.me.account ? state.me.account : state.me.user;
         $('#role-full').textContent = role;
         $('#avatar').textContent = initials(name);
+        shellUi.loadSide(state.me.user);
+        shellUi.setLink(state.me.online !== false);
+        refreshStatus();
         $all('.su').forEach(link => link.classList.toggle('hidden', !state.me.superuser));
         const asked = location.hash.replace(/^#\/?/, '').split('/')[0];
         const link = $('#nav a[data-page="' + (asked === 'erform' ? 'er' : asked) + '"]');
@@ -720,9 +748,7 @@
         const page = Object.prototype.hasOwnProperty.call(PAGES, parts[0]) ? parts[0] : 'overview';
         const navPage = page === 'rhino' || page === 'ears' ? 'animals' : page;
         $all('#nav a').forEach(link => link.classList.toggle('on', link.dataset.page === navPage));
-        const more = $('#nav-more');
-        more.open = false;
-        more.classList.toggle('on', Boolean($('#nav-more a.on')));
+        shellUi.afterRoute();
         banner('');
         const main = $('#main');
         main.innerHTML = '<p class="muted">' + esc(T('msg.loading')) + '</p>';
@@ -751,6 +777,7 @@
             light.title = T(online ? 'link.on' : 'link.off');
         });
         $('#link-text').textContent = T(online ? 'link.onShort' : 'link.offShort');
+        shellUi.setLink(online);
         if (changed && !online) {
             banner(T('link.offline'), true);
         }
@@ -776,10 +803,24 @@
             }
             try {
                 setLink((await api('me')).data.online !== false);
+                await refreshStatus();
             } catch (err) {
                 console.warn('link check failed', err);
             }
         }, LINK_CHECK_MS);
+    }
+
+    /**
+     * The last fetch and the last backup, in the status bar.
+     *
+     * @returns {Promise<void>} Done.
+     */
+    async function refreshStatus() {
+        try {
+            shellUi.setFigures((await api('summary')).data, fmtUtc);
+        } catch (err) {
+            console.warn('no status', err);
+        }
     }
 
     /**
@@ -892,6 +933,12 @@
             row.addEventListener('click', () => {
                 location.hash = '#/rhino/' + row.dataset.id;
             });
+            // for the right-click menu: which rhino the row is
+            const nameCell = row.querySelector('td b') || row.querySelector('td');
+            const codeCell = row.querySelector('td.code');
+            row.dataset.rhino = row.dataset.id;
+            row.dataset.name = nameCell ? nameCell.textContent.trim() : '';
+            row.dataset.code = codeCell ? codeCell.textContent.trim() : '';
         });
     }
 
@@ -928,6 +975,7 @@
         period: periods
     });
     const databaseUi = window.RhinoDatabase({ api, T, esc, $, $all });
+    const reachUi = window.RhinoReach({ api, T, esc, $, banner });
     const earsUi = window.RhinoEars({
         api,
         T,
@@ -982,18 +1030,42 @@
         fmtTime,
         banner
     });
+    const familyUi = window.RhinoFamily({ api, T, esc, $, $all, fmtDate });
+    const shellUi = window.RhinoShell({
+        T,
+        esc,
+        $,
+        $all,
+        banner,
+        notes: (title, html) => {
+            $('#notes-title').textContent = title;
+            $('#notes-body').innerHTML = html;
+            $('#notes').classList.remove('hidden');
+        }
+    });
+    const supportUi = window.RhinoSupport({
+        api,
+        T,
+        esc,
+        $,
+        banner,
+        form,
+        version: () => (state.cfg ? state.cfg.version : ''),
+        lastError: () => state.lastError || ''
+    });
     const helpPages = window.RhinoHelp({
         api,
         T,
         esc,
         $,
-        superuser: () => Boolean(state.me && state.me.superuser)
+        superuser: () => Boolean(state.me && state.me.superuser),
+        support: () => supportUi.start()
     });
     const PAGES = {
         overview: pageOverview,
         animals: pageAnimals,
         rhino: pageRhino,
-        family: pageFamily,
+        family: (main, id) => familyUi.page(main, id),
         sightings: pageSightings,
         review: pageReview,
         log: pageLog,
@@ -1047,10 +1119,10 @@
             [s.by_sex.M, 'overview.males'],
             [s.by_sex.F, 'overview.females'],
             [s.by_sex.U, 'overview.sexUnknown'],
-            [s.orphans_in_care, 'overview.orphans'],
-            [s.deaths_this_year, 'overview.deaths'],
-            [s.review_open, 'overview.toReview'],
-            [s.not_seen.length, 'overview.notSeen']
+            [s.orphans_in_care, 'overview.orphans', 'overview.tip.orphans'],
+            [s.deaths_this_year, 'overview.deaths', 'overview.tip.deaths'],
+            [s.review_open, 'overview.toReview', 'overview.tip.review'],
+            [s.not_seen.length, 'overview.notSeen', 'overview.tip.notSeen']
         ];
         const heading =
             '<div class="head"><div><h1>' +
@@ -1069,9 +1141,14 @@
             ? ''
             : '<div class="banner bad">' + esc(T('overview.logBad')) + '</div>';
         const figures =
-            '<div class="grid g4">' +
-            stat(s.population, T('overview.alive'), 'hero') +
-            tiles.map(tile => stat(tile[0], T(tile[1]))).join('') +
+            '<div class="grid figures">' +
+            stat(s.population, T('overview.alive'), {
+                variant: 'hero',
+                explain: T('overview.tip.alive')
+            }) +
+            tiles
+                .map(tile => stat(tile[0], T(tile[1]), { explain: tile[2] ? T(tile[2]) : '' }))
+                .join('') +
             '</div>';
         const classes =
             '<div class="card"><h3 style="margin-top:0">' +
@@ -1777,115 +1854,6 @@
                 );
         }
         return html;
-    }
-
-    /**
-     * The family tree: mother lines, grouped by mothers from outside the reserve.
-     *
-     * @param {Element} main Where to draw.
-     * @returns {Promise<void>} Done.
-     */
-    async function pageFamily(main) {
-        const all = (await api('family')).data;
-        const children = {};
-        all.forEach(r => {
-            const key = r.mother_id || 0;
-            children[key] = children[key] || [];
-            children[key].push(r);
-        });
-        const top = children[0] || [];
-        const lines = top.filter(r => children[r.id] || r.sex === 'F');
-        const others = top.filter(r => !children[r.id] && r.sex !== 'F');
-        const groups = {};
-        lines.forEach(r => {
-            const key = r.mother_external || '';
-            groups[key] = groups[key] || [];
-            groups[key].push(r);
-        });
-        const drawNode = r => treeNode(r, children);
-        const size = r => 1 + (children[r.id] || []).reduce((n, calf) => n + size(calf), 0);
-        // one card per mother line, the largest families first, laid out in columns
-        const cards = [];
-        Object.keys(groups)
-            .sort()
-            .forEach(key => {
-                groups[key].forEach(r => {
-                    const label = key ? T('family.outside', { mother: key }) : '';
-                    cards.push({ size: size(r), label, html: '<ul>' + drawNode(r) + '</ul>' });
-                });
-            });
-        cards.sort((a, b) => b.size - a.size);
-        let html = cards
-            .map(card => {
-                return (
-                    '<div class="card tree tree-group"><p class="ext">' +
-                    esc(card.label || T('family.line')) +
-                    '<span class="pill">' +
-                    card.size +
-                    '</span></p>' +
-                    card.html +
-                    '</div>'
-                );
-            })
-            .join('');
-        if (others.length > 0) {
-            html +=
-                '<div class="card tree tree-group tree-others"><p class="ext">' +
-                esc(T('family.others')) +
-                '<span class="pill">' +
-                others.length +
-                '</span></p><ul class="chips">' +
-                others.map(drawNode).join('') +
-                '</ul></div>';
-        }
-        main.innerHTML =
-            '<div class="head"><div><h1>' +
-            esc(T('family.title')) +
-            '</h1><div class="muted">' +
-            esc(T('family.intro')) +
-            '</div></div><button id="print">' +
-            esc(T('button.print')) +
-            '</button></div>' +
-            '<div class="tree-columns">' +
-            html +
-            '</div>';
-        linkRows(main, '.node');
-        $('#print').addEventListener('click', () => window.print());
-    }
-
-    /**
-     * One rhino in the tree, with its calves below it.
-     *
-     * @param {Object} r The rhino.
-     * @param {Object<number, Object[]>} children Calves by mother.
-     * @returns {string} HTML.
-     */
-    function treeNode(r, children) {
-        const gone = r.status === STATUS_ALIVE ? '' : ' gone';
-        const calves = children[r.id]
-            ? '<ul>' + children[r.id].map(c => treeNode(c, children)).join('') + '</ul>'
-            : '';
-        return (
-            '<li><span class="node' +
-            gone +
-            '" data-id="' +
-            Number(r.id) +
-            '"><b>' +
-            esc(r.name) +
-            '</b> ' +
-            '<span class="sex-' +
-            esc(r.sex) +
-            '">' +
-            SEX_SYMBOL[r.sex] +
-            '</span> ' +
-            classTag(r.age_class) +
-            statusTag(r.status) +
-            ' <span class="muted small">' +
-            esc(r.dob ? r.dob.slice(0, 4) : '') +
-            '</span></span>' +
-            calves +
-            '</li>'
-        );
     }
 
     /**
@@ -2727,6 +2695,7 @@
         },
         { title: 'settings.g.signin', keys: ['SESSION_IDLE_MINUTES', 'OFFLINE_DAYS'] },
         { title: 'settings.g.observers', keys: ['RHINO_ONBEHALF_ACCOUNTS', 'RHINO_PRESENT_LABEL'] },
+        { title: 'settings.g.ears', keys: ['EAR_SIDES'] },
         { title: 'settings.g.plugins', keys: ['RHINO_PLUGIN_BREPP'] },
         { title: 'settings.g.dashboard', keys: ['EMBED_ORIGINS'] },
         { title: 'settings.g.updates', keys: ['UPDATE_URL'] }
@@ -2770,8 +2739,11 @@
      */
     function settingField(key, data, forms) {
         const value = data.values[key];
-        const label = '<span>' + esc(T('settings.f.' + key)) + '</span>';
-        const help = '<span class="small muted">' + esc(T('settings.h.' + key)) + '</span>';
+        const label =
+            '<span class="label-line">' +
+            esc(T('settings.f.' + key)) +
+            shellUi.tip(T('settings.h.' + key)) +
+            '</span>';
         const option = (v, text, chosen) => {
             return (
                 '<option value="' +
@@ -2829,6 +2801,15 @@
                     .map(p => option(p, T('notchPattern.' + p), p === value))
                     .join('') +
                 '</select>';
+        } else if (key === 'EAR_SIDES') {
+            input =
+                '<select name="' +
+                key +
+                '">' +
+                ['rhino', 'viewer']
+                    .map(v => option(v, T('settings.earSides.' + v), v === value))
+                    .join('') +
+                '</select>';
         } else if (LIST_SETTINGS.indexOf(key) >= 0) {
             input =
                 '<textarea name="' + key + '" rows="3">' + esc(value.join('\n')) + '</textarea>';
@@ -2840,14 +2821,14 @@
                 (value ? ' checked' : '') +
                 '> ' +
                 esc(T('settings.f.' + key)) +
-                '</label>' +
-                help
+                shellUi.tip(T('settings.h.' + key)) +
+                '</label>'
             );
         } else {
             const type = NUMBER_SETTINGS.indexOf(key) >= 0 ? 'number' : 'text';
             input = '<input name="' + key + '" type="' + type + '" value="' + esc(value) + '">';
         }
-        return '<label>' + label + input + help + '</label>';
+        return '<label>' + label + input + '</label>';
     }
 
     /**
@@ -2991,6 +2972,7 @@
             '<div class="grid g2">' +
             groups +
             fixed +
+            reachUi.card() +
             updatesCard() +
             boundary +
             '</div></form>';
@@ -3022,6 +3004,7 @@
         });
         wireBoundaryUpload(main);
         wireUpdates();
+        reachUi.wire(state.me.this_pc === true);
     }
 
     /**
@@ -3579,10 +3562,14 @@
      *
      * @param {*} n The figure.
      * @param {string} label What it counts.
-     * @param {string} [variant] "hero" for the main figure.
+     * @param {string|{variant: string, explain: string}} [how] "hero" for the main figure,
+     *     and what the figure counts, shown behind an (i).
      * @returns {string} HTML.
      */
-    function stat(n, label, variant) {
+    function stat(n, label, how) {
+        const o = typeof how === 'object' && how ? how : { variant: how };
+        const variant = o.variant;
+        const explain = o.explain;
         return (
             '<div class="stat fade-in' +
             (variant ? ' ' + variant : '') +
@@ -3590,6 +3577,7 @@
             esc(isMissing(n) ? 0 : n) +
             '</div><div class="l">' +
             esc(label) +
+            (explain ? shellUi.tip(explain) : '') +
             '</div></div>'
         );
     }
@@ -3998,6 +3986,12 @@
         if (f.t === 'note') {
             return '<div class="note">' + esc(f.text) + '</div>';
         }
+        if (f.t === 'pre') {
+            return '<pre class="preview">' + esc(f.text) + '</pre>';
+        }
+        if (f.t === 'link') {
+            return '<a class="button-link" href="' + esc(f.href) + '">' + esc(f.text) + '</a>';
+        }
         const value = isMissing(values[f.k]) ? '' : values[f.k];
         const label = esc(T(f.l, f.vars));
         if (f.t === 'checks') {
@@ -4005,8 +3999,8 @@
             return (
                 '<fieldset class="checks"><legend>' +
                 label +
+                (f.help ? shellUi.tip(T(f.help)) : '') +
                 '</legend>' +
-                (f.help ? '<span class="small muted">' + esc(T(f.help)) + '</span>' : '') +
                 '<div class="checks-list' +
                 (f.o.length > 8 ? ' long' : '') +
                 '">' +
@@ -4080,8 +4074,17 @@
                 required +
                 '>';
         }
-        const help = f.help ? '<span class="small muted">' + esc(T(f.help)) + '</span>' : '';
-        return '<label>' + label + (f.req ? ' *' : '') + input + help + '</label>';
+        // the explanation sits behind an (i) next to the field's name
+        const help = f.help ? shellUi.tip(T(f.help)) : '';
+        return (
+            '<label><span class="label-line">' +
+            label +
+            (f.req ? ' *' : '') +
+            help +
+            '</span>' +
+            input +
+            '</label>'
+        );
     }
 
     /**
@@ -4094,7 +4097,7 @@
         const elements = $('#modal-form').elements;
         const out = {};
         fields
-            .filter(f => f.t !== 'note')
+            .filter(f => f.k)
             .forEach(f => {
                 const el = elements[f.k];
                 if (f.t === 'checks') {
@@ -4502,6 +4505,7 @@
         subtree: true
     });
     wireSearch();
+    shellUi.wire();
     if (window.self !== window.top) {
         // shown inside a dashboard: leave the room to the dashboard's own heading
         document.body.classList.add('embedded');

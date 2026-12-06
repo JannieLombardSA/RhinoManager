@@ -20,6 +20,7 @@ window.RhinoHelp = function help(deps) {
      */
     const STEPS = [
         { name: 'welcome', page: 'overview', at: '#main .head' },
+        { name: 'sidebar', page: 'overview', at: '#side' },
         { name: 'figures', page: 'overview', at: '#main .stats, #main .grid' },
         { name: 'search', page: 'overview', at: '#search' },
         { name: 'animals', page: 'animals', at: '#main' },
@@ -32,7 +33,8 @@ window.RhinoHelp = function help(deps) {
         { name: 'stats', page: 'stats', at: '#main .stats' },
         { name: 'light', page: 'stats', at: '#account' },
         { name: 'bell', page: 'stats', at: '#bell' },
-        { name: 'jobs', page: 'stats', at: '.tools' },
+        { name: 'jobs', page: 'stats', at: '.top' },
+        { name: 'status', page: 'stats', at: '#statusbar' },
         { name: 'review', page: 'review', at: '#main' },
         { name: 'bulk', page: 'review', at: '#review-bulk', su: true },
         { name: 'quality', page: 'quality', at: '#main .head', su: true },
@@ -40,6 +42,8 @@ window.RhinoHelp = function help(deps) {
         { name: 'erlist', page: 'er', at: '#main .head', su: true },
         { name: 'alerts', page: 'alerts', at: '#main .head', su: true },
         { name: 'settings', page: 'settings', at: '#main .head', su: true },
+        { name: 'phones', page: 'settings', at: '.card.reach', su: true },
+        { name: 'support', page: 'help', at: '#help-support' },
         { name: 'help', page: 'help', at: '#main .head' }
     ];
     let tour = null;
@@ -190,16 +194,26 @@ window.RhinoHelp = function help(deps) {
     /**
      * One release's notes as HTML.
      *
-     * @param {{version: string, lines: string[]}} release The release.
+     * @param {{version: string, date: string, sections: Object[], lines: string[]}} release The
+     *     release.
      * @returns {string} HTML.
      */
     function releaseHtml(release) {
+        const sections = release.sections || [{ title: '', lines: release.lines }];
         return (
             '<h3>' +
             esc(release.version) +
-            '</h3><ul>' +
-            release.lines.map(line => '<li>' + inline(line) + '</li>').join('') +
-            '</ul>'
+            (release.date ? ' <span class="muted small">' + esc(release.date) + '</span>' : '') +
+            '</h3>' +
+            sections
+                .map(
+                    part =>
+                        (part.title ? '<h4>' + esc(part.title) + '</h4>' : '') +
+                        '<ul>' +
+                        part.lines.map(line => '<li>' + inline(line) + '</li>').join('') +
+                        '</ul>'
+                )
+                .join('')
         );
     }
 
@@ -327,6 +341,62 @@ window.RhinoHelp = function help(deps) {
         }
     }
 
+    /* ---------- questions people ask ---------- */
+
+    /**
+     * The questions and answers, from the language file (faq.q.1 with faq.a.1, and so on).
+     *
+     * @returns {Array<{q: string, a: string}>} The list.
+     */
+    function faqList() {
+        const out = [];
+        for (let i = 1; i < 100 && T('faq.q.' + i) !== 'faq.q.' + i; i++) {
+            out.push({ q: T('faq.q.' + i), a: T('faq.a.' + i) });
+        }
+        return out;
+    }
+
+    /**
+     * Show the questions, with a search over questions and answers.
+     *
+     * @returns {void}
+     */
+    function showFaq() {
+        const list = faqList();
+        $('#help-body').innerHTML =
+            '<h2>' +
+            esc(T('help.faq')) +
+            '</h2><input type="search" id="faq-find" placeholder="' +
+            esc(T('help.faqFind')) +
+            '"><div id="faq-list">' +
+            list
+                .map(
+                    (x, i) =>
+                        '<details class="faq" data-i="' +
+                        i +
+                        '"><summary>' +
+                        esc(x.q) +
+                        '</summary><p>' +
+                        esc(x.a) +
+                        '</p></details>'
+                )
+                .join('') +
+            '</div><p class="muted small" id="faq-none" hidden>' +
+            esc(T('help.faqNone')) +
+            '</p>';
+        $('#faq-find').addEventListener('input', event => {
+            const words = event.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+            let shown = 0;
+            list.forEach((x, i) => {
+                const hay = (x.q + ' ' + x.a).toLowerCase();
+                const hit = words.every(w => hay.indexOf(w) >= 0);
+                document.querySelector('.faq[data-i="' + i + '"]').hidden = !hit;
+                shown += hit ? 1 : 0;
+            });
+            $('#faq-none').hidden = shown > 0;
+        });
+    }
+
     /* ---------- the page ---------- */
 
     /**
@@ -355,6 +425,8 @@ window.RhinoHelp = function help(deps) {
             esc(T('help.intro', { version: notes.version })) +
             '</div></div><div class="row">' +
             button('help-tour', 'help.startTour', true) +
+            button('help-support', 'help.support') +
+            button('help-faq', 'help.faq') +
             button('help-user', 'help.userManual') +
             button('help-programmer', 'help.programmerManual') +
             button('help-notes', 'help.releaseNotes') +
@@ -364,6 +436,8 @@ window.RhinoHelp = function help(deps) {
             $('#help-body').innerHTML = render((await api('manual', { name })).data.markdown);
         };
         $('#help-tour').addEventListener('click', () => startTour(deps.superuser()));
+        $('#help-support').addEventListener('click', () => deps.support());
+        $('#help-faq').addEventListener('click', () => showFaq());
         $('#help-user').addEventListener('click', () => show('user'));
         $('#help-programmer').addEventListener('click', () => show('programmer'));
         $('#help-notes').addEventListener('click', () => {
@@ -396,5 +470,5 @@ window.RhinoHelp = function help(deps) {
         }
     });
 
-    return { page, afterSignin, startTour, render };
+    return { page, afterSignin, startTour, render, showFaq };
 };

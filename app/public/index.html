@@ -7,11 +7,57 @@
         <title>Rhino Manager</title>
         <link rel="stylesheet" href="app.css" />
         <link rel="icon" href="favicon.png" type="image/png" />
+        <link rel="manifest" href="manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+        <meta name="theme-color" content="#1f1d1a" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="Rhino Manager" />
     </head>
     <body>
         <!-- Every visible word comes from the language file: an element with data-t="key" gets
          its text from it, data-t-placeholder its placeholder. -->
         <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+            <symbol id="i-menu" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    d="M4 7h16M4 12h16M4 17h16"
+                />
+            </symbol>
+            <symbol id="i-pin" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M9 4h6l-1 5 3 3H7l3-3zM12 12v8"
+                />
+            </symbol>
+            <symbol id="i-notch" viewBox="0 0 24 24">
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M7 20c-2-4-3-8-1-12a6 6 0 0 1 11 2l-2 2 2 2c-1 2-3 3-3 6a3 3 0 0 1-6 0"
+                />
+            </symbol>
+            <symbol id="i-check" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" />
+                <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M8.5 12l2.5 2.5 4.5-5"
+                />
+            </symbol>
             <symbol id="i-overview" viewBox="0 0 24 24">
                 <path
                     fill="none"
@@ -228,15 +274,36 @@
             </form>
         </div>
 
-        <div id="app" class="hidden">
-            <header class="top">
-                <a class="brand" href="#/overview">
-                    <img src="emblem.png" alt="" />
-                    <span
-                        ><span>Rhino </span><span class="gold-word">Manager</span
-                        ><span class="reserve" id="top-reserve"></span
-                    ></span>
-                </a>
+        <div id="app" class="hidden shell">
+            <aside class="side" id="side">
+                <div class="side-head">
+                    <button
+                        type="button"
+                        id="side-toggle"
+                        class="icon-button flat"
+                        data-t-title="shell.menu"
+                        aria-controls="side"
+                    >
+                        <svg><use href="#i-menu" /></svg>
+                    </button>
+                    <a class="brand" href="#/overview">
+                        <img src="emblem.png" alt="" />
+                        <span class="brand-words"
+                            ><span class="brand-name"
+                                ><span>Rhino </span><span class="gold-word">Manager</span></span
+                            ><span class="reserve" id="top-reserve"></span
+                        ></span>
+                    </a>
+                    <button
+                        type="button"
+                        id="side-pin"
+                        class="icon-button flat"
+                        data-t-title="shell.pin"
+                        aria-pressed="true"
+                    >
+                        <svg><use href="#i-pin" /></svg>
+                    </button>
+                </div>
                 <div class="search" id="search">
                     <svg><use href="#i-search" /></svg>
                     <input
@@ -249,6 +316,7 @@
                     <div class="search-drop hidden" id="search-drop" role="listbox"></div>
                 </div>
                 <nav id="nav">
+                    <div class="nav-group" data-t="nav.g.register"></div>
                     <a href="#/overview" data-page="overview"
                         ><svg><use href="#i-overview" /></svg
                         ><span class="label" data-t="nav.overview"></span
@@ -261,14 +329,21 @@
                         ><svg><use href="#i-family" /></svg
                         ><span class="label" data-t="nav.family"></span
                     ></a>
+                    <div class="nav-group" data-t="nav.g.field"></div>
                     <a href="#/sightings" data-page="sightings"
                         ><svg><use href="#i-sightings" /></svg
                         ><span class="label" data-t="nav.sightings"></span
                     ></a>
+                    <a href="#/review" data-page="review"
+                        ><svg><use href="#i-review" /></svg
+                        ><span class="label" data-t="nav.review"></span
+                        ><span class="pill hidden" id="review-count"></span
+                    ></a>
                     <a href="#/fieldwork" data-page="fieldwork"
-                        ><svg><use href="#i-animals" /></svg
+                        ><svg><use href="#i-notch" /></svg
                         ><span class="label" data-t="nav.fieldwork"></span
                     ></a>
+                    <div class="nav-group" data-t="nav.g.analysis"></div>
                     <a href="#/map" data-page="map"
                         ><svg><use href="#i-map" /></svg><span class="label" data-t="nav.map"></span
                     ></a>
@@ -280,50 +355,83 @@
                         ><svg><use href="#i-plugin" /></svg
                         ><span class="label" data-t="nav.blackRhino"></span
                     ></a>
-                    <a href="#/review" data-page="review"
-                        ><svg><use href="#i-review" /></svg
-                        ><span class="label" data-t="nav.review"></span>
-                        <span class="pill hidden" id="review-count"></span
+                    <a href="#/quality" data-page="quality" class="su"
+                        ><svg><use href="#i-check" /></svg
+                        ><span class="label" data-t="nav.quality"></span
                     ></a>
-                    <details id="nav-more" class="nav-more">
-                        <summary><span class="label" data-t="nav.more"></span></summary>
-                        <div class="nav-menu">
-                            <a href="#/alerts" data-page="alerts"
-                                ><svg><use href="#i-bell" /></svg
-                                ><span class="label" data-t="nav.alerts"></span
-                            ></a>
-                            <a href="#/signins" data-page="signins" class="su"
-                                ><svg><use href="#i-people" /></svg
-                                ><span class="label" data-t="nav.signins"></span
-                            ></a>
-                            <a href="#/quality" data-page="quality" class="su"
-                                ><svg><use href="#i-review" /></svg
-                                ><span class="label" data-t="nav.quality"></span
-                            ></a>
-                            <a href="#/log" data-page="log" class="su"
-                                ><svg><use href="#i-log" /></svg
-                                ><span class="label" data-t="nav.log"></span
-                            ></a>
-                            <a href="#/er" data-page="er" class="su"
-                                ><svg><use href="#i-er" /></svg
-                                ><span class="label" data-t="nav.er"></span
-                            ></a>
-                            <a href="#/settings" data-page="settings" class="su"
-                                ><svg><use href="#i-settings" /></svg
-                                ><span class="label" data-t="nav.settings"></span
-                            ></a>
-                            <a href="#/database" data-page="database"
-                                ><svg><use href="#i-database" /></svg
-                                ><span class="label" data-t="nav.database"></span
-                            ></a>
-                            <a href="#/help" data-page="help"
-                                ><svg><use href="#i-help" /></svg
-                                ><span class="label" data-t="nav.help"></span
-                            ></a>
-                        </div>
-                    </details>
+                    <div class="nav-group" data-t="nav.g.team"></div>
+                    <a href="#/alerts" data-page="alerts"
+                        ><svg><use href="#i-bell" /></svg
+                        ><span class="label" data-t="nav.alerts"></span
+                    ></a>
+                    <a href="#/signins" data-page="signins" class="su"
+                        ><svg><use href="#i-people" /></svg
+                        ><span class="label" data-t="nav.signins"></span
+                    ></a>
+                    <a href="#/log" data-page="log" class="su"
+                        ><svg><use href="#i-log" /></svg><span class="label" data-t="nav.log"></span
+                    ></a>
+                    <a href="#/er" data-page="er" class="su"
+                        ><svg><use href="#i-er" /></svg><span class="label" data-t="nav.er"></span
+                    ></a>
+                    <a href="#/database" data-page="database"
+                        ><svg><use href="#i-database" /></svg
+                        ><span class="label" data-t="nav.database"></span
+                    ></a>
+                    <div class="nav-fill"></div>
+                    <a href="#/settings" data-page="settings" class="su"
+                        ><svg><use href="#i-settings" /></svg
+                        ><span class="label" data-t="nav.settings"></span
+                    ></a>
+                    <a href="#/help" data-page="help"
+                        ><svg><use href="#i-help" /></svg
+                        ><span class="label" data-t="nav.help"></span
+                    ></a>
                 </nav>
-                <div class="tools">
+                <details class="account" id="account">
+                    <summary>
+                        <span class="avatar" id="avatar"></span
+                        ><span class="link-light" id="link"></span
+                        ><span class="account-name"
+                            ><span id="who"></span><span class="small" id="role"></span
+                        ></span>
+                    </summary>
+                    <div class="account-menu card">
+                        <div class="account-head">
+                            <strong id="who-full"></strong>
+                            <span class="small muted" id="who-user"></span>
+                            <span class="small" id="role-full"></span>
+                        </div>
+                        <div class="account-line small">
+                            <span class="link-light" id="link-dot"></span>
+                            <span id="link-text"></span>
+                        </div>
+                        <button
+                            type="button"
+                            id="shortcuts-open"
+                            class="wide"
+                            data-t="shell.keys"
+                        ></button>
+                        <button
+                            type="button"
+                            id="signout"
+                            class="primary wide"
+                            data-t="nav.signOut"
+                        ></button>
+                    </div>
+                </details>
+            </aside>
+            <div class="side-shade" id="side-shade"></div>
+            <div class="work">
+                <div class="top">
+                    <button
+                        type="button"
+                        id="side-open"
+                        class="icon-button flat phone-only"
+                        data-t-title="shell.menu"
+                    >
+                        <svg><use href="#i-menu" /></svg>
+                    </button>
                     <button type="button" id="jobs-chip" class="jobs-chip hidden">
                         <span class="spinner" aria-hidden="true"></span><span id="jobs-text"></span>
                     </button>
@@ -340,41 +448,23 @@
                         </button>
                         <div id="bell-panel" class="bell-panel card hidden" role="dialog"></div>
                     </div>
-                    <details class="account" id="account">
-                        <summary>
-                            <span class="avatar" id="avatar"></span
-                            ><span class="link-light" id="link"></span
-                            ><span class="account-name"
-                                ><span id="who"></span><span class="small" id="role"></span
-                            ></span>
-                        </summary>
-                        <div class="account-menu card">
-                            <div class="account-head">
-                                <strong id="who-full"></strong>
-                                <span class="small muted" id="who-user"></span>
-                                <span class="small" id="role-full"></span>
-                            </div>
-                            <div class="account-line small">
-                                <span class="link-light" id="link-dot"></span>
-                                <span id="link-text"></span>
-                            </div>
-                            <button
-                                type="button"
-                                id="signout"
-                                class="primary wide"
-                                data-t="nav.signOut"
-                            ></button>
-                        </div>
-                    </details>
                 </div>
-            </header>
-            <div id="banner" class="banner hidden" role="status"></div>
-            <main id="main"></main>
-            <footer class="foot">
-                <span id="foot-version"></span>
-                <span data-t="foot.confidential"></span>
+                <div id="banner" class="banner hidden" role="status"></div>
+                <main id="main"></main>
+            </div>
+            <footer class="statusbar" id="statusbar">
+                <span class="status-item"
+                    ><span class="link-light" id="status-dot"></span><span id="status-link"></span
+                ></span>
+                <span class="status-item" id="status-fetch"></span>
+                <span class="status-item" id="status-backup"></span>
+                <span class="status-fill"></span>
+                <span class="status-item muted" data-t="foot.confidential"></span>
+                <span class="status-item" id="foot-version"></span>
             </footer>
         </div>
+        <div id="ctx-menu" class="ctx-menu hidden" role="menu"></div>
+        <div id="tip" class="tip-bubble hidden" role="tooltip"></div>
 
         <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
             <form id="modal-form" class="card modal-card">
@@ -456,13 +546,17 @@
         <script src="alerts-page.js"></script>
         <script src="signins-page.js"></script>
         <script src="database-page.js"></script>
+        <script src="reach-card.js"></script>
         <script src="ears-page.js"></script>
+        <script src="support.js"></script>
         <script src="help-page.js"></script>
         <script src="stats-page.js"></script>
         <script src="form-page.js"></script>
         <script src="fieldwork-page.js"></script>
         <script src="quality-page.js"></script>
         <script src="map-page.js"></script>
+        <script src="family-page.js"></script>
+        <script src="shell.js"></script>
         <script src="app.js"></script>
     </body>
 </html>
