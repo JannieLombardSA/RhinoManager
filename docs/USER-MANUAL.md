@@ -103,21 +103,27 @@ Plain words narrow the search: *females*, *bulls*, *calves*, *class D*, *orphans
 
 ## 7. Animals and one rhino's record
 
-**Animals** lists every rhino; the buttons at the top filter by status. Click a rhino for its record: details, notch number, current and earlier IDs, mother and calves, sightings, immobilisations, and its mortality or removal.
+**Animals** lists every rhino; the buttons at the top filter by status. Click a rhino for its record: details, notch number, current and earlier IDs, mother, father and calves, sightings, immobilisations, introductions, DNA samples, and its mortality or removal.
 
 Superusers have these buttons on a record:
 
 | Button | Use it when |
 |---|---|
-| Edit | A detail is wrong or was unknown (sex, date of birth, mother, notes) |
+| Edit | A detail is wrong or was unknown (sex, date of birth, mother, father, notes) |
 | Notch | A calf has been notched: the calf ID is closed and the notch takes over |
 | Immobilisation | The rhino was darted (date, reason, vet, what was done) |
+| Record introduction | The rhino was brought onto the reserve: where from, its number or name there, the day it arrived, the permit and who moved it |
+| Record DNA sample | A sample was taken for DNA (blood, tissue, hair, horn or dung): its sample or kit number, the laboratory, when it was sent and the result |
 | Mortality | The rhino died or is presumed dead |
 | Removal | The rhino left the reserve (translocation, sale) |
 | Reinstate | A death or removal was recorded by mistake |
 | Change ID | A notch number or ID was recorded wrongly |
 
 Every change asks for a reason where it matters, and is written to the change log.
+
+**Father.** A father can be chosen under Edit when it is known, for example from DNA results. Only a bull or a rhino of unknown sex can be chosen. The father is shown on the record and on the identikit.
+
+**Introductions** do not change the rhino's origin by themselves: edit the rhino and set **Origin** to Introduced as well. An introduction recorded by mistake can be deleted by a superuser, with a reason, like any other record.
 
 ### Notch numbers and IDs
 
@@ -237,6 +243,18 @@ Every saved version is kept and shown under **Earlier versions**, with who drew 
 Before a photo is kept, its hidden information is removed: the position where it was taken, the phone, the time and any comments. The picture itself is not changed. Each photo is kept encrypted in the folder `data\photos` beside the register, with a checksum checked every time it is shown, and is copied into the backup folder (in `photos`) with every backup. Use **Zoom** and **Turn** to look closely. A photo is never removed: **Hide this photo** hides one taken by mistake, with a reason, and it can be shown again.
 
 Rhino Manager does not read notches from a photo by itself. The person who reviews compares the photo with the drawing and corrects the drawing.
+
+## 8c. Printouts
+
+**Printouts** makes three printouts. Choose one, press **Show**, check it on the screen, then press **Print**. To keep a copy, choose *Save as PDF* as the printer in the print window. The pages are always black on white, whatever the screen's colours, and are laid out for A4.
+
+- **Identikits:** one page per rhino with its name, notch number, photo, sex and age class, date of birth and age, mother, father, origin (with the latest introduction), calves, when it was last notched and last seen, its DNA sample numbers and notes, and its ears. Select rhinos in the list, or select none for every living rhino (at most 200 at a time). The photo is the newest photo of the whole rhino, otherwise its newest ear photo.
+- **Notch sheet:** every living rhino's ears with its notch number, sex, age class and mother, three to a row and in order of notch number, for the Ops Room wall or the vet. Calves that are not yet notched are listed too, without ears.
+- **Population summary:** for a year you choose, the population today (alive, by sex, by age class and sex, orphans in care, seen in the last 30 days), the births, deaths, introductions and removals of that year, the rhinos not seen in the last 14 days, and how many sightings were recorded.
+
+The ears on a printout come from the rhino's latest ear drawing. A rhino with no drawing yet is drawn from its notch number, and the printout says so. The ears are seen from the front, so the rhino's left ear is on the right.
+
+Anyone who may view rhino records may make printouts. Printouts carry the line *Confidential: rhino records*; keep them where the rhino records are kept.
 
 ## 9. Sightings
 
@@ -550,6 +568,8 @@ When the publisher releases a new version and an update address is set, superuse
 3. **Restart now**: Rhino Manager stops, puts the new version in place and starts again. If the new version does not start, the earlier one is put back by itself.
 
 The register is never part of an update and is not changed by one.
+
+Version numbers have three parts, major.minor.fix (1.4.7). A correction to a release may carry a fourth number (1.4.7.1); from version 1.4.7 on, Rhino Manager offers such corrections like any other update. Versions before 1.4.7 do not recognise a fourth number, so they must first be updated to 1.4.7.
 
 ## 15. Trying it with invented data
 

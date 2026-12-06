@@ -26,7 +26,8 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 | `app/db.js` | The register: SQLite in memory, saved as one encrypted file; change log; backup |
 | `app/er.js` | EarthRanger: sign-in, account, forms, reports (paged), dropdown values |
 | `app/ercheck.js` | The connection test, part by part |
-| `app/register.js` | Rhinos: list, record, add, change, notch, mortality, removal |
+| `app/register.js` | Rhinos: list, record, add, change, notch, mortality, removal, introductions (table `introduction`) and DNA samples (table `dna_sample`) |
+| `app/printouts.js`, `app/public/print-page.js` | The data and the pages of the three printouts: identikits, the notch sheet and the population summary (action `printout`, open to viewers) |
 | `app/codes.js` | Notch numbers, calf IDs and old IDs (the `rhino_code` table) |
 | `app/fieldwork.js`, `app/public/fieldwork-page.js` | The lists of rhinos to notch and to dehorn, and the dehorning records (table `dehorning`, each tied to its `immobilisation`) |
 | `app/notch.js` | Ear-notch patterns by range state, which numbers each can cut, and blends (`BLENDS`: a home pattern for new numbers and the patterns of rhinos brought in) |
@@ -147,7 +148,11 @@ The ID in `rhino_code.code` is exactly the value of EarthRanger's dropdown: lett
 
 ### The ear drawing
 
-The head is `app/public/ear-head.png` (1408 by 1408), seen from the front. Marks stay per ear as the rhino's own `L` and `R`, so the rhino's left ear is on the right of the picture; `EAR_SIDES` changes only the names shown. A notch or tear sits at `at` (0 at the base next to the head, 100 near the tip) along `RIM` in `ears-page.js`; a hole at `x`, `y` and a freehand line at `points` are hundredths of the ear's `BOX`. Freehand points may run 30 outside the box. `ears.positions()` lays out the pattern's positions (the first half of the values on `L`), `misfitOf()` says why a number cannot be drawn. A photo with side `portrait` is the whole rhino: it goes on the family tree card and is never compared with the drawing.
+The head is `app/public/ear-head.png` (1408 by 1408), seen from the front. Marks stay per ear as the rhino's own `L` and `R`, so the rhino's left ear is on the right of the picture; `EAR_SIDES` changes only the names shown. A notch or tear sits at `at` (0 at the base next to the head, 120 at the tip, 140 on the top edge past the tip) along `RIM` in `ears-page.js`; a hole at `x`, `y` and a freehand line at `points` are hundredths of the ear's `BOX`. Freehand points may run 30 outside the box. `ears.positions()` lays out the pattern's positions (the first half of the values on `L`), `misfitOf()` says why a number cannot be drawn. A photo with side `portrait` is the whole rhino: it goes on the family tree card and is never compared with the drawing.
+
+### Printouts
+
+`printouts.printout({kind})` returns plain data; `print-page.js` draws it as A4 pages (`.po-page`, always black on white) and the browser prints them. The ears come from `ears.marksToPrint()`: the latest drawing, else marks made from the notch number by `marksFromNumber()`, with `source` saying which. `earsSvg(marks, {print: true})` draws the ears only, with values and without the faint empty positions. A pattern may place its notches with `notch.PLACES` (positions along the rim, 0 to 140, where 120 is the tip and 140 the top edge past it); a pattern left out of `PLACES` has its notches spaced evenly from the base to the tip.
 
 ### Known design limits
 
@@ -204,7 +209,7 @@ This writes the **private key** outside the program folder (`../rhino-manager-re
 
 ### Each release
 
-1. Set the version in `app/core.js` (`MANAGER_VERSION`), `app/db.js`, `package.json` and `README.md`. Versions are major.minor.patch: raise the last number for fixes, the middle one when features are added, the first when a register must be converted or the way of working changes.
+1. Set the version in `app/core.js` (`MANAGER_VERSION`), `app/db.js`, `package.json` and `README.md`. Versions are major.minor.fix: raise the last number for fixes, the middle one when features are added, the first when a register must be converted or the way of working changes. A correction to a published release may add a fourth number (1.4.7.1); `update.VERSION_FORM` and `compareVersions()` accept it from 1.4.7 on. Copies older than 1.4.7 refuse a four-part number as a damaged release description, so never publish one while such copies must still be reached.
 2. Write the release notes at the top of `CHANGELOG.md`. They are shown in the program after the update, so write them for users.
 3. Update the tutorial steps (`app/public/help-page.js` and `ui.tour.*`) and both manuals where the program changed.
 4. Run the checks and tests.
