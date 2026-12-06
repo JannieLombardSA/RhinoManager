@@ -78,6 +78,9 @@ function device(agent) {
  * @returns {string} The address.
  */
 function addressOf(from) {
+    if (from.tailscale_login) {
+        return t('signins.tailscale', { who: from.tailscale || from.tailscale_login });
+    }
     const socket = String(from.socket || '').replace(/^::ffff:/, '');
     const local = ['127.0.0.1', '::1'].indexOf(socket) >= 0;
     const passed = String(from.forwarded || '')

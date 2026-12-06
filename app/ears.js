@@ -33,8 +33,14 @@ const IV_BYTES = 12;
 const TAG_BYTES = 16;
 /** The largest photo taken, before its hidden information is removed. */
 const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
-const SIDES = ['left', 'right', 'both', 'unknown'];
-const MARK_KINDS = ['notch', 'hole', 'tear'];
+/** What a photo shows: an ear, both, not said, or the whole rhino (for the family tree). */
+const SIDES = ['left', 'right', 'both', 'unknown', 'portrait'];
+const MARK_KINDS = ['notch', 'hole', 'tear', 'free'];
+/** Marks that only show the ear's shape and add nothing to the notch number. */
+const SHAPE_KINDS = ['tear', 'free'];
+/** Points kept for one freehand line, and how far outside the ear a line may go. */
+const MAX_FREE_POINTS = 300;
+const FREE_MARGIN = 30;
 const EARS = ['L', 'R'];
 const MAX_MARKS = 40;
 const MAX_NOTE = 300;
@@ -564,7 +570,7 @@ function positions(pattern) {
         list.forEach(value => {
             if (value >= HOLE_FROM) {
                 holeIndex += 1;
-                out.push({ ear, kind: 'hole', value, at: null, x: 50, y: 35 + holeIndex * 20 });
+                out.push({ ear, kind: 'hole', value, at: null, x: 50, y: 25 + holeIndex * 20 });
             } else {
                 edgeIndex += 1;
                 out.push({
@@ -628,7 +634,25 @@ function checkedMarks(marks) {
         const kind = oneOf(mark.kind, MARK_KINDS, 'err.earMarks');
         const out = { ear: oneOf(mark.ear, EARS, 'err.earMarks'), kind, value: null };
         const value = Number(mark.value);
-        if (kind !== 'tear' && mark.value !== null && mark.value !== '' && isFinite(value)) {
+        if (kind === 'free') {
+            need(
+                Array.isArray(mark.points) &&
+                    mark.points.length >= 2 &&
+                    mark.points.length <= MAX_FREE_POINTS,
+                'err.earMarks'
+            );
+            out.points = mark.points.map(p => {
+                need(Array.isArray(p) && p.length === 2, 'err.earMarks');
+                return [freeCoordinate(p[0]), freeCoordinate(p[1])];
+            });
+            return out;
+        }
+        if (
+            SHAPE_KINDS.indexOf(kind) < 0 &&
+            mark.value !== null &&
+            mark.value !== '' &&
+            isFinite(value)
+        ) {
             need(value > 0 && value <= 10000, 'err.earMarks');
             out.value = value;
         }
@@ -640,6 +664,19 @@ function checkedMarks(marks) {
         }
         return out;
     });
+}
+
+/**
+ * One coordinate of a freehand line, in hundredths of the ear's box; a line may run a
+ * little outside the ear, as a torn piece does.
+ *
+ * @param {*} value What was sent.
+ * @returns {number} The coordinate.
+ */
+function freeCoordinate(value) {
+    const n = Number(value);
+    need(isFinite(n), 'err.earMarks');
+    return Math.max(-FREE_MARGIN, Math.min(PERCENT + FREE_MARGIN, Math.round(n * 10) / 10));
 }
 
 /**
@@ -661,7 +698,7 @@ function clampPercent(value) {
  */
 function sumOf(marks) {
     return marks.reduce(
-        (sum, mark) => sum + (mark.kind === 'tear' ? 0 : Number(mark.value) || 0),
+        (sum, mark) => sum + (SHAPE_KINDS.indexOf(mark.kind) >= 0 ? 0 : Number(mark.value) || 0),
         0
     );
 }
@@ -766,6 +803,27 @@ function statusOf(sketch, number, photo) {
 }
 
 /**
+ * Why a notch number cannot be drawn, if it cannot.
+ *
+ * @param {string|null} number The notch number.
+ * @param {string|null} pattern The pattern.
+ * @returns {string|null} none (no notch number), pattern (no pattern chosen), number (not a
+ *     plain number), cut (no positions of the pattern add up to it), or null when it can.
+ */
+function misfitOf(number, pattern) {
+    if (!number) {
+        return 'none';
+    }
+    if (!pattern) {
+        return 'pattern';
+    }
+    if (!notch.isNumber(number)) {
+        return 'number';
+    }
+    return marksFromNumber(number, pattern) ? null : 'cut';
+}
+
+/**
  * Everything about one rhino's ears: the photos (without the pictures), every version of
  * the drawing, the notch number and pattern, and a first drawing from the notch number.
  *
@@ -787,7 +845,7 @@ function ears(body) {
     const sketches = db()
         .all('SELECT * FROM ear_sketch WHERE rhino_id = ? ORDER BY version DESC', rhino.id)
         .map(sketchOut);
-    const latestPhoto = photos.find(p => !p.hidden) || null;
+    const latestPhoto = photos.find(p => !p.hidden && p.side !== 'portrait') || null;
     return {
         data: {
             rhino: { id: rhino.id, name: rhino.name, code: rhino.code, sex: rhino.sex },
@@ -796,6 +854,8 @@ function ears(body) {
             pattern_values: pattern ? notch.PATTERNS[pattern] : [],
             positions: pattern ? positions(pattern) : [],
             from_number: marksFromNumber(number, pattern),
+            misfit: misfitOf(number, pattern),
+            sides: cfg('EAR_SIDES') === 'viewer' ? 'viewer' : 'rhino',
             photos,
             sketches,
             status: statusOf(sketches[0] || null, number, latestPhoto)
@@ -814,7 +874,8 @@ function needingLook() {
         .all(
             "SELECT DISTINCT r.id, r.name, r.code FROM v_rhino r WHERE r.status = 'alive' AND " +
                 '(EXISTS (SELECT 1 FROM ear_sketch k WHERE k.rhino_id = r.id) OR ' +
-                'EXISTS (SELECT 1 FROM ear_photo p WHERE p.rhino_id = r.id AND p.hidden = 0))'
+                'EXISTS (SELECT 1 FROM ear_photo p WHERE p.rhino_id = r.id AND p.hidden = 0 ' +
+                "AND p.side <> 'portrait'))"
         )
         .map(r => {
             const sketchRow = db().get(
@@ -823,7 +884,7 @@ function needingLook() {
             );
             const photo = db().get(
                 'SELECT * FROM ear_photo WHERE rhino_id = ? AND hidden = 0 ' +
-                    'ORDER BY added_at DESC LIMIT 1',
+                    "AND side <> 'portrait' ORDER BY added_at DESC LIMIT 1",
                 r.id
             );
             const sketch = sketchRow ? sketchOut(sketchRow) : null;

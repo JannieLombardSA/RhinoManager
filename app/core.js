@@ -57,8 +57,10 @@ const alerts = require('./alerts.js');
 const ears = require('./ears.js');
 const signins = require('./signins.js');
 const layout = require('./layout.js');
+const reach = require('./reach.js');
+const support = require('./support.js');
 
-const MANAGER_VERSION = '1.4.5';
+const MANAGER_VERSION = '1.4.6';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
@@ -119,6 +121,16 @@ async function rights(cacheKey, who, fresh) {
 }
 
 /**
+ * Who is asking, for a support report: the signed-in person plus whether they are a superuser.
+ *
+ * @param {Object} c The call context.
+ * @returns {Object} The person, with superuser set.
+ */
+function supportWho(c) {
+    return Object.assign({ superuser: c.me.superuser }, c.who);
+}
+
+/**
  * The rights of a person while EarthRanger cannot be reached: to view, never to change.
  *
  * @param {{username: string, name: string}} person The person.
@@ -168,6 +180,7 @@ const READ = {
             can_change: c.me.superuser,
             online: !c.me.offline,
             manager: MANAGER_VERSION,
+            this_pc: c.who.local === true,
             tz_hours: Number(cfg('TZ_OFFSET_HOURS')) || 0
         }
     }),
@@ -194,6 +207,8 @@ const READ = {
     jobs: () => ({ data: jobs.list() }),
     db_layout: () => layout.layout(),
     alerts_inbox: c => alerts.inbox(c),
+    support_preview: (c, body) => support.preview(supportWho(c), body),
+    support_send: (c, body) => support.send(supportWho(c), body),
     alerts_seen: (c, body) => alerts.markSeen(c, body),
     alerts_history: (c, body) => alerts.history(c, body),
     ears: (c, body) => ears.ears(body),
@@ -314,6 +329,9 @@ const WRITE = {
     }),
     backup: c => ({ data: { file: backupNow(c.who) } }),
     settings_get: () => ({ data: settingsStore.read() }),
+    reach_status: async () => ({ data: await reach.status() }),
+    reach_start: c => reach.start(c.who),
+    reach_stop: c => reach.stop(c.who),
     settings_set: (c, body) => settingsStore.save(c.who, body),
     er_forms: async c => ({ data: await settingsStore.erForms(erFor(c.who)) }),
     boundary: (c, body) => setBoundary(c.who, body),
@@ -324,6 +342,7 @@ const WRITE = {
     alert_recipient_remove: (c, body) => alerts.removeRecipient(c.who, body),
     alert_delivery_save: (c, body) => alerts.saveDelivery(c.who, body),
     alert_test: (c, body) => alerts.sendTest(c.who, body),
+    alert_telegram: (c, body) => alerts.telegramLook(body),
     alert_check: c => alerts.checkNow(c.who),
     ear_photo_add: (c, body) => ears.addPhoto(c.who, body),
     ear_photo_hide: (c, body) => ears.hidePhoto(c.who, body),
@@ -375,7 +394,8 @@ async function api(action, body, auth) {
         tok: auth.tok,
         prof: auth.prof || null,
         account: auth.account || null,
-        offline: auth.offline === true
+        offline: auth.offline === true,
+        local: auth.local === true
     };
     try {
         const me = await rights(auth.sid || auth.tok, who, action === 'me');

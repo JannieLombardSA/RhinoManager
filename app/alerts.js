@@ -27,7 +27,7 @@ const jobs = require('./jobs.js');
 const signins = require('./signins.js');
 
 const SEVERITIES = ['info', 'warning', 'critical'];
-const CHANNELS = ['app', 'email', 'whatsapp'];
+const CHANNELS = ['app', 'email', 'whatsapp', 'telegram'];
 const HOUR_MS = 3600000;
 const DAY_MS = 24 * HOUR_MS;
 /** At most this many new alerts per rule in one check, so a first check cannot flood. */
@@ -40,7 +40,7 @@ const MAX_RULES = 100;
 const MAX_RECIPIENTS = 200;
 const MAX_NAME = 80;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-const SECRET_KEYS = ['smtp_password', 'graph_secret', 'whatsapp_token'];
+const SECRET_KEYS = ['smtp_password', 'graph_secret', 'whatsapp_token', 'telegram_token'];
 const DELIVERY_META = 'alert_delivery';
 const SECRET_META = 'alert_secret.';
 /** A check waits this long after a change, so several changes are checked once. */
@@ -138,6 +138,7 @@ function delivery() {
             },
             kept.whatsapp || {}
         ),
+        telegram: Object.assign({ method: 'off', bot: '' }, kept.telegram || {}),
         places: kept.places === true,
         link: kept.link || ''
     };
@@ -463,10 +464,13 @@ function saveRecipient(who, body) {
     need(!email || deliver.isEmail(email), 'err.alertEmail');
     const phone = str(body.whatsapp, 30);
     need(!phone || deliver.phoneDigits(phone), 'err.alertPhone');
+    const chat = str(body.telegram, 30);
+    need(!chat || /^-?\d{3,20}$/.test(chat), 'err.alertTelegramChat');
     const row = {
         name,
         email: email || null,
         whatsapp: phone ? '+' + deliver.phoneDigits(phone) : null,
+        telegram: chat || null,
         active: body.active === false ? 0 : 1,
         note: str(body.note, 200) || null,
         username: str(body.username, 80) ? String(body.username).toLowerCase() : null
@@ -552,14 +556,22 @@ function removeRecipient(who, body) {
  * an empty secret keeps the old one, and clear_secrets lists those to remove.
  *
  * @param {Object} who The superuser.
- * @param {Object} body email, whatsapp, places, link, and the secrets.
+ * @param {Object} body email, whatsapp, telegram, places, link, and the secrets.
  * @returns {{data: Object}} The settings as the page sees them.
  */
 function saveDelivery(who, body) {
-    const email = body.email || {};
-    const whatsapp = body.whatsapp || {};
+    const before = delivery();
+    // a part left out of the request (email, WhatsApp or Telegram) stays as it was
+    const email = body.email || before.email || {};
+    const whatsapp = body.whatsapp || before.whatsapp || {};
+    const telegram = body.telegram || before.telegram || {};
     const kept = {
         email: {
+            provider: oneOf(
+                email.provider || 'other',
+                ['off', 'gmail', 'm365', 'other', 'outlook'],
+                'err.alertMethod'
+            ),
             method: oneOf(email.method || 'off', ['off', 'smtp', 'graph'], 'err.alertMethod'),
             host: str(email.host, 120) || '',
             port: Math.max(1, Math.min(65535, Number(email.port) || 587)),
@@ -585,6 +597,10 @@ function saveDelivery(who, body) {
             template: str(whatsapp.template, 80) || 'rhino_alert',
             language: str(whatsapp.language, 10) || 'en'
         },
+        telegram: {
+            method: oneOf(telegram.method || 'off', ['off', 'bot'], 'err.alertMethod'),
+            bot: str(telegram.bot, 80) || ''
+        },
         places: body.places === true,
         link: str(body.link, 200) || ''
     };
@@ -600,8 +616,14 @@ function saveDelivery(who, body) {
     if (kept.whatsapp.method === 'cloud') {
         need(/^\d{5,30}$/.test(kept.whatsapp.phone_id), 'err.alertWhatsappNeeds');
     }
+    if (kept.telegram.method === 'bot') {
+        need(
+            (typeof body.telegram_token === 'string' && body.telegram_token.trim()) ||
+                secrets().telegram_token,
+            'err.alertTelegramNoToken'
+        );
+    }
     need(!kept.link || /^https?:\/\//.test(kept.link), 'err.alertLink');
-    const before = delivery();
     const clear = Array.isArray(body.clear_secrets) ? body.clear_secrets : [];
     return db().tx(() => {
         db().setMeta(DELIVERY_META, JSON.stringify(kept));
@@ -1142,7 +1164,7 @@ function isNew(rule, key) {
 function outward(rule) {
     const channels = rule.channels || [];
     return (
-        (channels.indexOf('email') >= 0 || channels.indexOf('whatsapp') >= 0) &&
+        channels.some(c => c !== 'app') &&
         ((rule.recipients || []).length > 0 || (rule.recipient_teams || []).length > 0)
     );
 }
@@ -1279,6 +1301,18 @@ async function sendRule(rule, events) {
             );
         }
     }
+    if (channels.indexOf('telegram') >= 0 && settings.telegram.method === 'bot') {
+        for (const person of people.filter(p => p.telegram)) {
+            results.push(
+                await attempt('telegram', person.name, () =>
+                    deliver.telegramSend(kept.telegram_token, {
+                        chat: person.telegram,
+                        text: message.subject + '\n' + message.text
+                    })
+                )
+            );
+        }
+    }
     db().tx(() => {
         events.forEach(e => {
             db().run(
@@ -1318,11 +1352,13 @@ async function attempt(channel, to, send) {
  * @returns {Promise<{data: Object}>} What happened.
  */
 async function sendTest(who, body) {
-    const channel = oneOf(body.channel, ['email', 'whatsapp'], 'err.alertMethod');
-    const person = db().get(
-        'SELECT * FROM alert_recipient WHERE id = ?',
-        Number(body.recipient_id)
-    );
+    const channel = oneOf(body.channel, ['email', 'whatsapp', 'telegram'], 'err.alertMethod');
+    // a test email may go to any address typed on the Sending tab
+    const typed = channel === 'email' ? str(body.to, 120) : '';
+    need(!typed || deliver.isEmail(typed), 'err.alertEmail');
+    const person = typed
+        ? { name: typed, email: typed }
+        : db().get('SELECT * FROM alert_recipient WHERE id = ?', Number(body.recipient_id));
     need(person, 'err.alertNoRecipient');
     const settings = delivery();
     const kept = secrets();
@@ -1335,6 +1371,15 @@ async function sendTest(who, body) {
         need(settings.email.method !== 'off', 'err.alertEmailOff');
         result = await attempt('email', person.email, () =>
             deliver.sendEmail(settings.email, kept, { to: [person.email], subject, text })
+        );
+    } else if (channel === 'telegram') {
+        need(person.telegram, 'err.alertNoTelegram');
+        need(settings.telegram.method === 'bot', 'err.alertTelegramOff');
+        result = await attempt('telegram', person.name, () =>
+            deliver.telegramSend(kept.telegram_token, {
+                chat: person.telegram,
+                text: subject + '\n' + text
+            })
         );
     } else {
         need(person.whatsapp, 'err.alertNoPhone');
@@ -1358,6 +1403,42 @@ async function sendTest(who, body) {
         throw new Refuse(result.detail, 502);
     }
     return { data: result };
+}
+
+/**
+ * Whether email is set up, so that Rhino Manager can send a message itself.
+ *
+ * @returns {boolean} True when it is.
+ */
+function canEmail() {
+    return delivery().email.method !== 'off';
+}
+
+/**
+ * Send one plain email by the reserve's email settings (used for support reports).
+ *
+ * @param {string[]} to Addresses.
+ * @param {string} subject Subject.
+ * @param {string} text The message.
+ * @returns {Promise<string>} What the server said.
+ */
+function sendPlainEmail(to, subject, text) {
+    return deliver.sendEmail(delivery().email, secrets(), { to, subject, text });
+}
+
+/**
+ * The reserve's Telegram bot and the chats that wrote to it lately. A token typed on the
+ * page is tried before it is saved; otherwise the saved one is used.
+ *
+ * @param {Object} body token (optional).
+ * @returns {Promise<{data: Object}>} bot (name, username) and chats.
+ */
+async function telegramLook(body) {
+    const token = str(body.token, 120) || secrets().telegram_token;
+    need(token, 'err.alertTelegramNoToken');
+    const bot = await deliver.telegramBot(token);
+    const chats = await deliver.telegramChats(token);
+    return { data: { bot, chats } };
 }
 
 /**
@@ -1498,6 +1579,9 @@ module.exports = {
     checkNow,
     soon,
     sendTest,
+    telegramLook,
+    canEmail,
+    sendPlainEmail,
     inbox,
     markSeen,
     history,

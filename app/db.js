@@ -26,7 +26,7 @@ const zlib = require('zlib');
 const { t } = require('./text.js');
 const { SILENT } = require('./log.js');
 
-const DB_VERSION = '1.4.5';
+const DB_VERSION = '1.4.6';
 const SCHEMA_VERSION = 1;
 /** First bytes of every encrypted file, so a wrong file is recognised before decrypting. */
 const MAGIC = Buffer.from('RHINOMGR01');
@@ -385,7 +385,9 @@ CREATE TABLE alert_recipient (
   active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
   note TEXT,
   -- the person's EarthRanger username, when they have one, to match team members
-  username TEXT
+  username TEXT,
+  -- the Telegram chat the reserve's bot sends to: a person or a group
+  telegram TEXT
 );
 -- each alert made, with what was sent
 CREATE TABLE alert_event (
@@ -471,7 +473,7 @@ CREATE TABLE ear_photo (
   -- the camera's turn (EXIF orientation 1 to 8), read before the metadata was removed
   orientation INTEGER,
   taken_on TEXT,
-  side TEXT NOT NULL DEFAULT 'unknown' CHECK (side IN ('left','right','both','unknown')),
+  side TEXT NOT NULL DEFAULT 'unknown' CHECK (side IN ('left','right','both','unknown','portrait')),
   source TEXT NOT NULL CHECK (source IN ('upload','er')),
   er_serial INTEGER,
   er_file_id TEXT UNIQUE,

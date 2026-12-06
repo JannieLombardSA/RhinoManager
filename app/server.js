@@ -141,7 +141,8 @@ const FILE_TYPES = {
     '.jpg': 'image/jpeg',
     '.ico': 'image/x-icon',
     '.json': 'application/json; charset=utf-8',
-    '.woff2': 'font/woff2'
+    '.woff2': 'font/woff2',
+    '.webmanifest': 'application/manifest+json; charset=utf-8'
 };
 /**
  * The security headers sent with every page. The pages may be shown inside a frame only by
@@ -659,7 +660,9 @@ function requestMeta(req) {
     return {
         from: {
             socket: req.socket.remoteAddress || '',
-            forwarded: String(req.headers['x-forwarded-for'] || '')
+            forwarded: String(req.headers['x-forwarded-for'] || ''),
+            tailscale: String(req.headers['tailscale-user-name'] || '').slice(0, 80),
+            tailscale_login: String(req.headers['tailscale-user-login'] || '').slice(0, 120)
         },
         agent: String(req.headers['user-agent'] || '').slice(0, 300)
     };
@@ -672,6 +675,10 @@ function requestMeta(req) {
  * @returns {boolean} True for a loopback address.
  */
 function isLocal(req) {
+    // Tailscale passes phones' requests on from this PC; they are not this PC
+    if (req.headers['tailscale-user-login']) {
+        return false;
+    }
     return LOCAL_ADDRESSES.indexOf(req.socket.remoteAddress || '') >= 0;
 }
 
@@ -709,17 +716,20 @@ function caller(req, body) {
     const sid = String(req.headers['x-session'] || body.session || '');
     const session = getSession(sid);
     if (session) {
-        return { auth: Object.assign({ sid }, session), sid, session };
+        return { auth: Object.assign({ sid, local: isLocal(req) }, session), sid, session };
     }
     const header = req.headers.authorization || '';
-    if (settings.TRUST_LOCAL_TOKENS && isLocal(req) && /^Bearer\s+\S+/.test(header)) {
+    // with phone access through Tailscale, tokens are never taken on trust
+    const trust = settings.TRUST_LOCAL_TOKENS && settings.REACH !== 'tailscale';
+    if (trust && isLocal(req) && /^Bearer\s+\S+/.test(header)) {
         const tok = header.replace(/^Bearer\s+/, '');
         const auth = {
             sid: 'tok:' + crypto.createHash('sha256').update(tok).digest('hex').slice(0, 24),
             user: String(req.headers['x-er-user'] || 'gateway user'),
             name: null,
             tok,
-            prof: req.headers['x-er-profile'] || null
+            prof: req.headers['x-er-profile'] || null,
+            local: true
         };
         return { auth, sid, session: null };
     }
@@ -766,6 +776,54 @@ function answerOpen(res, route) {
 }
 
 /**
+ * The page a phone shows when the PC running Rhino Manager cannot be reached. The service
+ * worker keeps it; it holds no rhino data. Its words come from the language file now, while
+ * the PC can be reached.
+ *
+ * @param {http.ServerResponse} res The response.
+ * @returns {void}
+ */
+function sendOffline(res) {
+    const emblem = fs.readFileSync(path.join(PUBLIC_DIR, 'emblem.png')).toString('base64');
+    const esc = value =>
+        String(value).replace(
+            /[&<>"]/g,
+            ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]
+        );
+    const html =
+        '<!doctype html><html lang="' +
+        esc(text.current()) +
+        '"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        '<title>' +
+        esc(text.t('offline.title')) +
+        '</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;' +
+        'background:#f4f3f0;color:#1f1d1a;font:16px/1.5 Aptos,"Segoe UI",system-ui,sans-serif}' +
+        'main{max-width:420px;padding:32px;text-align:center}img{width:96px;height:96px}' +
+        'h1{font:600 22px "Aptos Display",Aptos,"Segoe UI",system-ui,sans-serif;' +
+        'margin:16px 0 8px}' +
+        'p{color:#5f5a52;margin:0 0 12px}a{display:inline-block;margin-top:8px;padding:10px 18px;' +
+        'border-radius:6px;background:#1f1d1a;color:#fff;text-decoration:none}</style></head>' +
+        '<body><main><img alt="" src="data:image/png;base64,' +
+        emblem +
+        '"><h1>' +
+        esc(text.t('offline.title')) +
+        '</h1><p>' +
+        esc(text.t('offline.body')) +
+        '</p><a href="./">' +
+        esc(text.t('offline.retry')) +
+        '</a></main></body></html>';
+    res.writeHead(
+        HTTP.OK,
+        Object.assign(
+            { 'Content-Type': FILE_TYPES['.html'], 'Cache-Control': 'no-cache' },
+            pageSecurity()
+        )
+    );
+    res.end(html);
+}
+
+/**
  * Handle one request.
  *
  * @param {http.IncomingMessage} req The request.
@@ -775,6 +833,10 @@ function answerOpen(res, route) {
 async function onRequest(req, res) {
     const route = new URL(req.url, 'http://localhost').pathname;
     try {
+        if (req.method === 'GET' && /\/offline\.html$/.test(route)) {
+            sendOffline(res);
+            return;
+        }
         if (req.method === 'GET' && route.indexOf('/api/') !== 0) {
             serveFile(res, pageFor(route, req));
             return;

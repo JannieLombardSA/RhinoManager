@@ -28,7 +28,8 @@ const SMTP = { READY: 220, OK: 250, AUTH_OK: 235, AUTH_MORE: 334, DATA_GO: 354, 
 const BASES = {
     graph: process.env.RHINO_TEST_GRAPH_URL || 'https://graph.microsoft.com',
     login: process.env.RHINO_TEST_LOGIN_URL || 'https://login.microsoftonline.com',
-    meta: process.env.RHINO_TEST_META_URL || 'https://graph.facebook.com'
+    meta: process.env.RHINO_TEST_META_URL || 'https://graph.facebook.com',
+    telegram: process.env.RHINO_TEST_TELEGRAM_URL || 'https://api.telegram.org'
 };
 const ADDRESS_PATTERN = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/;
 const PHONE_PATTERN = /^\+?[1-9]\d{7,14}$/;
@@ -469,6 +470,86 @@ async function whatsappSend(account, token, message) {
     return answer.json.messages[0].id;
 }
 
+/* ---------- Telegram ---------- */
+
+const TELEGRAM_TEXT_MAX = 4000;
+
+/**
+ * Call the Telegram Bot API.
+ *
+ * @param {string} token The bot's token from BotFather.
+ * @param {string} method The API method.
+ * @param {Object} [body] What to send.
+ * @returns {Promise<*>} The result.
+ */
+async function telegramCall(token, method, body) {
+    if (!/^\d{5,20}:[A-Za-z0-9_-]{20,100}$/.test(String(token || ''))) {
+        throw new Error(t('deliver.telegramToken'));
+    }
+    const answer = await webCall(BASES.telegram + '/bot' + token + '/' + method, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {})
+    });
+    if (!answer.json || answer.json.ok !== true) {
+        const reason = answer.json && answer.json.description ? answer.json.description : '';
+        throw new Error(t('deliver.telegramRefused', { reason: reason || answer.status }));
+    }
+    return answer.json.result;
+}
+
+/**
+ * Send a Telegram message from the reserve's bot.
+ *
+ * @param {string} token The bot's token.
+ * @param {{chat: string, text: string}} message The chat and the message.
+ * @returns {Promise<number>} The id Telegram gave the message.
+ */
+async function telegramSend(token, message) {
+    const sent = await telegramCall(token, 'sendMessage', {
+        chat_id: String(message.chat),
+        text: String(message.text).slice(0, TELEGRAM_TEXT_MAX),
+        disable_web_page_preview: true
+    });
+    return sent.message_id;
+}
+
+/**
+ * The bot's name, to show that the token works.
+ *
+ * @param {string} token The bot's token.
+ * @returns {Promise<{name: string, username: string}>} The bot.
+ */
+async function telegramBot(token) {
+    const me = await telegramCall(token, 'getMe');
+    return { name: me.first_name || '', username: me.username || '' };
+}
+
+/**
+ * The chats that wrote to the bot lately (people who pressed Start, groups it was added to),
+ * so a superuser can pick each person's chat instead of looking up numbers.
+ *
+ * @param {string} token The bot's token.
+ * @returns {Promise<Array<{id: string, name: string, kind: string}>>} The chats, each once.
+ */
+async function telegramChats(token) {
+    const updates = await telegramCall(token, 'getUpdates', { limit: 100, timeout: 0 });
+    const found = new Map();
+    (updates || []).forEach(u => {
+        const m = u.message || u.edited_message || u.channel_post || u.my_chat_member || {};
+        const chat = m.chat;
+        if (chat && chat.id !== undefined) {
+            const name =
+                chat.title ||
+                [chat.first_name, chat.last_name].filter(Boolean).join(' ') ||
+                chat.username ||
+                String(chat.id);
+            found.set(String(chat.id), { id: String(chat.id), name, kind: chat.type || '' });
+        }
+    });
+    return Array.from(found.values());
+}
+
 /**
  * Send one email by the way chosen in the settings.
  *
@@ -494,6 +575,9 @@ module.exports = {
     smtpSend,
     graphSend,
     whatsappSend,
+    telegramSend,
+    telegramBot,
+    telegramChats,
     oneLine,
     buildMessage
 };

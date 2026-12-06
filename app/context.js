@@ -71,7 +71,13 @@ const DEFAULTS = {
     OFFLINE_DAYS: 14,
     /** Address of the publisher's release.json; empty: never look for updates. */
     UPDATE_URL: RELEASES_URL,
-    LANGUAGE: 'en-GB'
+    LANGUAGE: 'en-GB',
+    /** How phones reach Rhino Manager: pc (this PC only) or tailscale. Set by the phones card. */
+    REACH: 'pc',
+    /** The address phones open, kept from the last time phone access was switched on. */
+    PHONE_ADDRESS: '',
+    /** Ear drawings: label the rhino's own left and right (rhino) or the viewer's (viewer). */
+    EAR_SIDES: 'rhino'
 };
 
 /** The shared state. Only core.start() and the tests change it. */

@@ -223,13 +223,29 @@ function oneRhino(id) {
  * @returns {Object[]} Rhinos by date of birth.
  */
 function family() {
+    // the picture on each card: the newest photo of the whole rhino, else the newest ear photo
+    const photos = {};
+    db()
+        .all(
+            'SELECT id, rhino_id, side FROM ear_photo WHERE hidden = 0 ' +
+                'ORDER BY COALESCE(taken_on, added_at) DESC, id DESC'
+        )
+        .forEach(p => {
+            const had = photos[p.rhino_id];
+            if (!had || (had.side !== 'portrait' && p.side === 'portrait')) {
+                photos[p.rhino_id] = p;
+            }
+        });
     return db()
         .all(
-            'SELECT id, name, sex, dob, status, mother_id, mother_external FROM rhino ORDER BY dob'
+            'SELECT r.id, r.name, r.sex, r.dob, r.status, r.mother_id, r.mother_external, ' +
+                'v.code, v.last_seen FROM rhino r LEFT JOIN v_rhino v ON v.id = r.id ORDER BY r.dob'
         )
         .map(row =>
             Object.assign(plain(row), {
-                age_class: row.status === STATUS.ALIVE ? ageClass(row.dob) : null
+                age_class: row.status === STATUS.ALIVE ? ageClass(row.dob) : null,
+                photo_id: photos[row.id] ? photos[row.id].id : null,
+                photo_kind: photos[row.id] ? photos[row.id].side : null
             })
         );
 }
