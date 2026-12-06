@@ -54,7 +54,8 @@ const SERVER_FILES = [
     'jobs.js',
     'signins.js',
     'reach.js',
-    'support.js'
+    'support.js',
+    'printouts.js'
 ];
 const PAGE_FILES = [
     'public/app.js',
@@ -76,7 +77,8 @@ const PAGE_FILES = [
     'public/reach-card.js',
     'public/support.js',
     'public/shell.js',
-    'public/family-page.js'
+    'public/family-page.js',
+    'public/print-page.js'
 ];
 const SERVER_KEY =
     /['"]((?:err|warn|info|label|field|review|report|status|cli|setup|boundary|progress|check|spatial|settings|integrity|update|import|erform|alert|deliver|job|signins|reach|offline|support)(?:\.[A-Za-z_]+)+)['"]/g;
@@ -171,6 +173,9 @@ const BUILT_KEYS = {
     'ui.origin.': ['born', 'introduced', 'unknown'],
     'ui.codeKind.': ['notch', 'calf', 'legacy'],
     'ui.removal.': ['translocation', 'sale', 'return', 'other'],
+    'ui.dnaKind.': ['blood', 'tissue', 'hair', 'horn', 'dung', 'other'],
+    'ui.po.kind.': ['identikits', 'notch_sheet', 'population'],
+    'ui.po.ears.': ['drawing', 'number', 'none'],
     'ui.plan.': ['add', 'set', 'off'],
     'ui.er.why.': ['add', 'set', 'off'],
     'ui.er.will.': ['add', 'set', 'off'],
@@ -216,6 +221,7 @@ const BUILT_KEYS = {
     ],
     'ui.tour.': [
         'welcome',
+        'printouts',
         'sidebar',
         'status',
         'phones',
@@ -437,6 +443,7 @@ const NOT_KEYS = [
     'shell.js',
     'td.code',
     'family-page.js',
+    'print-page.js',
     'smtp.gmail.com',
     'alerts.steps.gmail',
     'alerts.steps.other',
