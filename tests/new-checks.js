@@ -480,6 +480,40 @@ async function testEars(people, check, env) {
         res.j.data.version === 2 && ears.sketches.length === 2 && ears.status === 'differs',
         ears.status
     );
+    res = await people.jan('ear_sketch_save', {
+        rhino_id: id,
+        marks: torn.concat([
+            {
+                ear: 'L',
+                kind: 'free',
+                points: [
+                    [10, 20],
+                    [30, 40],
+                    [500, -9]
+                ]
+            }
+        ]),
+        note: 'a torn piece drawn by hand'
+    });
+    ears = (await people.jan('ears', { rhino_id: id })).j.data;
+    const free = res.j.ok ? ears.sketches[0].marks.find(m => m.kind === 'free') : null;
+    check(
+        'a freehand line is kept, held near the ear, and adds nothing to the notch number',
+        free &&
+            free.points[2][0] === 130 &&
+            free.points[2][1] === -9 &&
+            ears.sketches[0].sum === res.j.data.sum,
+        res.j
+    );
+    res = await people.jan('ear_sketch_save', {
+        rhino_id: id,
+        marks: [{ ear: 'L', kind: 'free', points: [[1, 2]] }]
+    });
+    check('a freehand line needs two points', !res.j.ok);
+    check(
+        'the reason a number cannot be drawn is given',
+        ears.misfit === null || typeof ears.misfit === 'string'
+    );
     const toCheck = (await people.jan('ears_to_check')).j.data;
     check(
         'the rhino is listed for a look',
@@ -556,4 +590,131 @@ async function testEars(people, check, env) {
     );
 }
 
-module.exports = { testJobs, testAlerts, testEars };
+/**
+ * Phone access through Tailscale, with the stand-in tailscale command (1.4.6).
+ *
+ * @param {Object} people Callers.
+ * @param {Function} check Records a check.
+ * @param {Object} env post (to call as a phone).
+ * @returns {Promise<void>} Done.
+ */
+async function testReach(people, check, env) {
+    let res = await people.sam('reach_status');
+    check('a viewer may not see phone access', res.status === 403);
+    res = await people.jan('reach_status');
+    check(
+        'phone access is off at first, with Tailscale found',
+        res.j.ok && res.j.data.installed && res.j.data.signed_in && !res.j.data.serving,
+        res.j
+    );
+    const me = (await people.jan('me')).j.data;
+    check('the PC knows it is the PC', me.this_pc === true);
+    // a phone comes in through Tailscale Serve: from this PC's own address, with its headers
+    const phone = {
+        'Tailscale-User-Login': 'naledi@example.org',
+        'Tailscale-User-Name': 'Naledi D'
+    };
+    const signin = await env.post('/api/signin', { username: 'jan', password: 'pw' }, phone);
+    const fromPhone = (action, body) =>
+        env.post('/api/' + action, body, Object.assign({ 'X-Session': signin.j.session }, phone));
+    check('a phone is not taken for the PC', (await fromPhone('me')).j.data.this_pc === false);
+    res = await fromPhone('reach_start');
+    check('phone access cannot be switched on from a phone', !res.j.ok, res.j);
+    res = await people.jan('reach_start');
+    check(
+        'phone access is switched on from the PC',
+        res.j.ok && res.j.data.serving && /^https:\/\/ops-pc\./.test(res.j.data.address),
+        res.j
+    );
+    res = await people.jan('settings_get');
+    check('the phone address is kept', res.j.ok && res.j.data.values.REACH === 'tailscale', res.j);
+    res = await people.jan('reach_stop');
+    check('phone access is switched off', res.j.ok && !res.j.data.serving, res.j);
+}
+
+/**
+ * Telegram alerts through the pretend Bot API (1.4.6).
+ *
+ * @param {Object} people Callers.
+ * @param {Function} check Records a check.
+ * @param {Object} env erUrl.
+ * @returns {Promise<void>} Done.
+ */
+async function testTelegram(people, check, env) {
+    const token = '123456789:AAtestTOKENtestTOKENtestTOKEN';
+    let res = await people.jan('alert_telegram', { token: 'not-a-token' });
+    check('a malformed bot token is refused', !res.j.ok);
+    res = await people.jan('alert_telegram', { token });
+    check(
+        'the bot and the chats that wrote to it are found, each once',
+        res.j.ok && res.j.data.bot.username === 'res_bot' && res.j.data.chats.length === 2,
+        res.j
+    );
+    res = await people.jan('alert_delivery_save', {
+        telegram: { method: 'bot', bot: 'res_bot' },
+        telegram_token: token
+    });
+    check(
+        'the bot token is kept and never given back',
+        res.j.ok &&
+            res.j.data.secrets_set.telegram_token === true &&
+            JSON.stringify(res.j.data).indexOf(token) < 0,
+        res.j
+    );
+    res = await people.jan('alert_recipient_save', { name: 'Kabo', telegram: 'abc' });
+    check('a wrong Telegram chat is refused', !res.j.ok);
+    res = await people.jan('alert_recipient_save', { name: 'Kabo', telegram: '555123' });
+    check('a person is added with a Telegram chat', res.j.ok && res.j.data.telegram === '555123');
+    res = await people.jan('alert_test', { channel: 'telegram', recipient_id: res.j.data.id });
+    const box = (await (await fetch(env.erUrl + '/test/outbox')).json()).outbox;
+    const last = box[box.length - 1] || {};
+    check(
+        'a test Telegram message reaches the chat',
+        res.j.ok && last.channel === 'telegram' && last.body.chat_id === '555123',
+        res.j
+    );
+}
+
+/**
+ * Support reports: rhino records removed, shown first, then sent (1.4.6).
+ *
+ * @param {Object} people Callers.
+ * @param {Function} check Records a check.
+ * @returns {Promise<void>} Done.
+ */
+async function testSupport(people, check) {
+    const rhino = (await people.jan('list', {})).j.data.find(r => r.name && r.code);
+    const report = {
+        kind: 'problem',
+        part: 'Rhinos › ' + rhino.name,
+        page: 'Rhinos',
+        text: rhino.name + ' (' + rhino.code + ') was seen at -22.45123, 28.51234 but not shown.',
+        version: '1.4.6'
+    };
+    let res = await people.sam('support_preview', report);
+    const text = res.j.ok ? res.j.data.text : '';
+    check(
+        'a report shows no rhino name, notch number or position',
+        res.j.ok &&
+            text.indexOf(rhino.name) < 0 &&
+            text.indexOf('(' + rhino.code + ')') < 0 &&
+            text.indexOf('28.51234') < 0 &&
+            res.j.data.to === 'jan.louis.lombard@gmail.com',
+        res.j
+    );
+    res = await people.sam('support_preview', { kind: 'idea', text: 'x' });
+    check('an empty report is refused', !res.j.ok);
+    const smtp = await fakeSmtp();
+    try {
+        res = await people.sam('support_send', report);
+        check(
+            'a report is sent through the reserve email settings',
+            res.j.ok && smtp.messages.length === 1 && smtp.messages[0].indexOf(rhino.name) < 0,
+            res.j
+        );
+    } finally {
+        smtp.close();
+    }
+}
+
+module.exports = { testJobs, testAlerts, testEars, testReach, testTelegram, testSupport };

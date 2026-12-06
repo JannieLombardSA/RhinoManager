@@ -40,7 +40,10 @@ const ENV = Object.assign({}, process.env, {
     RHINO_ALLOW_HTTP: '1',
     RHINO_TEST_META_URL: 'http://127.0.0.1:' + 9911,
     RHINO_TEST_GRAPH_URL: 'http://127.0.0.1:' + 9911,
-    RHINO_TEST_LOGIN_URL: 'http://127.0.0.1:' + 9911
+    RHINO_TEST_LOGIN_URL: 'http://127.0.0.1:' + 9911,
+    RHINO_TEST_TELEGRAM_URL: 'http://127.0.0.1:' + 9911,
+    RHINO_TAILSCALE_BIN: path.join(__dirname, 'fake-tailscale.js'),
+    FAKE_TS_STATE: path.join(DATA, '..', 'fake-tailscale.json')
 });
 const SETTINGS = {
     PORT: RM_PORT,
@@ -1557,7 +1560,7 @@ async function testOffline(people) {
  * @returns {Promise<string>} The backup file name.
  */
 async function testLogAndBackup(jan) {
-    const audit = (await jan('audit', { limit: 50 })).j.data;
+    const audit = (await jan('audit', { limit: 200 })).j.data;
     check('change log checks out', audit.checks_out.ok, audit.checks_out);
     check(
         'change log has the update reason',
@@ -1797,6 +1800,9 @@ async function main(seedFile) {
         await testSearch(people);
         await newChecks.testJobs(people, check);
         await newChecks.testAlerts(people, check, { erUrl: ER_URL, signInAs, post });
+        await newChecks.testTelegram(people, check, { erUrl: ER_URL });
+        await newChecks.testSupport(people, check);
+        await newChecks.testReach(people, check, { post });
         people.sam = await signInAs('sam');
         await newChecks.testEars(people, check, { dataDir: DATA, addEvent });
         const reserveChecks = path.join(__dirname, 'reserve-checks.js');

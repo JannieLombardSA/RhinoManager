@@ -72,6 +72,8 @@ const calls = [];
 const pictures = {};
 /** Messages sent through the pretend WhatsApp and Microsoft 365 (same server, for tests). */
 const outbox = [];
+/** The only bot token the pretend Telegram accepts. */
+const TELEGRAM_TOKEN = '123456789:AAtestTOKENtestTOKENtestTOKEN';
 let counter = 0;
 
 /**
@@ -195,7 +197,7 @@ function addEvent(event) {
 }
 
 /**
- * The pretend WhatsApp Cloud API and Microsoft 365, for the alert tests.
+ * The pretend WhatsApp Cloud API, Microsoft 365 and Telegram Bot API, for the alert tests.
  *
  * @param {http.IncomingMessage} req The request.
  * @param {http.ServerResponse} res The response.
@@ -211,6 +213,30 @@ function otherServices(req, res, asked) {
         }
         outbox.push({ channel: 'whatsapp', body: JSON.parse(body) });
         send(res, 200, { messages: [{ id: 'wamid.' + outbox.length }] });
+        return true;
+    }
+    const bot = /^\/bot(\d+:[A-Za-z0-9_-]+)\/(sendMessage|getMe|getUpdates)$/.exec(route);
+    if (bot) {
+        if (bot[1] !== TELEGRAM_TOKEN) {
+            send(res, 401, { ok: false, error_code: 401, description: 'Unauthorized' });
+        } else if (bot[2] === 'getMe') {
+            send(res, 200, {
+                ok: true,
+                result: { first_name: 'Reserve alerts', username: 'res_bot' }
+            });
+        } else if (bot[2] === 'getUpdates') {
+            send(res, 200, {
+                ok: true,
+                result: [
+                    { message: { chat: { id: 555123, type: 'private', first_name: 'Kabo' } } },
+                    { message: { chat: { id: -100777, type: 'group', title: 'Ops room' } } },
+                    { message: { chat: { id: 555123, type: 'private', first_name: 'Kabo' } } }
+                ]
+            });
+        } else {
+            outbox.push({ channel: 'telegram', body: JSON.parse(body) });
+            send(res, 200, { ok: true, result: { message_id: outbox.length } });
+        }
         return true;
     }
     if (/^\/[^/]+\/oauth2\/v2\.0\/token$/.test(route)) {
