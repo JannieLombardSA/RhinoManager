@@ -492,13 +492,13 @@ Passwords, secrets and tokens are kept in the encrypted register. Once saved the
 
 **What a message holds.** The reserve, the rule and each new finding (for example "Mokabe (133C2026) not seen for 14 days or more: last seen 2 Dec 2026"). Messages never hold positions. **Name places in messages** adds the place written in the report; leave it off unless everyone receiving alerts may know where rhinos are. Give **Address of Rhino Manager for the team** to put a link in each message. Phones get lost: tell people not to forward rhino alerts.
 
-Fetches, and so alerts about sightings, happen while someone uses Rhino Manager (or the Rhino page of the Ops Dashboard). Alerts about the register (deaths, backups, the change log) are checked every ten minutes regardless.
+Fetches, and so alerts about sightings, happen while someone uses Rhino Manager. Alerts about the register (deaths, backups, the change log) are checked every ten minutes regardless.
 
 ## 11g. Sign-ins (superusers)
 
 **Sign-ins** (menu, Team) shows, much like the connection list of a router:
 
-- **Online now**: everyone signed in at this moment, with their rights, the address they came from, the device (for example "Chrome on Android"), when they signed in and when they last did something (active, or idle after 5 minutes). It refreshes itself every 15 seconds. **End this session** signs a person out at once; this is written to the change log. Through the Ops Dashboard, the address is the one the gateway passes on, or "this PC" when it passes none.
+- **Online now**: everyone signed in at this moment, with their rights, the address they came from, the device (for example "Chrome on Android"), when they signed in and when they last did something (active, or idle after 5 minutes). It refreshes itself every 15 seconds. **End this session** signs a person out at once; this is written to the change log. Behind a gateway, the address is the one the gateway passes on, or "this PC" when it passes none.
 - **Sign-in log**: every sign-in and every refused one (wrong password, wrong PIN, blocked after too many tries, no rhino rights in EarthRanger, EarthRanger unreachable), with the period filter, a search, and when and why each session ended (signed out, idle too long, time limit, ended by a superuser, Rhino Manager restarted). The last 20,000 lines are kept.
 - **People**: everyone who has ever signed in, online or not, with their teams, rights, first and last sign-in and how often they signed in. Put them in teams under **Alerts > Teams**.
 

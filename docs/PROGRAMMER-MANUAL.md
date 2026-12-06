@@ -155,7 +155,7 @@ The whole register is rewritten on every save, so large binary data (photos) is 
 
 ## 5a. The look, checked against the GUI guides
 
-The 1.4.6 look was checked against the two GUI guides in the LL Earth Ranger project: Antcheva, Brun and Rademakers, *Guidelines for developing a good GUI* (CERN), and the *UI/UX design guide* (Henderson). What each asks, and where Rhino Manager stands:
+The 1.4.6 look was checked against two GUI guides: Antcheva, Brun and Rademakers, *Guidelines for developing a good GUI* (CERN), and the *UI/UX design guide* (Henderson). What each asks, and where Rhino Manager stands:
 
 | Guideline | Source | Rhino Manager |
 |---|---|---|

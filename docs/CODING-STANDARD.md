@@ -1,6 +1,6 @@
 # Rhino Manager coding standard
 
-Rhino Manager follows the two guides kept in the LL Earth Ranger project:
+Rhino Manager follows two coding guides:
 
 - **JavaScript Best Practices Guide** (IBM, version 2013.11.19), for all JavaScript.
 - **Good Coding Practices** (Daniel Perrefort, University of Pittsburgh, 2020), for the Python tools and for how the project is organised and documented.
