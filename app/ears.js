@@ -881,6 +881,31 @@ function ears(body) {
 }
 
 /**
+ * The marks to show for a rhino on a printout: its latest drawing, else a drawing made from
+ * its notch number.
+ *
+ * @param {number} rhinoId The rhino.
+ * @returns {{marks: Object[], source: string, number: (string|null), sum: number}} The
+ *     marks and where they came from: "drawing", "number" or "none".
+ */
+function marksToPrint(rhinoId) {
+    const number = currentNotch(rhinoId);
+    const row = db().get(
+        'SELECT * FROM ear_sketch WHERE rhino_id = ? ORDER BY version DESC LIMIT 1',
+        rhinoId
+    );
+    if (row) {
+        const sketch = sketchOut(row);
+        return { marks: sketch.marks, source: 'drawing', number, sum: sketch.sum };
+    }
+    const made = marksFromNumber(number, patternFor(number));
+    if (made) {
+        return { marks: made, source: 'number', number, sum: sumOf(made) };
+    }
+    return { marks: [], source: 'none', number, sum: 0 };
+}
+
+/**
  * The rhinos whose ear drawing needs a look, for the Notching page and for alerts.
  *
  * @returns {Array<{rhino_id: number, name: string, code: (string|null), reason: string,
@@ -1005,5 +1030,6 @@ module.exports = {
     cleanPicture,
     marksFromNumber,
     positions,
+    marksToPrint,
     sumOf
 };

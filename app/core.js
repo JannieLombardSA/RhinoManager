@@ -47,6 +47,7 @@ const erlist = require('./erlist.js');
 const text = require('./text.js');
 const help = require('./help.js');
 const stats = require('./stats.js');
+const printouts = require('./printouts.js');
 const importer = require('./import.js');
 const erform = require('./erform.js');
 const quality = require('./quality.js');
@@ -60,7 +61,7 @@ const layout = require('./layout.js');
 const reach = require('./reach.js');
 const support = require('./support.js');
 
-const MANAGER_VERSION = '1.4.6';
+const MANAGER_VERSION = '1.4.7';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
@@ -193,6 +194,7 @@ const READ = {
     dehorning: () => ({ data: fieldwork.dehornings() }),
     integrity: () => ({ data: registerChecks() }),
     stats: (c, body) => ({ data: stats.summary(body) }),
+    printout: (c, body) => printouts.printout(body),
     er_writes: () => ({
         data: {
             list_ready: erlist.isReady() && cfg('ER_LIST_WITH_CHANGES') !== false,
@@ -255,6 +257,8 @@ const WRITE = {
     update: (c, body) => register.updateRhino(c.who, body),
     notch: (c, body) => register.notchRhino(c.who, body),
     immobilisation: (c, body) => register.addImmobilisation(c.who, body),
+    introduction: (c, body) => register.addIntroduction(c.who, body),
+    dna_sample: (c, body) => register.addDnaSample(c.who, body),
     dehorning_add: (c, body) => fieldwork.addDehorning(c.who, body),
     mortality: (c, body) => register.recordMortality(c.who, body),
     removal: (c, body) => register.recordRemoval(c.who, body),

@@ -15,8 +15,8 @@ const { SCHEMA, TABLES } = require('./db.js');
 
 /** Where each table belongs on the page. */
 const GROUPS = {
-    rhinos: ['rhino', 'rhino_code', 'mortality', 'removal'],
-    fieldwork: ['immobilisation', 'notching', 'dehorning', 'ear_photo', 'ear_sketch'],
+    rhinos: ['rhino', 'rhino_code', 'mortality', 'removal', 'introduction'],
+    fieldwork: ['immobilisation', 'notching', 'dehorning', 'dna_sample', 'ear_photo', 'ear_sketch'],
     sightings: [
         'sighting',
         'sighting_rhino',

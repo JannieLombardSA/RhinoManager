@@ -26,7 +26,7 @@ const zlib = require('zlib');
 const { t } = require('./text.js');
 const { SILENT } = require('./log.js');
 
-const DB_VERSION = '1.4.6';
+const DB_VERSION = '1.4.7';
 const SCHEMA_VERSION = 1;
 /** First bytes of every encrypted file, so a wrong file is recognised before decrypting. */
 const MAGIC = Buffer.from('RHINOMGR01');
@@ -217,6 +217,37 @@ CREATE TABLE removal (
   kind TEXT NOT NULL CHECK (kind IN ('translocation','sale','return','other')),
   destination TEXT,
   permit TEXT,
+  notes TEXT
+);
+-- a rhino brought onto the reserve: from where, when and under which permit
+CREATE TABLE introduction (
+  id INTEGER PRIMARY KEY,
+  rhino_id INTEGER NOT NULL REFERENCES rhino(id) ON DELETE CASCADE,
+  -- the day it arrived, yyyy-mm-dd
+  date TEXT NOT NULL,
+  -- the reserve, park or owner it came from
+  source TEXT NOT NULL,
+  -- its number or name there
+  source_id TEXT,
+  permit TEXT,
+  -- the vet or company that moved it
+  moved_by TEXT,
+  notes TEXT
+);
+-- a sample taken for DNA (for example a RhODIS kit), and where it went
+CREATE TABLE dna_sample (
+  id INTEGER PRIMARY KEY,
+  rhino_id INTEGER NOT NULL REFERENCES rhino(id) ON DELETE CASCADE,
+  -- the day it was taken, yyyy-mm-dd
+  date TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('blood','tissue','hair','horn','dung','other')),
+  -- the kit or sample number written on the tube or envelope
+  sample_number TEXT,
+  -- the laboratory it was sent to
+  lab TEXT,
+  sent_on TEXT,
+  -- the laboratory's reference or result, when back
+  result TEXT,
   notes TEXT
 );
 CREATE TABLE sighting (
@@ -524,6 +555,8 @@ const TABLES = [
     'dehorning',
     'mortality',
     'removal',
+    'introduction',
+    'dna_sample',
     'sighting',
     'sighting_rhino',
     'sighting_observer',

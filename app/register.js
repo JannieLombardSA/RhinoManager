@@ -60,8 +60,11 @@ const DELETABLE = {
     immobilisation: 'immobilisation',
     notching: 'notching',
     removal: 'removal',
+    introduction: 'introduction',
+    dna_sample: 'dna_sample',
     code: 'rhino_code'
 };
+const DNA_KINDS = ['blood', 'tissue', 'hair', 'horn', 'dung', 'other'];
 
 /* ---------- views ---------- */
 
@@ -213,6 +216,11 @@ function oneRhino(id) {
         ),
         mortality: db().get('SELECT * FROM mortality WHERE rhino_id = ?', id) || null,
         removals: db().all('SELECT * FROM removal WHERE rhino_id = ? ORDER BY date', id),
+        introductions: db().all('SELECT * FROM introduction WHERE rhino_id = ? ORDER BY date', id),
+        dna_samples: db().all('SELECT * FROM dna_sample WHERE rhino_id = ? ORDER BY date', id),
+        sire_name: row.sire_id
+            ? (db().get('SELECT name FROM rhino WHERE id = ?', row.sire_id) || {}).name || null
+            : null,
         recent_sightings: listSightings({ rhino_id: id, limit: RECENT_SIGHTINGS })
     });
 }
@@ -318,6 +326,12 @@ function cleanParents(body, out) {
         need(
             db().get('SELECT sex FROM rhino WHERE id = ?', out.mother_id).sex !== 'M',
             'err.motherIsBull'
+        );
+    }
+    if (!isMissing(out.sire_id)) {
+        need(
+            db().get('SELECT sex FROM rhino WHERE id = ?', out.sire_id).sex !== 'F',
+            'err.sireIsCow'
         );
     }
 }
@@ -662,6 +676,85 @@ function addImmobilisation(who, body) {
         return id;
     });
     return { data: oneRhino(rhino.id), id: newId };
+}
+
+/**
+ * Insert one record about a rhino, with its change-log line.
+ *
+ * @param {Object} who The signed-in person.
+ * @param {{table: string, row: Object, action: string}} record The table, its columns and
+ *     the change log's wording of the action.
+ * @returns {number} The new record's number.
+ */
+function insertRecord(who, record) {
+    const { table, row, action } = record;
+    return db().tx(() => {
+        const cols = Object.keys(row);
+        const made = db().run(
+            'INSERT INTO ' +
+                table +
+                ' (' +
+                cols.join(',') +
+                ') VALUES (' +
+                cols.map(() => '?').join(',') +
+                ')',
+            ...cols.map(col => row[col])
+        );
+        const id = Number(made.lastInsertRowid);
+        db().audit({ who, action, entity: table, entityId: id, after: row });
+        return id;
+    });
+}
+
+/**
+ * Record that a rhino was brought onto the reserve.
+ *
+ * @param {Object} who The signed-in person.
+ * @param {Object} body rhino_id, date, source, source_id, permit, moved_by, notes.
+ * @returns {{data: Object, id: number}} The rhino, and the new record's number.
+ */
+function addIntroduction(who, body) {
+    const rhino = mustFind(body.rhino_id);
+    const date = optDate(body.date, t('field.date'));
+    need(date, 'err.needDate');
+    const source = str(body.source, 200);
+    need(source, 'err.needSource');
+    const row = {
+        rhino_id: rhino.id,
+        date,
+        source,
+        source_id: str(body.source_id, 80),
+        permit: str(body.permit, 120),
+        moved_by: str(body.moved_by, 200),
+        notes: str(body.notes, 2000)
+    };
+    const id = insertRecord(who, { table: 'introduction', row, action: 'add introduction' });
+    return { data: oneRhino(rhino.id), id };
+}
+
+/**
+ * Record a sample taken from a rhino for DNA.
+ *
+ * @param {Object} who The signed-in person.
+ * @param {Object} body rhino_id, date, kind, sample_number, lab, sent_on, result, notes.
+ * @returns {{data: Object, id: number}} The rhino, and the new record's number.
+ */
+function addDnaSample(who, body) {
+    const rhino = mustFind(body.rhino_id);
+    const date = optDate(body.date, t('field.date'));
+    need(date, 'err.needDate');
+    const row = {
+        rhino_id: rhino.id,
+        date,
+        kind: oneOf(body.kind || 'other', DNA_KINDS, 'err.badDnaKind'),
+        sample_number: str(body.sample_number, 80),
+        lab: str(body.lab, 200),
+        sent_on: optDate(body.sent_on, t('field.sentOn')),
+        result: str(body.result, 500),
+        notes: str(body.notes, 2000)
+    };
+    const id = insertRecord(who, { table: 'dna_sample', row, action: 'add DNA sample' });
+    return { data: oneRhino(rhino.id), id };
 }
 
 /**
@@ -1054,6 +1147,8 @@ function fullRecord(rhino) {
         immobilisations: db().all('SELECT * FROM immobilisation WHERE rhino_id = ?', id),
         notching: db().all('SELECT * FROM notching WHERE rhino_id = ?', id),
         removals: db().all('SELECT * FROM removal WHERE rhino_id = ?', id),
+        introductions: db().all('SELECT * FROM introduction WHERE rhino_id = ?', id),
+        dna_samples: db().all('SELECT * FROM dna_sample WHERE rhino_id = ?', id),
         mortality: db().get('SELECT * FROM mortality WHERE rhino_id = ?', id) || null
     };
 }
@@ -1068,6 +1163,9 @@ module.exports = {
     updateRhino,
     notchRhino,
     addImmobilisation,
+    addIntroduction,
+    addDnaSample,
+    DNA_KINDS,
     recordMortality,
     recordRemoval,
     reinstate,

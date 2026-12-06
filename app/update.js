@@ -31,7 +31,8 @@ const TIMEOUT_MS = 20000;
 const MAX_MANIFEST_BYTES = 100000;
 const MAX_ZIP_BYTES = 60 * 1024 * 1024;
 /** Versions are major.minor.patch: 1.4.2 is the second fix of the fourth feature release. */
-const VERSION_FORM = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+/** major.minor.fix, with a fourth number for a patch to a release (1.4.7.1). */
+const VERSION_FORM = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:\.\d{1,4})?$/;
 const FILE_FORM = /^[A-Za-z0-9._-]+\.zip$/;
 
 /**
@@ -46,7 +47,8 @@ function signedText(version, sha256) {
 }
 
 /**
- * Compare two versions of the form major.minor.patch.
+ * Compare two versions of the form major.minor.fix, with an optional fourth number for a
+ * patch (1.4.7.1 is newer than 1.4.7).
  *
  * @param {string} a One version.
  * @param {string} b The other.
