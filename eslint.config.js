@@ -7,6 +7,12 @@
  * Where the 2013 guide predates modern JavaScript (it was written for `var`), the rule that keeps
  * its intent is used instead; see docs/CODING-STANDARD.md.
  */
+const SERVICE_WORKER_GLOBALS = {
+    self: 'readonly',
+    caches: 'readonly',
+    fetch: 'readonly',
+    Response: 'readonly'
+};
 const NODE_GLOBALS = {
     require: 'readonly',
     module: 'writable',
@@ -84,7 +90,18 @@ module.exports = [
     },
     {
         files: ['app/public/*.js'],
+        ignores: ['app/public/sw.js'],
         languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: BROWSER_GLOBALS },
+        rules: RULES
+    },
+    {
+        // the service worker runs apart from the page, with its own globals
+        files: ['app/public/sw.js'],
+        languageOptions: {
+            ecmaVersion: 2023,
+            sourceType: 'script',
+            globals: SERVICE_WORKER_GLOBALS
+        },
         rules: RULES
     }
 ];

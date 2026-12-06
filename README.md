@@ -2,7 +2,7 @@
 
 A rhino register for a reserve that uses EarthRanger. It keeps each rhino's details, ID codes, family, notching, ear photos and drawings, immobilisations, mortalities and removals in encrypted files, fetches rhino sightings from EarthRanger, and keeps EarthRanger's rhino dropdown in step with the register. It works on its own in a browser, and other programs (such as the LL Ops Dashboard through the LL Local Gateway) can read from it.
 
-Version 1.4.5.
+Version 1.4.6.
 
 ## Who may do what
 
@@ -39,9 +39,9 @@ Every change in EarthRanger is made with the signed-in person's own account, so 
    - whether to put Rhino Manager on the desktop and start it with Windows.
 5. **Keep the key.** At the end, setup shows the register key once, with Copy and Save buttons. Keep it on paper or on a USB stick in the safe. Without it, the register and every backup are lost for good.
 6. If you loaded a first-register file, **delete that file**: it is not encrypted.
-7. As a superuser, open **More > EarthRanger**, check the planned changes and press the button to make them. Until then, Rhino Manager does not change EarthRanger's dropdown.
+7. As a superuser, open **EarthRanger** in the menu, check the planned changes and press the button to make them. Until then, Rhino Manager does not change EarthRanger's dropdown.
 
-From then on, use the **Rhino Manager** shortcut on the desktop: it starts Rhino Manager if it is not running and opens it in the browser. **Stop Rhino Manager** stops it (also in the Rhino Manager folder). Other PCs on the network can reach it through the LL Local Gateway.
+From then on, use the **Rhino Manager** shortcut on the desktop: it starts Rhino Manager if it is not running and opens it in the browser. **Stop Rhino Manager** stops it (also in the Rhino Manager folder). Phones and other computers reach it through Tailscale, which a superuser switches on under **Settings > Phones and other computers** (no dashboard or gateway is needed); see section 3a of the user manual. A reserve that already runs a gateway can pass Rhino Manager through it instead.
 
 If something goes wrong, `app\run-with-window.cmd` runs Rhino Manager with its messages on screen. The same messages are kept in `data\logs`.
 
@@ -50,12 +50,13 @@ If something goes wrong, `app\run-with-window.cmd` runs Rhino Manager with its m
 - **Search** (top of every page, or press Ctrl+K): finds rhinos by name (also misspelt), by any code they have had (also old ER values such as 237B), by mother; sightings by place, person or ER number; mortalities; sightings to review; and, for superusers, the change log. Words such as *females*, *bulls*, *calves*, *class D*, *orphans*, *dead*, *2024* and *not seen 30 days* narrow the search, and the results say how the search was understood. For one field only: `code:237`, `mother:sister`, `place:"piets dam"`, `er:97590`.
 - **Overview**: population, age classes A to F by sex, rhinos not seen in 14 days.
 - **Animals**: every rhino; click one for its full record and the buttons to change it.
-- **Family tree**: mother lines, with mothers from outside the reserve.
+- **Family tree**: mother lines on the left, the chosen line as a tree with photos, and the chosen rhino's details.
 - **Sightings**: from EarthRanger, fetched by themselves every 10 minutes while someone is using it, or with **Fetch new sightings**.
 - **Map**: the sightings on the reserve's outline, with heat map, home ranges, associations and space use (see *Map and analyses* below).
 - **To review**: reports that were **held back** from the register because they cannot be trusted, each with the reason: no rhino recorded, no GPS, GPS outside the reserve, a time in the future, a code not in the register, a rhino twice in one report, a sighting before birth or after death or removal, the same rhino at the same place within five minutes (a duplicate), or a rhino that would have had to move faster than the limit under Settings. Nothing of a held report goes into the register. Correct the report in EarthRanger and it clears itself at the next fetch; a superuser, or anyone who may add and change rhino reports in EarthRanger, may instead link it or set it aside, which is logged. Each line shows who created the report in EarthRanger. Below it, **Register checks** lists records that contradict themselves or white rhino biology (calf of a mother under five years, calves less than 16 months apart, dead without a mortality record, calf code that does not match mother or year, due for notching, not seen for 90 days).
-- **Ears** (on each rhino's page): ear photos beside the ear drawing, with every version of the drawing kept.
-- **Alerts** (the bell in the header, and More > Alerts): warnings for the team, also by email and WhatsApp when a superuser sets that up.
+- **Ears** (on each rhino's page): ear photos beside the ear drawing on a front-facing head, with notches, holes, tears and freehand lines, and every version kept.
+- **Alerts** (the bell, and Alerts in the menu): warnings for the team, also by email, Telegram and WhatsApp when a superuser sets that up.
+- **Help and support**: the tutorial, questions and answers, the manuals, and **Report or suggest**, which sends a problem or idea to the maker without rhino records.
 - **Change log**: who changed what, when, and what it was before.
 - **Report quality** (superusers): the faults of each report against the person who created it in EarthRanger, a score per person, and the list of faulty reports to take up with them.
 - **Settings** (superusers): reserve name, time zone, which EarthRanger forms hold sightings and deaths, the rhino dropdown, the fetch interval, the speed limit for the movement check, the notching class and calf code pattern, the backup folder, hour and number kept, the idle sign-out, the reserve boundary, **Back up now** and **Test the EarthRanger connection**.
