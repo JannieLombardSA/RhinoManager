@@ -2,7 +2,7 @@
 /**
  * Rhino Manager: keeping EarthRanger's rhino dropdown in step with the register.
  *
- * The dropdown (setting RHINO_ER_CHOICE_FIELD, at LL "ll_rhino_id") must hold every living
+ * The dropdown (setting RHINO_ER_CHOICE_FIELD) must hold every living
  * rhino's current code and nothing else, so field staff can only pick a rhino that is here.
  *
  * Two ways in:

@@ -2,9 +2,9 @@
 /**
  * Rhino Manager: the web server.
  *
- * Runs on one PC (at Limpopo-Lipadi: the Ops Room PC). It serves the Rhino Manager pages to
+ * Runs on one PC of the reserve. It serves the Rhino Manager pages to
  * any browser, signs people in with their own EarthRanger account, and passes their requests
- * to core.js. Other programs (the LL Ops Dashboard through the LL Local Gateway) use the same
+ * to core.js. Other programs on the same PC (a dashboard through a gateway) use the same
  * addresses.
  *
  * Until Rhino Manager is set up (no data/settings.json), it answers only the setup page, and

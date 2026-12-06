@@ -2,8 +2,8 @@
 /**
  * Rhino Manager: loading the first register from a seed file.
  *
- * A seed file is plain JSON made by a reserve's own conversion tool (at LL:
- * tools/build_seed_ll.py). It holds the rhinos, their codes, known mortalities and the raw
+ * A seed file is plain JSON made by a reserve's own conversion tool. It holds the rhinos,
+ * their codes, known mortalities and the raw
  * EarthRanger reports. The reports go through storeEvent(), exactly as later fetches do.
  * A seed is not encrypted: delete it after importing.
  *

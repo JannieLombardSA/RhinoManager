@@ -70,7 +70,7 @@ function device(agent) {
 }
 
 /**
- * The address a request came from. Behind the LL Local Gateway or a tunnel on this PC the
+ * The address a request came from. Behind a gateway or a tunnel on this PC the
  * request comes from this PC itself; the address the gateway passes on is used then.
  *
  * @param {{socket: string, forwarded: (string|undefined)}} from The socket address and the

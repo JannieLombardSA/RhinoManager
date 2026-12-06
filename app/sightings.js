@@ -2,7 +2,7 @@
 /**
  * Rhino Manager: rhino sightings from EarthRanger.
  *
- * Reads both LL sighting forms (the old "rep_whiterhinorecord" with numbered notch fields, and
+ * Reads both kinds of sighting form (the old "rep_whiterhinorecord" with numbered notch fields, and
  * the new "rhino_sighting" with a list of rhinos), ties each rhino recorded to the register by
  * its code, and puts aside for review any report that cannot be trusted: no rhino recorded,
  * no GPS, GPS outside the reserve, a code not in the register, or a rhino recorded after its
