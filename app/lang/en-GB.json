@@ -1189,6 +1189,8 @@
     "ui.quality.col.listed": "Listed, not counted",
     "ui.tour.quality.title": "Report quality",
     "ui.tour.quality.text": "Who created each report in EarthRanger, how many of each person's reports had a fault, and the list of those reports to take up with the person.",
+    "ui.notchPattern.botswana_tip": "Botswana (1-1-2-4), 4 and 40 cut on the top edge past the tip",
+    "ui.notchPattern.botswana_tip_south_africa": "Blend: Botswana with 4 and 40 past the tip, with rhinos brought in from South Africa",
     "ui.notchPattern.botswana_2007": "Botswana, 2007 guide (1-3-5)",
     "ui.notchPattern.botswana_south_africa": "Blend: Botswana, with rhinos brought in from South Africa",
     "ui.notchPattern.kruger_botswana": "Blend: Kruger, with rhinos brought in from Botswana",
