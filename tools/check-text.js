@@ -52,7 +52,9 @@ const SERVER_FILES = [
     'ears.js',
     'deliver.js',
     'jobs.js',
-    'signins.js'
+    'signins.js',
+    'reach.js',
+    'support.js'
 ];
 const PAGE_FILES = [
     'public/app.js',
@@ -70,10 +72,14 @@ const PAGE_FILES = [
     'public/ears-page.js',
     'public/period-filter.js',
     'public/signins-page.js',
-    'public/database-page.js'
+    'public/database-page.js',
+    'public/reach-card.js',
+    'public/support.js',
+    'public/shell.js',
+    'public/family-page.js'
 ];
 const SERVER_KEY =
-    /['"]((?:err|warn|info|label|field|review|report|status|cli|setup|boundary|progress|check|spatial|settings|integrity|update|import|erform|alert|deliver|job|signins)(?:\.[A-Za-z_]+)+)['"]/g;
+    /['"]((?:err|warn|info|label|field|review|report|status|cli|setup|boundary|progress|check|spatial|settings|integrity|update|import|erform|alert|deliver|job|signins|reach|offline|support)(?:\.[A-Za-z_]+)+)['"]/g;
 const PAGE_KEY = /['"]([a-z]+[A-Za-z]*(?:\.[A-Za-z_]+)+)['"]/g;
 const PAGE_ATTR = /data-t(?:-placeholder|-title)?="([^"]+)"/g;
 /** The settings a superuser may change. */
@@ -101,8 +107,11 @@ const SETTINGS = [
     'RHINO_PLUGIN_BREPP',
     'ER_LIST_WITH_CHANGES',
     'OFFLINE_DAYS',
-    'EMBED_ORIGINS'
+    'EMBED_ORIGINS',
+    'EAR_SIDES'
 ];
+/** Settings kept by Rhino Manager itself (the phones card), not shown on the Settings page. */
+const KEPT_SETTINGS = ['REACH', 'PHONE_ADDRESS'];
 /** The kinds of alert rule (see app/alerts.js). */
 const ALERT_KINDS = [
     'not_seen',
@@ -120,8 +129,30 @@ const ALERT_KINDS = [
     'backup_old',
     'log_broken'
 ];
+/** The questions on the Help page are numbered from 1 with no gaps (see help-page.js). */
+const FAQ = Array.from(
+    Object.keys(JSON.parse(fs.readFileSync(LANG_FILE, 'utf8'))).filter(k =>
+        k.startsWith('ui.faq.q.')
+    ),
+    (k, i) => String(i + 1)
+);
 /** Families of keys whose last part is chosen at run time. */
 const BUILT_KEYS = {
+    'ui.family.col.': ['0', '1', '2', '3', 'more'],
+    'ui.family.gen': ['1'],
+    'ui.family.f.': ['class', 'born', 'mother', 'status', 'lastSeen'],
+    'ui.nav.': [
+        'overview',
+        'animals',
+        'family',
+        'sightings',
+        'review',
+        'fieldwork',
+        'map',
+        'stats',
+        'log',
+        'help'
+    ],
     'status.': ['alive', 'dead', 'presumed_dead', 'removed'],
     'ui.status.': ['alive', 'dead', 'presumed_dead', 'removed'],
     'ui.sex.': ['M', 'F', 'U'],
@@ -156,7 +187,8 @@ const BUILT_KEYS = {
     'ui.search.group.': ['rhinos', 'sightings', 'mortalities', 'review', 'log'],
     'ui.search.why.': ['oldCode', 'nameClose', 'mother'],
     'field.': ['from', 'to'],
-    'settings.err.': SETTINGS,
+    'settings.err.': SETTINGS.concat(KEPT_SETTINGS),
+    'ui.settings.earSides.': ['rhino', 'viewer'],
     'ui.settings.f.': SETTINGS,
     'ui.settings.h.': SETTINGS,
     'ui.integrity.level.': ['error', 'check'],
@@ -184,6 +216,10 @@ const BUILT_KEYS = {
     ],
     'ui.tour.': [
         'welcome',
+        'sidebar',
+        'status',
+        'phones',
+        'support',
         'import',
         'stats',
         'light',
@@ -269,10 +305,23 @@ const BUILT_KEYS = {
     ],
     'alert.found.ear.': ['differs', 'photo', 'undrawn'],
     'ui.alerts.tab.': ['history', 'rules', 'teams', 'people', 'delivery'],
-    'ui.alerts.channel.': ['app', 'email', 'whatsapp'],
+    'ui.alerts.channel.': ['app', 'email', 'whatsapp', 'telegram'],
+    'ui.alerts.provider.': ['off', 'gmail', 'm365', 'outlook', 'other'],
+    'ui.alerts.chatKind.': ['private', 'group', 'supergroup', 'channel'],
+    'ui.alerts.steps.gmail.': ['1', '2', '3', '4', '5'],
+    'ui.alerts.steps.m365.': ['1', '2', '3'],
+    'ui.alerts.steps.other.': ['1', '2', '3'],
+    'ui.alerts.steps.telegram.': ['1', '2', '3', '4'],
+    'ui.alerts.steps.whatsapp.': ['1', '2', '3', '4', '5', '6', '7'],
+    'support.kind.': ['problem', 'concern', 'idea'],
+    'ui.support.kind.': ['problem', 'concern', 'idea'],
+    'ui.faq.q.': FAQ,
+    'ui.faq.a.': FAQ,
     'ui.alerts.param.': ['days', 'score', 'kinds', 'count', 'months', 'hours'],
     'ui.alerts.paramHelp.': ['days', 'score', 'kinds', 'count', 'months', 'hours'],
-    'ui.ears.tool.': ['select', 'notch', 'hole', 'tear'],
+    'ui.ears.tool.': ['select', 'notch', 'hole', 'tear', 'free'],
+    'ui.ears.toolTip.': ['select', 'notch', 'hole', 'tear', 'free'],
+    'ui.ears.misfit.': ['pattern', 'number', 'cut'],
     'ui.signins.tab.': ['online', 'log', 'people'],
     'ui.dbview.t.': require('../app/db.js').TABLES,
     'ui.dbview.group.': ['rhinos', 'fieldwork', 'sightings', 'alerts', 'people', 'system'],
@@ -280,8 +329,8 @@ const BUILT_KEYS = {
     'ui.dbview.kind.': ['integer', 'real', 'text', 'any'],
     'ui.signins.method.': ['password', 'pin', 'offline'],
     'ui.signins.endReason.': ['signout', 'idle', 'limit', 'refused', 'ended', 'restart'],
-    'ui.ears.kind.': ['notch', 'hole', 'tear'],
-    'ui.ears.side.': ['left', 'right', 'both', 'unknown'],
+    'ui.ears.kind.': ['notch', 'hole', 'tear', 'free'],
+    'ui.ears.side.': ['left', 'right', 'both', 'unknown', 'portrait'],
     'ui.ears.status.': ['fits', 'none', 'differs', 'photo'],
     'ui.ears.why.': ['differs', 'photo', 'undrawn'],
     'ui.stats.p.': ['rhinos', 'months', 'hours', 'observers', 'places', 'held'].map(
@@ -348,6 +397,7 @@ const NOT_KEYS = [
     'settings.json',
     'logo.png',
     'emblem.png',
+    'ear-head.png',
     'favicon.png',
     'boundary-view.js',
     'map-page.js',
@@ -378,7 +428,18 @@ const NOT_KEYS = [
     'table.blank',
     'key',
     'setup.js',
-    'setup.html'
+    'setup.html',
+    'manifest.webmanifest',
+    'sw.js',
+    'support.js',
+    'shell.js',
+    'td.code',
+    'family-page.js',
+    'smtp.gmail.com',
+    'alerts.steps.gmail',
+    'alerts.steps.other',
+    'alerts.steps.telegram',
+    'alerts.steps.whatsapp'
 ];
 
 /**
