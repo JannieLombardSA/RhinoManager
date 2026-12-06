@@ -4011,3 +4011,320 @@ ul.db-cols li {
         margin: 10px 12px 0;
     }
 }
+
+/* ---------- 1.4.7: printouts ---------- */
+.po-controls {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+.po-controls .segmented {
+    justify-self: start;
+}
+.po-pick {
+    max-height: 260px;
+    overflow: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 4px 12px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-small);
+}
+.po-pick label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.po-sheet {
+    display: grid;
+    gap: 24px;
+    justify-items: center;
+}
+/* a printed page: always black on white, whatever the screen's colours */
+.po-page {
+    width: 210mm;
+    max-width: 100%;
+    min-height: 287mm;
+    box-sizing: border-box;
+    padding: 12mm 14mm;
+    background: #fff;
+    color: #1b1b1b;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    font-family: Aptos, 'Segoe UI', sans-serif;
+}
+.po-page h2,
+.po-page h3 {
+    font-family: 'Aptos Display', Aptos, 'Segoe UI', sans-serif;
+    color: #1b1b1b;
+}
+.po-page .muted {
+    color: #666;
+}
+.po-top,
+.po-foot {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9pt;
+    color: #666;
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 4px;
+    margin-bottom: 10px;
+}
+.po-foot {
+    margin-top: auto;
+    border-bottom: 0;
+    border-top: 1px solid #ccc;
+    padding: 4px 0 0;
+    margin-bottom: 0;
+}
+.po-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+.po-title h2 {
+    font-size: 26pt;
+    margin: 0;
+    line-height: 1.1;
+}
+.po-sub {
+    font-size: 11pt;
+    color: #444;
+}
+.po-number {
+    text-align: right;
+}
+.po-number span {
+    display: block;
+    font-size: 9pt;
+    color: #666;
+}
+.po-number strong {
+    font-size: 28pt;
+    font-family: 'Cascadia Mono', Consolas, monospace;
+}
+.po-body {
+    display: grid;
+    grid-template-columns: 75mm 1fr;
+    gap: 8mm;
+    margin-bottom: 8mm;
+}
+.po-photo {
+    width: 75mm;
+    height: 75mm;
+    border: 1px solid #ccc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: #888;
+    font-size: 10pt;
+}
+.po-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.po-facts {
+    display: grid;
+    grid-template-columns: 32mm 1fr;
+    gap: 5px 10px;
+    margin: 0;
+    font-size: 11pt;
+    align-content: start;
+}
+.po-facts dt {
+    color: #666;
+}
+.po-facts dd {
+    margin: 0;
+}
+.po-ears {
+    text-align: center;
+}
+.po-ears .ears-svg.print {
+    width: 100%;
+    max-width: 170mm;
+    background: #fff;
+}
+.ears-svg.print .mark-value {
+    font-size: 44px;
+}
+.po-caption {
+    font-size: 9pt;
+    color: #666;
+    margin-top: 2px;
+}
+.po-noears {
+    padding: 20mm 0;
+    color: #888;
+    border: 1px dashed #ccc;
+}
+.po-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6mm 5mm;
+}
+.po-cell {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: 1px solid #ddd;
+    padding: 2mm;
+    font-size: 9pt;
+}
+.po-cell .ears-svg.print {
+    width: 100%;
+    background: #fff;
+}
+.po-cell .po-caption {
+    display: none;
+}
+.po-cell .po-noears {
+    padding: 8mm 0;
+    text-align: center;
+}
+.po-cell-name {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11pt;
+}
+.po-cell-number {
+    font-family: 'Cascadia Mono', Consolas, monospace;
+    font-weight: 700;
+}
+.po-figures {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4mm;
+    margin: 6mm 0;
+}
+.po-figures div {
+    border: 1px solid #ccc;
+    padding: 3mm;
+    text-align: center;
+}
+.po-figures strong {
+    display: block;
+    font-size: 20pt;
+}
+.po-figures span {
+    font-size: 8.5pt;
+    color: #555;
+}
+.po-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10pt;
+    margin-bottom: 4mm;
+}
+.po-table th,
+.po-table td {
+    border-bottom: 1px solid #ddd;
+    padding: 3px 6px;
+    text-align: left;
+    background: none;
+    position: static;
+    color: #1b1b1b;
+}
+.po-table th {
+    font-weight: 600;
+    color: #555;
+}
+.po-population h3 {
+    font-size: 12pt;
+    margin: 5mm 0 2mm;
+    break-after: avoid;
+}
+@media (max-width: 760px) {
+    .po-sheet {
+        justify-items: stretch;
+    }
+    .po-page {
+        width: auto;
+        min-width: 0;
+        padding: 6mm;
+        min-height: 0;
+    }
+    .po-title {
+        flex-wrap: wrap;
+    }
+    .po-number {
+        text-align: left;
+    }
+    .po-top {
+        flex-wrap: wrap;
+        gap: 2px 10px;
+    }
+    .po-photo {
+        width: 100%;
+    }
+    .po-facts {
+        grid-template-columns: 26mm minmax(0, 1fr);
+    }
+    .po-body {
+        grid-template-columns: 1fr;
+    }
+    .po-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .po-figures {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 0;
+    }
+    .po-controls,
+    #main > .head:has(+ .po-controls) {
+        display: none !important;
+    }
+    .po-sheet {
+        display: block;
+    }
+    .po-page {
+        box-shadow: none;
+        width: 210mm;
+        height: 297mm;
+        min-height: 0;
+        break-after: page;
+        page-break-after: always;
+        overflow: hidden;
+    }
+    .po-page:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+    .po-notchsheet,
+    .po-population {
+        height: auto;
+        min-height: 297mm;
+        overflow: visible;
+    }
+    main,
+    #main {
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+}
+.ears-svg.print .mark-value {
+    fill: #1b1b1b;
+}
+.po-cell .ears-svg.print .mark-value {
+    font-size: 60px;
+}
+@media print {
+    html,
+    body,
+    .shell,
+    .work,
+    #main {
+        background: #fff !important;
+    }
+}

@@ -26,6 +26,7 @@ window.RhinoHelp = function help(deps) {
         { name: 'animals', page: 'animals', at: '#main' },
         { name: 'import', page: 'import', at: '#import-drop', su: true },
         { name: 'family', page: 'family', at: '#main' },
+        { name: 'printouts', page: 'printouts', at: '.po-controls' },
         { name: 'fieldwork', page: 'fieldwork', at: '#main .head' },
         { name: 'ears', page: 'fieldwork', at: '#main .head' },
         { name: 'sightings', page: 'sightings', at: '#sync' },

@@ -45,7 +45,8 @@ window.RhinoEars = function earsPage(deps) {
         all: '190 0 1028 1310',
         L: '905 0 320 440',
         R: '183 0 320 440',
-        small: '215 0 978 410'
+        small: '215 0 978 410',
+        print: '150 0 1108 450'
     };
     /**
      * Each ear's rim from the base next to the head (0) through the tip (120) to the top
@@ -354,11 +355,31 @@ window.RhinoEars = function earsPage(deps) {
      * The head with both ears and their marks.
      *
      * @param {Object[]} marks The marks.
-     * @param {Object} [opts] selected (index), small (ears only, no values), id, view.
+     * @param {Object} [opts] selected (index), small (ears only, no values), print (ears only,
+     *     with values, for a printout), id, view.
      * @returns {string} SVG.
      */
     function earsSvg(marks, opts) {
         const o = opts || {};
+        if (o.print) {
+            return (
+                '<svg xmlns="' +
+                SVG_NS +
+                '" viewBox="' +
+                VIEW.print +
+                '" class="ears-svg print" role="img" aria-label="' +
+                esc(T('ears.drawing')) +
+                '"><image href="' +
+                HEAD_SRC +
+                '" x="0" y="0" width="' +
+                HEAD_SIZE +
+                '" height="' +
+                HEAD_SIZE +
+                '"/>' +
+                marks.map(mark => markSvg(mark, false, true)).join('') +
+                '</svg>'
+            );
+        }
         const view = o.small ? VIEW.small : VIEW[o.view || 'all'];
         return (
             '<svg xmlns="' +

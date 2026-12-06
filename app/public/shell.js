@@ -21,6 +21,7 @@ window.RhinoShell = function shell(deps) {
         s: 'sightings',
         r: 'review',
         n: 'fieldwork',
+        p: 'printouts',
         m: 'map',
         t: 'stats',
         l: 'log',

@@ -30,6 +30,7 @@
         'unknown'
     ];
     const REMOVAL_KINDS = ['translocation', 'sale', 'return', 'other'];
+    const DNA_KINDS = ['blood', 'tissue', 'hair', 'horn', 'dung', 'other'];
     const HTTP_UNAUTHORISED = 401;
     const SESSION_KEY = 'rm_sid';
     const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -1017,6 +1018,16 @@
         loadRhinos,
         superuser: () => Boolean(state.me && state.me.superuser)
     });
+    const printPages = window.RhinoPrintouts({
+        api,
+        T,
+        esc,
+        $,
+        $all,
+        fmtDate,
+        earsSvg: (marks, opts) => earsUi.earsSvg(marks, opts),
+        loadRhinos
+    });
     const qualityPages = window.RhinoQuality({
         period: periods,
         api,
@@ -1091,6 +1102,7 @@
             await formPages.page($('#er-part'));
         },
         fieldwork: main => fieldPages.page(main),
+        printouts: main => printPages.page(main),
         quality: main => qualityPages.page(main),
         search: pageSearch,
         alerts: async (main, tab) => {
@@ -1595,6 +1607,8 @@
             list.push(['notch', 'action.notch']);
         }
         list.push(['immo', 'action.immobilisation']);
+        list.push(['intro', 'action.introduction']);
+        list.push(['dna', 'action.dnaSample']);
         if (alive) {
             list.push(['code', 'action.changeCode']);
         }
@@ -1675,6 +1689,7 @@
             '</h3><dl class="facts">' +
             fact('rhino.born', r.dob ? fmtDate(r.dob) + recorded : '') +
             fact('rhino.mother', mother) +
+            fact('rhino.father', r.sire_id ? rhinoLink(r.sire_id, r.sire_name || '') : '') +
             fact('rhino.origin', origin) +
             fact('rhino.orphan', orphan) +
             fact('rhino.lastSeen', seen) +
@@ -1849,6 +1864,56 @@
                         esc(T('removal.' + x.kind)),
                         esc(x.destination),
                         esc(x.permit),
+                        esc(x.notes)
+                    ])
+                );
+        }
+        if (r.introductions.length > 0) {
+            html +=
+                '<h3>' +
+                esc(T('rhino.introductions')) +
+                '</h3>' +
+                table(
+                    [
+                        'table.date',
+                        'table.from',
+                        'table.idThere',
+                        'table.permit',
+                        'table.movedBy',
+                        'table.notes'
+                    ],
+                    r.introductions.map(x => [
+                        fmtDate(x.date),
+                        esc(x.source),
+                        esc(x.source_id),
+                        esc(x.permit),
+                        esc(x.moved_by),
+                        esc(x.notes)
+                    ])
+                );
+        }
+        if (r.dna_samples.length > 0) {
+            html +=
+                '<h3>' +
+                esc(T('rhino.dnaSamples')) +
+                '</h3>' +
+                table(
+                    [
+                        'table.date',
+                        'table.sampleKind',
+                        'table.sampleNumber',
+                        'table.lab',
+                        'table.sentOn',
+                        'table.result',
+                        'table.notes'
+                    ],
+                    r.dna_samples.map(x => [
+                        fmtDate(x.date),
+                        esc(T('dnaKind.' + x.kind)),
+                        '<span class="code">' + esc(x.sample_number || '') + '</span>',
+                        esc(x.lab),
+                        fmtDate(x.sent_on),
+                        esc(x.result),
                         esc(x.notes)
                     ])
                 );
@@ -4191,6 +4256,7 @@
             { k: 'dob_text', l: 'field.dobText' },
             { k: 'mother_id', l: 'field.mother', t: 'select', o: rhinoOptions(false, 'F') },
             { k: 'mother_external', l: 'field.motherExternal' },
+            { k: 'sire_id', l: 'field.father', t: 'select', o: rhinoOptions(false, 'M') },
             {
                 k: 'origin',
                 l: 'field.origin',
@@ -4329,6 +4395,47 @@
                     values: { date: today() }
                 },
                 saveFor('immobilisation', r)
+            ),
+        intro: r =>
+            form(
+                {
+                    title: T('form.introduction', { name: r.name }),
+                    fields: [
+                        { t: 'note', text: T('note.introduction') },
+                        { k: 'date', l: 'field.arrived', t: 'date', req: true },
+                        { k: 'source', l: 'field.source', req: true },
+                        { k: 'source_id', l: 'field.idThere' },
+                        { k: 'permit', l: 'field.permit' },
+                        { k: 'moved_by', l: 'field.movedBy' },
+                        { k: 'notes', l: 'field.notes', t: 'textarea' }
+                    ],
+                    values: { date: today() },
+                    ok: 'form.record'
+                },
+                saveFor('introduction', r)
+            ),
+        dna: r =>
+            form(
+                {
+                    title: T('form.dnaSample', { name: r.name }),
+                    fields: [
+                        { k: 'date', l: 'field.sampled', t: 'date', req: true },
+                        {
+                            k: 'kind',
+                            l: 'field.sampleKind',
+                            t: 'select',
+                            o: optionsFrom(DNA_KINDS, 'dnaKind.')
+                        },
+                        { k: 'sample_number', l: 'field.sampleNumber' },
+                        { k: 'lab', l: 'field.lab' },
+                        { k: 'sent_on', l: 'field.sentOn', t: 'date' },
+                        { k: 'result', l: 'field.result' },
+                        { k: 'notes', l: 'field.notes', t: 'textarea' }
+                    ],
+                    values: { date: today(), kind: 'blood' },
+                    ok: 'form.record'
+                },
+                saveFor('dna_sample', r)
             ),
         code: r =>
             form(
