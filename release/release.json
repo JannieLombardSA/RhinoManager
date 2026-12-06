@@ -2,8 +2,8 @@
     "product": "rhino-manager",
     "version": "1.4.6",
     "file": "RhinoManager-1.4.6.zip",
-    "size": 2308028,
-    "sha256": "c2a7505e5792ee13ba535bb3ba94ccc8a00edf052f5bade5aa16a96c91c79ca1",
+    "size": 2307811,
+    "sha256": "99910f02efbde31fd587dc722f44eb549b1af09680454225a076e0fd3beb4289",
     "notes": [
         "**Phone and laptop access without a dashboard or gateway.** Rhino Manager can now be opened from phones and other computers through Tailscale Serve. A superuser switches it on under Settings > Phones and other computers, on the PC that runs Rhino Manager only; the card lists the steps and shows the address to open. Nothing is opened to the internet, the same address works on and off the reserve's Wi-Fi, and no copy of the register is kept on the device. Sign-in remains with EarthRanger, and the Sign-ins page shows such sessions as \"Tailscale: name\".",
         "**Installable page for phones.** Rhino Manager can be added to the home screen of a phone and opens as an app. When the PC cannot be reached, a plain page says so instead of a browser error; no rhino record is stored on the device.",
@@ -31,5 +31,5 @@
         "The user manual, the programmer's manual and the tutorial were updated. The programmer's manual includes a checklist of the layout against the GUI guidelines of CERN (Antcheva, Brun and Rademakers) and the UI/UX design guide used for this release.",
         "Requests forwarded by Tailscale are never treated as coming from the PC itself, and trust in local EarthRanger tokens is switched off while phone access is on."
     ],
-    "signature": "MTUjnHbsRiuFsiunuefpTmTJ/dY4vXZjT7tE0ESZIYgkJsDzV3SQBlFn746Xz6gdfOAPRBbupUAASZ6a0sS5AQ=="
+    "signature": "ou3LR5KUoLz/Hdr8mXi5BVGb45WkNNxyAUh1h6ARVFhlOdjnAMrLgU/3ZGMi+U7u4B1K7eK9vSsg1Vt9QZlBCg=="
 }
