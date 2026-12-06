@@ -244,7 +244,7 @@ function cli(args) {
  * Checks of the pages, sign-in and rights.
  *
  * @param {Object} people Callers: jan (superuser) and sam (viewer).
- * @param {boolean} seeded True when the LL seed was loaded.
+ * @param {boolean} seeded True when a reserve's own seed was loaded.
  * @returns {Promise<void>} Done.
  */
 async function testRights(people, seeded) {

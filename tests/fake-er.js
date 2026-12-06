@@ -307,7 +307,7 @@ function answer(req, res, body) {
     }
     const me = USERS[user];
     if (route === '/api/v1.0/user/me/') {
-        // like the live EarthRanger: "me" without the closing slash, as the LL gateway calls it
+        // like the live EarthRanger: "me" without the closing slash, as a gateway calls it
         send(res, 400, { status: { code: 400, detail: 'Bad request' } });
     } else if (route === '/api/v1.0/user/me') {
         const profile = (PROFILES[user] || []).find(p => p.id === req.headers['user-profile']);
