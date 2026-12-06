@@ -20,6 +20,7 @@
 /** Position values per pattern; left ear first, then right ear. */
 const PATTERNS = {
     botswana: [1, 1, 2, 4, 100, 10, 10, 20, 40, 200],
+    botswana_tip: [1, 1, 2, 4, 100, 10, 10, 20, 40, 200],
     botswana_2007: [1, 3, 5, 100, 10, 30, 50, 200],
     kruger: [1, 2, 4, 100, 10, 20, 40, 200],
     kwazulu_natal: [1, 2, 4, 100, 10, 20, 40, 200],
@@ -28,9 +29,21 @@ const PATTERNS = {
     namibia: [1, 1, 3, 5, 100, 10, 10, 30, 50, 200],
     zimbabwe: [1, 1, 3, 5, 100, 800, 10, 10, 30, 50, 200, 400]
 };
+/**
+ * Where each notch of a pattern is cut, along the ear's edge from the base next to the
+ * head (0) through the tip (120) to the top edge (140); null for a hole. A pattern left
+ * out here has its notches spaced evenly from the base to the tip.
+ */
+const PLACES = {
+    botswana_tip: [15, 45, 88, 130, null, 15, 45, 88, 130, null]
+};
 /** Blends: the reserve's own pattern (home) and the patterns of rhinos brought in. */
 const BLENDS = {
     botswana_south_africa: { home: 'botswana', also: ['kruger', 'kwazulu_natal', 'eastern_cape'] },
+    botswana_tip_south_africa: {
+        home: 'botswana_tip',
+        also: ['kruger', 'kwazulu_natal', 'eastern_cape']
+    },
     kruger_botswana: { home: 'kruger', also: ['botswana'] },
     kwazulu_natal_botswana: { home: 'kwazulu_natal', also: ['botswana'] },
     eastern_cape_botswana: { home: 'eastern_cape', also: ['botswana'] }
@@ -121,4 +134,14 @@ function patternsFitting(numbers) {
     return Object.keys(PATTERNS).filter(pattern => numbers.every(n => fits(pattern, n)));
 }
 
-module.exports = { PATTERNS, BLENDS, CHOICES, isNumber, fits, homeOf, patternsOf, patternsFitting };
+module.exports = {
+    PATTERNS,
+    PLACES,
+    BLENDS,
+    CHOICES,
+    isNumber,
+    fits,
+    homeOf,
+    patternsOf,
+    patternsFitting
+};

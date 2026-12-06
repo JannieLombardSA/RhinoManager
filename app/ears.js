@@ -49,6 +49,8 @@ const HOLE_FROM = 100;
 /** How many recent reports of a rhino are looked at for pictures in EarthRanger. */
 const ER_REPORTS_LOOKED_AT = 60;
 const PERCENT = 100;
+/** The far end of an ear's edge: past the tip, along the top edge. */
+const RIM_END = 140;
 const JPEG = { SOI: 0xd8, EOI: 0xd9, SOS: 0xda, APP0: 0xe0, APP1: 0xe1, APP15: 0xef, COM: 0xfe };
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 /** PNG chunks that carry text, times or camera data, which are left out. */
@@ -565,9 +567,10 @@ function positions(pattern) {
     [values.slice(0, half), values.slice(half)].forEach((list, side) => {
         const ear = EARS[side];
         const edge = list.filter(v => v < HOLE_FROM);
+        const places = (notch.PLACES[pattern] || []).slice(side * half, (side + 1) * half);
         let edgeIndex = 0;
         let holeIndex = 0;
-        list.forEach(value => {
+        list.forEach((value, i) => {
             if (value >= HOLE_FROM) {
                 holeIndex += 1;
                 out.push({ ear, kind: 'hole', value, at: null, x: 50, y: 25 + holeIndex * 20 });
@@ -577,7 +580,10 @@ function positions(pattern) {
                     ear,
                     kind: 'notch',
                     value,
-                    at: Math.round((edgeIndex * PERCENT) / (edge.length + 1)),
+                    at:
+                        typeof places[i] === 'number'
+                            ? places[i]
+                            : Math.round((edgeIndex * PERCENT) / (edge.length + 1)),
                     x: null,
                     y: null
                 });
@@ -660,7 +666,7 @@ function checkedMarks(marks) {
             out.x = clampPercent(mark.x);
             out.y = clampPercent(mark.y);
         } else {
-            out.at = clampPercent(mark.at);
+            out.at = clampRim(mark.at);
         }
         return out;
     });
@@ -677,6 +683,17 @@ function freeCoordinate(value) {
     const n = Number(value);
     need(isFinite(n), 'err.earMarks');
     return Math.max(-FREE_MARGIN, Math.min(PERCENT + FREE_MARGIN, Math.round(n * 10) / 10));
+}
+
+/**
+ * A place along an ear's edge, from 0 (the base) to RIM_END (the top edge past the tip).
+ *
+ * @param {*} value What was sent.
+ * @returns {number} The place.
+ */
+function clampRim(value) {
+    const n = Number(value);
+    return isFinite(n) ? Math.max(0, Math.min(RIM_END, Math.round(n * 10) / 10)) : 50;
 }
 
 /**
