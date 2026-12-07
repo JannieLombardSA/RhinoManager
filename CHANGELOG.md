@@ -2,6 +2,12 @@
 
 All notable changes to Rhino Manager are recorded in this file. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered major.minor.fix: the first number changes when a register must be converted or the way of working changes, the second when features are added, and the third for fixes. A correction to a release may carry a fourth number.
 
+## [1.4.7.3] - 2026-12-07
+
+### Changed
+
+- **Signed in over restarts.** People stay signed in when Rhino Manager restarts, for example to finish an update. Sign-ins are kept encrypted beside the register while it is stopped, and the usual idle and time limits still apply. After an unexpected stop, such as a power cut, everyone signs in again.
+
 ## [1.4.7.2] - 2026-12-07
 
 ### Fixed
