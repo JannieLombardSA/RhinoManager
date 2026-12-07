@@ -4,11 +4,12 @@
  *
  * Three panes: the mother lines on the left, the chosen line as a tree from left to right in
  * the middle, and the chosen rhino's details on the right. Each card shows the rhino's photo,
- * or else its newest ear photo, or else a plain outline. The tree can show everyone or only
+ * or else its newest ear photo, or else its ears from the drawing or notch number, or else a
+ * plain outline. The tree can show everyone or only
  * the living, and can be zoomed or fitted to the pane.
  */
 window.RhinoFamily = function familyPage(deps) {
-    const { api, T, esc, $, $all, fmtDate } = deps;
+    const { api, T, esc, $, $all, fmtDate, earsSvg } = deps;
     const CARD_W = 214;
     const CARD_H = 62;
     const COL_GAP = 52;
@@ -312,10 +313,15 @@ window.RhinoFamily = function familyPage(deps) {
             c.x +
             'px;top:' +
             c.top +
-            'px"><span class="thumb" data-photo="' +
+            'px"><span class="thumb' +
+            (!r.photo_id && r.ears ? ' ears' : '') +
+            '" data-photo="' +
             (r.photo_id || '') +
             '">' +
-            OUTLINE +
+            (!r.photo_id && r.ears
+                ? earsSvg(r.ears, { print: true, bare: true, view: 'R' }) +
+                  earsSvg(r.ears, { print: true, bare: true, view: 'L' })
+                : OUTLINE) +
             '</span><span class="who"><b>' +
             esc(r.name) +
             '</b><small>' +

@@ -49,8 +49,8 @@ window.RhinoEars = function earsPage(deps) {
         print: '150 0 1108 450'
     };
     /**
-     * Each ear's rim from the base next to the head (0) through the tip (120) to the top
-     * edge (140), every 20: x, y and the outward direction there.
+     * Each ear's rim from the base next to the head (0) through the tip (120) and along
+     * the top edge (160), every 20: x, y and the outward direction there.
      */
     const RIM = {
         L: [
@@ -61,7 +61,8 @@ window.RhinoEars = function earsPage(deps) {
             [1133, 168, 1, 0.02],
             [1137, 95, 1, -0.15],
             [1141, 70, 0.7, -0.7],
-            [1095, 76, 0.05, -1]
+            [1095, 76, 0.05, -1],
+            [1040, 78, -0.2, -1]
         ],
         R: [
             [423, 360, -0.05, 1],
@@ -71,7 +72,8 @@ window.RhinoEars = function earsPage(deps) {
             [282, 168, -1, 0.02],
             [271, 95, -1, -0.15],
             [267, 70, -0.7, -0.7],
-            [313, 76, -0.05, -1]
+            [313, 76, -0.05, -1],
+            [368, 78, 0.2, -1]
         ]
     };
     /** The box over each ear that holes and freehand lines are measured in (0 to 100). */
@@ -90,14 +92,14 @@ window.RhinoEars = function earsPage(deps) {
     const MAX_MARKS = 40;
     const MAX_UNDO = 50;
     const PERCENT = 100;
-    const RIM_END = 140;
+    const RIM_END = 160;
     const TOOLS = ['select', 'notch', 'hole', 'tear', 'free'];
 
     /**
      * The point on an ear's rim.
      *
      * @param {string} ear "L" or "R" (the rhino's own).
-     * @param {number} at 0 (base next to the head) to 140 (the top edge past the tip).
+     * @param {number} at 0 (base next to the head) to 160 (along the top edge past the tip).
      * @returns {{x: number, y: number, nx: number, ny: number}} The point and the outward
      *     direction there.
      */
@@ -356,7 +358,8 @@ window.RhinoEars = function earsPage(deps) {
      *
      * @param {Object[]} marks The marks.
      * @param {Object} [opts] selected (index), small (ears only, no values), print (ears only,
-     *     with values, for a printout), id, view.
+     *     with values, for a printout), bare (with print: no values, for a small card),
+     *     view (with print: R or L for one ear), id, view.
      * @returns {string} SVG.
      */
     function earsSvg(marks, opts) {
@@ -366,7 +369,7 @@ window.RhinoEars = function earsPage(deps) {
                 '<svg xmlns="' +
                 SVG_NS +
                 '" viewBox="' +
-                VIEW.print +
+                (o.view ? VIEW[o.view] : VIEW.print) +
                 '" class="ears-svg print" role="img" aria-label="' +
                 esc(T('ears.drawing')) +
                 '"><image href="' +
@@ -376,7 +379,7 @@ window.RhinoEars = function earsPage(deps) {
                 '" height="' +
                 HEAD_SIZE +
                 '"/>' +
-                marks.map(mark => markSvg(mark, false, true)).join('') +
+                marks.map(mark => markSvg(mark, false, !o.bare)).join('') +
                 '</svg>'
             );
         }

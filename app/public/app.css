@@ -4328,3 +4328,25 @@ ul.db-cols li {
         background: #fff !important;
     }
 }
+
+/* ---------- 1.4.7.1: ears on family tree cards without a photo ---------- */
+.fam-card .thumb.ears {
+    background: #fff;
+}
+.fam-card .thumb.ears {
+    gap: 0;
+}
+.fam-card .thumb.ears svg {
+    width: 50%;
+    height: 100%;
+}
+.fam-card .thumb.ears .notch,
+.fam-card .thumb.ears .hole,
+.fam-card .thumb.ears .tear,
+.fam-card .thumb.ears .free {
+    stroke: #1b1b1b;
+    stroke-width: 22px;
+}
+.fam-card .thumb.ears .mark-value {
+    fill: #1b1b1b;
+}

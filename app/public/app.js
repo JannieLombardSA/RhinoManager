@@ -1041,7 +1041,15 @@
         fmtTime,
         banner
     });
-    const familyUi = window.RhinoFamily({ api, T, esc, $, $all, fmtDate });
+    const familyUi = window.RhinoFamily({
+        api,
+        T,
+        esc,
+        $,
+        $all,
+        fmtDate,
+        earsSvg: (marks, opts) => earsUi.earsSvg(marks, opts)
+    });
     const shellUi = window.RhinoShell({
         T,
         esc,
