@@ -55,7 +55,7 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 | `app/reach.js`, `app/public/reach-card.js` | Phone access through Tailscale Serve: finding the `tailscale` command, its state, switching Serve on and off for this PC only |
 | `app/support.js`, `app/public/support.js` | Support reports: pointing at a part, removing rhino records, the preview, sending to the maker through the reserve's email settings |
 | `app/public/shell.js` | The frame: sidebar (pinned or folded, kept per person), status bar, explanations behind (i), right-click menus, keyboard shortcuts |
-| `app/public/family-page.js` | The family tree: mother lines, the tree from left to right with photos, details |
+| `app/public/family-page.js` | The family tree: mother lines, the tree from left to right with photos (or the ears, from `register.family()`'s `ears`, when there is no photo), details |
 | `app/public/sw.js`, `app/public/manifest.webmanifest` | The installable page for phones and the "cannot be reached" page (`/offline.html`, made by `server.js` from the language file) |
 | `app/ears.js`, `app/public/ears-page.js` | Ear photos (cleaned, encrypted files in `data/photos`) and versioned ear drawings |
 | `app/signins.js`, `app/public/signins-page.js` | Sign-in log (`signin_log`), everyone who signed in (`person`), who is online (in memory, fed by `server.js`), teams (`team`, `team_member`) |
@@ -148,11 +148,11 @@ The ID in `rhino_code.code` is exactly the value of EarthRanger's dropdown: lett
 
 ### The ear drawing
 
-The head is `app/public/ear-head.png` (1408 by 1408), seen from the front. Marks stay per ear as the rhino's own `L` and `R`, so the rhino's left ear is on the right of the picture; `EAR_SIDES` changes only the names shown. A notch or tear sits at `at` (0 at the base next to the head, 120 at the tip, 140 on the top edge past the tip) along `RIM` in `ears-page.js`; a hole at `x`, `y` and a freehand line at `points` are hundredths of the ear's `BOX`. Freehand points may run 30 outside the box. `ears.positions()` lays out the pattern's positions (the first half of the values on `L`), `misfitOf()` says why a number cannot be drawn. A photo with side `portrait` is the whole rhino: it goes on the family tree card and is never compared with the drawing.
+The head is `app/public/ear-head.png` (1408 by 1408), seen from the front. Marks stay per ear as the rhino's own `L` and `R`, so the rhino's left ear is on the right of the picture; `EAR_SIDES` changes only the names shown. A notch or tear sits at `at` (0 at the base next to the head, 120 at the tip, 160 along the top edge past the tip) along `RIM` in `ears-page.js`; a hole at `x`, `y` and a freehand line at `points` are hundredths of the ear's `BOX`. Freehand points may run 30 outside the box. `ears.positions()` lays out the pattern's positions (the first half of the values on `L`), `misfitOf()` says why a number cannot be drawn. A photo with side `portrait` is the whole rhino: it goes on the family tree card and is never compared with the drawing.
 
 ### Printouts
 
-`printouts.printout({kind})` returns plain data; `print-page.js` draws it as A4 pages (`.po-page`, always black on white) and the browser prints them. The ears come from `ears.marksToPrint()`: the latest drawing, else marks made from the notch number by `marksFromNumber()`, with `source` saying which. `earsSvg(marks, {print: true})` draws the ears only, with values and without the faint empty positions. A pattern may place its notches with `notch.PLACES` (positions along the rim, 0 to 140, where 120 is the tip and 140 the top edge past it); a pattern left out of `PLACES` has its notches spaced evenly from the base to the tip.
+`printouts.printout({kind})` returns plain data; `print-page.js` draws it as A4 pages (`.po-page`, always black on white) and the browser prints them. The ears come from `ears.marksToPrint()`: the latest drawing, else marks made from the notch number by `marksFromNumber()`, with `source` saying which. `earsSvg(marks, {print: true})` draws the ears only, with values and without the faint empty positions. A pattern may place its marks with `notch.PLACES`: a notch as a position along the rim (0 to 160, where 120 is the tip and 160 lies along the top edge past it), a hole as `{x, y}` in hundredths of the ear's box. A pattern left out of `PLACES` has its notches spaced evenly from the base to the tip and its holes down the middle of the ear.
 
 ### Known design limits
 
