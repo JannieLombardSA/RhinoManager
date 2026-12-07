@@ -57,11 +57,13 @@ const jobs = require('./jobs.js');
 const alerts = require('./alerts.js');
 const ears = require('./ears.js');
 const signins = require('./signins.js');
+/** Sign-ins kept over a restart, encrypted beside the register. */
+const SESSIONS_FILE = 'sessions.rmk';
 const layout = require('./layout.js');
 const reach = require('./reach.js');
 const support = require('./support.js');
 
-const MANAGER_VERSION = '1.4.7.2';
+const MANAGER_VERSION = '1.4.7.3';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
@@ -652,7 +654,12 @@ function start(ctx) {
             });
         }
         sightings.onSynced(() => alerts.soon());
-        signins.closeLeftOpen();
+        // sign-ins kept by the last stop carry on (read once, then the file is gone)
+        const kept = db().takeBeside(SESSIONS_FILE);
+        state.keptSessions = kept && Array.isArray(kept.sessions) ? kept.sessions : [];
+        signins.closeLeftOpen(
+            state.keptSessions.map(k => (k.online ? k.online.logId : null)).filter(Boolean)
+        );
         timers.push(setInterval(nightly, NIGHTLY_CHECK_MS));
         timers.push(setTimeout(nightly, FIRST_CHECK_MS));
         timers.push(setInterval(alerts.soon, ALERT_CHECK_MS));
@@ -677,12 +684,25 @@ function start(ctx) {
 /**
  * Save and close the register.
  *
+ * @param {Array<{sid: string, session: Object}>} [sessions] Sign-ins to keep for the next
+ *     start, encrypted beside the register.
  * @returns {void}
  */
-function stop() {
+function stop(sessions) {
     timers.forEach(timer => clearInterval(timer));
     timers = [];
     if (db()) {
+        try {
+            if (sessions && sessions.length) {
+                db().keepBeside(SESSIONS_FILE, {
+                    sessions: sessions.map(k =>
+                        Object.assign({ online: signins.onlineEntry(k.sid) }, k)
+                    )
+                });
+            }
+        } catch (err) {
+            log().warn('sign-ins not kept for the next start', err.message);
+        }
         try {
             db().save();
         } catch (err) {
@@ -695,9 +715,26 @@ function stop() {
     lockFile = null;
 }
 
+/**
+ * The sign-ins kept by the last stop, once: the server takes them back at start.
+ *
+ * @returns {Array<{sid: string, session: Object, online: (Object|null)}>} The sign-ins.
+ */
+function keptSessions() {
+    const kept = state.keptSessions || [];
+    state.keptSessions = [];
+    kept.forEach(k => {
+        if (k.online) {
+            signins.resumed(k.online);
+        }
+    });
+    return kept;
+}
+
 module.exports = {
     start,
     stop,
+    keptSessions,
     api,
     forget,
     takeLock,

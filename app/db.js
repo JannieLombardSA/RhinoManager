@@ -26,7 +26,7 @@ const zlib = require('zlib');
 const { t } = require('./text.js');
 const { SILENT } = require('./log.js');
 
-const DB_VERSION = '1.4.7.2';
+const DB_VERSION = '1.4.7.3';
 const SCHEMA_VERSION = 1;
 /** First bytes of every encrypted file, so a wrong file is recognised before decrypting. */
 const MAGIC = Buffer.from('RHINOMGR01');
@@ -919,6 +919,37 @@ class RhinoDB {
      */
     save() {
         writeAtomic(this.file, seal(this.key, this.makeSnapshot()));
+    }
+
+    /**
+     * Write something small beside the register, encrypted with the register's key.
+     *
+     * @param {string} name The file's name in the data folder.
+     * @param {Object} obj What to keep.
+     * @returns {void}
+     */
+    keepBeside(name, obj) {
+        writeAtomic(path.join(this.dir, name), seal(this.key, obj));
+    }
+
+    /**
+     * Read and remove a file written by keepBeside().
+     *
+     * @param {string} name The file's name in the data folder.
+     * @returns {Object|null} What was kept, or null when there is none or it cannot be read.
+     */
+    takeBeside(name) {
+        const file = path.join(this.dir, name);
+        if (!fs.existsSync(file)) {
+            return null;
+        }
+        try {
+            return unseal(this.key, fs.readFileSync(file));
+        } catch {
+            return null;
+        } finally {
+            fs.rmSync(file, { force: true });
+        }
     }
 
     /**

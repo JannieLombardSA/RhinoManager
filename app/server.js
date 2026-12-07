@@ -170,7 +170,7 @@ let settings = readSettings();
 let started = { ok: false, error: null };
 const stopToken = crypto.randomBytes(24).toString('hex');
 
-/** Sessions live in memory only: a restart signs everyone out. */
+/** Sessions in memory; kept encrypted over a restart (core.stop and core.keptSessions). */
 const sessions = new Map();
 /** Wrong-password and wrong-PIN counts per username. */
 const signinTries = new Map();
@@ -207,7 +207,20 @@ function openRegister() {
     if (!/^https:\/\//.test(settings.ER_BASE_URL) && !ALLOW_HTTP) {
         return { ok: false, error: text.t('err.erAddressSetting') };
     }
-    return core.start({ dataDir: DATA_DIR, settings, log, allowHttp: ALLOW_HTTP });
+    const opened = core.start({ dataDir: DATA_DIR, settings, log, allowHttp: ALLOW_HTTP });
+    if (opened.ok) {
+        core.keptSessions().forEach(k => {
+            if (k && typeof k.sid === 'string' && k.session && k.session.user) {
+                sessions.set(k.sid, k.session);
+            }
+        });
+        // any that ran out while stopped end now, with the usual reason
+        Array.from(sessions.keys()).forEach(getSession);
+        if (sessions.size) {
+            log.info('sign-ins kept over the restart', { n: sessions.size });
+        }
+    }
+    return opened;
 }
 
 /**
@@ -1030,7 +1043,7 @@ function removeRunFiles() {
  */
 function shutDown() {
     log.info('stopping');
-    core.stop();
+    core.stop(Array.from(sessions.entries()).map(([sid, session]) => ({ sid, session })));
     removeRunFiles();
     server.close();
     setTimeout(() => process.exit(0), STOP_GRACE_MS).unref();

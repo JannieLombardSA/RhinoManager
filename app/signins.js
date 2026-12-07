@@ -517,22 +517,49 @@ function teamsOfUser(username) {
 }
 
 /**
- * After a start of the program: sessions of the last run ended with it.
+ * After a start of the program: sessions of the last run ended with it, except those that
+ * carry on (kept over a restart).
  *
+ * @param {number[]} [carryOn] Sign-in log lines of sessions that carry on.
  * @returns {void}
  */
-function closeLeftOpen() {
+function closeLeftOpen(carryOn) {
+    const keep = (carryOn || []).filter(Number.isInteger);
     db().tx(() =>
         db().run(
             "UPDATE signin_log SET ended_at = ?, end_reason = 'restart' " +
-                'WHERE ok = 1 AND ended_at IS NULL',
+                'WHERE ok = 1 AND ended_at IS NULL' +
+                (keep.length ? ' AND id NOT IN (' + keep.join(',') + ')' : ''),
             nowText()
         )
     );
 }
 
+/**
+ * Who is online in one session, to keep over a restart.
+ *
+ * @param {string} sid The session number.
+ * @returns {Object|null} The online entry.
+ */
+function onlineEntry(sid) {
+    return online.get(sid) || null;
+}
+
+/**
+ * A session kept over a restart carries on: count the person online again without a new
+ * sign-in line.
+ *
+ * @param {Object} entry The online entry kept before the restart.
+ * @returns {void}
+ */
+function resumed(entry) {
+    online.set(entry.sid, Object.assign({}, entry));
+}
+
 module.exports = {
     closeLeftOpen,
+    onlineEntry,
+    resumed,
     started,
     refused,
     touched,
