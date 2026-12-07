@@ -1,23 +1,12 @@
 {
     "product": "rhino-manager",
-    "version": "1.4.7",
-    "file": "RhinoManager-1.4.7.zip",
-    "size": 2324429,
-    "sha256": "1615bbc3d0d5ce6853a615aacce746f7c8fa7f6f08bffb55b91e74f92e7705bc",
+    "version": "1.4.7.1",
+    "file": "RhinoManager-1.4.7.1.zip",
+    "size": 2325189,
+    "sha256": "f3adfbe5688b0540a63747be943f3e386d0814e915cfed980419b78c05b7b4db",
     "notes": [
-        "**Printouts page.** Three printouts, shown on screen first and then printed or saved as a PDF from the browser's print window. Pages are laid out for A4 and are always printed black on white.",
-        "- **Identikits:** one page per rhino with its name, notch number, photo, sex, age class, date of birth and age, mother, father, origin, calves, last notching, last sighting, DNA sample numbers, notes and ear drawing. Identikits can be made for selected rhinos or for every living rhino.",
-        "- **Notch sheet:** every living rhino's ears with its notch number, sex, age class and mother, in order of notch number.",
-        "- **Population summary:** for a chosen year, the population by sex and age class, orphans in care, rhinos seen in the last 30 days, births, deaths, introductions, removals, rhinos not seen in the last 14 days and the number of sightings recorded.",
-        "**Introductions.** Each time a rhino is brought onto the reserve can be recorded: where it came from, its number or name there, the date of arrival, the permit and who moved it.",
-        "**DNA samples.** Samples taken for DNA (blood, tissue, hair, horn or dung) can be recorded with the sample or kit number, the laboratory, the date sent and the result.",
-        "**Father.** A rhino's father can be recorded when known. It is shown on the rhino's record and on its identikit.",
-        "A tutorial step for the Printouts page, and the keyboard shortcut g then p.",
-        "The update check accepts a fourth version number for corrections to a release (for example 1.4.7.1). Copies older than 1.4.7 do not recognise such numbers and must first be updated to 1.4.7.",
-        "The Database page lists the two new tables, `introduction` and `dna_sample`. Registers saved by earlier versions open unchanged.",
-        "**Menu bar.** The menu, background-work marker and alert bell stay at the top of the screen while a page scrolls; previously they scrolled away with the page. This applies on phones and on wider screens.",
-        "**Page headings on phones.** A page's heading and description scroll with the page instead of staying fixed, so long descriptions no longer cover most of the screen.",
-        "**Background-work marker on phones.** The marker no longer stretches into an empty box over the page title."
+        "**Notch drawing bug fix.** Ear notches drawn from a notch number are placed correctly on the ear.",
+        "**Family tree.** A rhino with no photo shows its ears on its card, from its ear drawing or, when there is none, from its notch number."
     ],
-    "signature": "8gRRK4NaIPotV28kym+fl8d22QKfK4w9cqtDKxQ8R5SMGoCJI2AbeiAW48Dr4X209O3N/tKa9WuQ/uPgIs/xDQ=="
+    "signature": "ieq701a/W81oaO8S9CfV6xUnnR82fqS5R72o2iSv2dUd1tjhRbkNklJRT1M/TJu0uOxZjCqA6CYbp/2PPtCJDA=="
 }
