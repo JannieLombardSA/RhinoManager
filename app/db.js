@@ -26,7 +26,7 @@ const zlib = require('zlib');
 const { t } = require('./text.js');
 const { SILENT } = require('./log.js');
 
-const DB_VERSION = '1.4.7.3';
+const DB_VERSION = '1.4.8';
 const SCHEMA_VERSION = 1;
 /** First bytes of every encrypted file, so a wrong file is recognised before decrypting. */
 const MAGIC = Buffer.from('RHINOMGR01');
@@ -250,6 +250,27 @@ CREATE TABLE dna_sample (
   result TEXT,
   notes TEXT
 );
+-- a landmark field staff pick in EarthRanger (with a direction from it, see places.js)
+CREATE TABLE place (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  -- the value of its choice in EarthRanger
+  er_value TEXT NOT NULL UNIQUE,
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  added_at TEXT NOT NULL
+);
+-- a place name typed in reports, sorted out once: a landmark and direction, or no place
+CREATE TABLE place_alias (
+  id INTEGER PRIMARY KEY,
+  -- the name in lower case without punctuation (places.keyOf)
+  key TEXT NOT NULL UNIQUE,
+  raw TEXT,
+  -- null when the name is no place at all
+  place_id INTEGER REFERENCES place(id),
+  dir TEXT,
+  added_at TEXT NOT NULL,
+  added_by TEXT
+);
 CREATE TABLE sighting (
   id INTEGER PRIMARY KEY,
   er_serial INTEGER UNIQUE,
@@ -259,7 +280,13 @@ CREATE TABLE sighting (
   time TEXT NOT NULL,
   lat REAL,
   lon REAL,
+  -- the standard place name once known (see places.js), otherwise what was typed
   location TEXT,
+  -- the place as typed or picked in EarthRanger
+  location_raw TEXT,
+  place_id INTEGER REFERENCES place(id),
+  -- at, north, north_east ... (places.DIRECTIONS)
+  place_dir TEXT,
   -- visual, spoor, camera trap ...
   record_type TEXT,
   activity TEXT,
@@ -557,6 +584,8 @@ const TABLES = [
     'removal',
     'introduction',
     'dna_sample',
+    'place',
+    'place_alias',
     'sighting',
     'sighting_rhino',
     'sighting_observer',

@@ -397,6 +397,28 @@ class ER {
     }
 
     /**
+     * One form (event type) with its definition, and whether reports were made on it.
+     *
+     * @param {string} value The form's value.
+     * @returns {Promise<Object>} The form.
+     */
+    eventType(value) {
+        return this.get('/api/v2.0/activity/eventtypes/' + encodeURIComponent(value));
+    }
+
+    /**
+     * Change a form's definition. Rhino Manager calls this only for its own form, only while
+     * no report has been made on it, and only after a superuser confirmed the change.
+     *
+     * @param {string} value The form's value.
+     * @param {Object} change The fields to change, e.g. { schema }.
+     * @returns {Promise<Object>} The form.
+     */
+    updateEventType(value, change) {
+        return this.patch('/api/v2.0/activity/eventtypes/' + encodeURIComponent(value), change);
+    }
+
+    /**
      * Events of one type, optionally only those changed since a moment.
      *
      * @param {string} typeId The event type's id.

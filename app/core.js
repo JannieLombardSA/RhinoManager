@@ -48,6 +48,8 @@ const text = require('./text.js');
 const help = require('./help.js');
 const stats = require('./stats.js');
 const printouts = require('./printouts.js');
+const places = require('./places.js');
+const erplaces = require('./erplaces.js');
 const importer = require('./import.js');
 const erform = require('./erform.js');
 const quality = require('./quality.js');
@@ -63,7 +65,7 @@ const layout = require('./layout.js');
 const reach = require('./reach.js');
 const support = require('./support.js');
 
-const MANAGER_VERSION = '1.4.7.3';
+const MANAGER_VERSION = '1.4.8';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
@@ -196,6 +198,7 @@ const READ = {
     dehorning: () => ({ data: fieldwork.dehornings() }),
     integrity: () => ({ data: registerChecks() }),
     stats: (c, body) => ({ data: stats.summary(body) }),
+    places: () => places.overview(),
     printout: (c, body) => printouts.printout(body),
     er_writes: () => ({
         data: {
@@ -280,6 +283,15 @@ const WRITE = {
     quality_issues: (c, body) => ({ data: quality.issues(body) }),
     quality_take_up: (c, body) => quality.takeUp(c.who, body),
     erform_plan: async (c, body) => ({ data: await erform.plan(c.who, body) }),
+    erform_update_plan: async (c, body) => ({ data: await erform.updatePlan(c.who, body) }),
+    erform_update: (c, body) => erform.update(c.who, body),
+    places_add: (c, body) => ({
+        data: { id: db().tx(() => places.addLandmark(c.who, body.name)) }
+    }),
+    places_sort: (c, body) => places.sortNames(c.who, body),
+    places_change: (c, body) => places.changeLandmark(c.who, body),
+    places_merge: (c, body) => places.mergeLandmark(c.who, body),
+    places_er: (c, body) => erplaces.syncPlaces(c.who, body),
     erform_create: async (c, body) => {
         const made = await erform.create(c.who, body);
         const forms = cfg('RHINO_SIGHTING_TYPES');
@@ -654,6 +666,7 @@ function start(ctx) {
             });
         }
         sightings.onSynced(() => alerts.soon());
+        places.prepare();
         // sign-ins kept by the last stop carry on (read once, then the file is gone)
         const kept = db().takeBeside(SESSIONS_FILE);
         state.keptSessions = kept && Array.isArray(kept.sessions) ? kept.sessions : [];

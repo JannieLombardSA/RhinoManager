@@ -22,6 +22,8 @@ const { cfg, erFor, db } = require('./context.js');
 const { need, str, bool } = require('./check.js');
 const text = require('./text.js');
 const { erValue } = require('./codes.js');
+const places = require('./places.js');
+const crypto = require('crypto');
 
 const FORM_VALUE = 'rm_rhino_sighting';
 const SCHEMA_DIALECT = 'https://json-schema.org/draft/2020-12/schema';
@@ -109,19 +111,29 @@ function definition(options) {
         sighting_type: choiceField(text.t('erform.f.sighting_type'), 'rm_sighting_type')
     };
     const layout = { sighting_type: fieldLayout('section-1', true) };
-    if (options.place) {
-        top.place = {
-            deprecated: false,
-            title: text.t('erform.f.place'),
-            default: '',
-            description: '',
-            type: 'string'
-        };
-        layout.place = fieldLayout('section-1', false);
-    }
     if (options.activity) {
         top.activity = choiceField(text.t('erform.f.activity'), 'rm_activity');
         layout.activity = fieldLayout('section-1', true);
+    }
+    if (options.place) {
+        // a landmark and a direction from it, both picked; "other" with the place typed
+        top.place_landmark = choiceField(text.t('erform.f.place_landmark'), places.LIST.LANDMARK);
+        layout.place_landmark = fieldLayout('section-1', true);
+        top.place_direction = choiceField(
+            text.t('erform.f.place_direction'),
+            places.LIST.DIRECTION
+        );
+        layout.place_direction = fieldLayout('section-1', true);
+        top.place_other = {
+            deprecated: false,
+            title: text.t('erform.f.place_other'),
+            default: '',
+            description: text.t('erform.f.place_otherHelp'),
+            type: 'string'
+        };
+        layout.place_other = Object.assign(fieldLayout('section-1', false), {
+            inputType: 'SHORT_TEXT'
+        });
     }
     const item = { rhino_id: choiceField(text.t('erform.f.rhino_id'), idList) };
     layout['rhinos.rhino_id'] = fieldLayout('rhinos', true);
@@ -204,6 +216,7 @@ function choicesShown() {
             display: text.t('erform.choice.' + list + '.' + value)
         }));
     });
+    Object.assign(lists, places.wantedLists());
     lists[cfg('RHINO_ER_CHOICE_FIELD')] = db()
         .all(
             'SELECT c.code, r.name FROM rhino_code c JOIN rhino r ON r.id = c.rhino_id ' +
@@ -211,6 +224,36 @@ function choicesShown() {
         )
         .map(row => ({ value: erValue(row.code), display: row.code + ' ' + row.name }));
     return lists;
+}
+
+/**
+ * The choices the form needs that EarthRanger does not have yet.
+ *
+ * @param {import('./er.js').ER} er The connection.
+ * @param {Object} options From optionsFrom().
+ * @returns {Promise<Array<{list: string, value: string, display: string}>>} The choices.
+ */
+async function missingChoices(er, options) {
+    const wanted = {};
+    Object.keys(LISTS).forEach(list => {
+        wanted[list] = LISTS[list].map(value => ({
+            value,
+            display: text.t('erform.choice.' + list + '.' + value)
+        }));
+    });
+    if (options.place) {
+        Object.assign(wanted, places.wantedLists());
+    }
+    const missing = [];
+    for (const list of Object.keys(wanted)) {
+        const have = (await er.choices(list)).map(choice => choice.value);
+        wanted[list]
+            .filter(choice => have.indexOf(choice.value) < 0)
+            .forEach(choice =>
+                missing.push({ list, value: choice.value, display: choice.display })
+            );
+    }
+    return missing;
 }
 
 /**
@@ -226,13 +269,7 @@ async function plan(who, body) {
     const options = optionsFrom(body);
     const types = await er.eventTypes();
     const categories = await er.categories();
-    const missing = [];
-    for (const list of Object.keys(LISTS)) {
-        const have = (await er.choices(list)).map(choice => choice.value);
-        LISTS[list]
-            .filter(value => have.indexOf(value) < 0)
-            .forEach(value => missing.push({ list, value }));
-    }
+    const missing = await missingChoices(er, options);
     const idList = cfg('RHINO_ER_CHOICE_FIELD');
     const ids = await er.choices(idList);
     const blocks = [];
@@ -273,11 +310,7 @@ async function create(who, body) {
     need(planned.blocks.length === 0, 'erform.err.blocked', { why: planned.blocks.join(' ') });
     const er = erFor(who);
     for (const choice of planned.new_choices) {
-        await er.addChoice({
-            field: choice.list,
-            value: choice.value,
-            display: text.t('erform.choice.' + choice.list + '.' + choice.value)
-        });
+        await er.addChoice({ field: choice.list, value: choice.value, display: choice.display });
     }
     const made = await er.createEventType({
         value: FORM_VALUE,
@@ -306,4 +339,117 @@ async function create(who, body) {
     return { data: result };
 }
 
-module.exports = { plan, create, definition, optionsFrom, FORM_VALUE, LISTS };
+/**
+ * The names of a definition's fields, top level and inside the rhino block.
+ *
+ * @param {Object} def A definition ({json, ui}).
+ * @returns {string[]} Field names.
+ */
+function fieldNames(def) {
+    const props = (def && def.json && def.json.properties) || {};
+    const names = Object.keys(props);
+    const items = props.rhinos && props.rhinos.items ? props.rhinos.items.properties || {} : {};
+    return names.concat(Object.keys(items).map(name => 'rhinos.' + name));
+}
+
+/**
+ * What updating the form in EarthRanger would change, without changing anything. Refused
+ * once a report has been made on the form: from then on its fields stay as they are.
+ *
+ * @param {{tok: string}} who The signed-in person.
+ * @param {Object} [body] The options chosen.
+ * @returns {Promise<Object>} Fields added and removed, choices to add, what stands in the
+ *     way, and a token that confirms exactly this change.
+ */
+async function updatePlan(who, body) {
+    const er = erFor(who);
+    const options = optionsFrom(body);
+    const blocks = [];
+    let current = null;
+    try {
+        current = await er.eventType(FORM_VALUE);
+    } catch {
+        current = null;
+    }
+    if (!current) {
+        blocks.push(text.t('erform.block.noForm'));
+    } else if (current.has_events_assigned) {
+        blocks.push(text.t('erform.block.hasReports'));
+    }
+    let schema = {};
+    try {
+        schema = current ? JSON.parse(current.schema || '{}') : {};
+    } catch {
+        schema = {};
+    }
+    const next = definition(options);
+    const before = fieldNames(schema);
+    const after = fieldNames(next);
+    const added = after.filter(name => before.indexOf(name) < 0);
+    const removed = before.filter(name => after.indexOf(name) < 0);
+    const same = JSON.stringify(schema) === JSON.stringify(next);
+    const missing = await missingChoices(er, options);
+    const token = crypto
+        .createHash('sha256')
+        .update(JSON.stringify([next, missing]))
+        .digest('hex')
+        .slice(0, 12);
+    return {
+        value: FORM_VALUE,
+        options,
+        added,
+        removed,
+        same,
+        new_choices: missing,
+        blocks,
+        confirm: token,
+        definition: next
+    };
+}
+
+/**
+ * Update the form in EarthRanger: the missing choices first, then the form's definition.
+ * Only while no report has been made on it, and only with the token of the plan shown.
+ *
+ * @param {{user: string, tok: string}} who The superuser.
+ * @param {Object} body The options chosen, and confirm: the plan's token.
+ * @returns {Promise<{data: Object}>} What was changed.
+ */
+async function update(who, body) {
+    const planned = await updatePlan(who, body);
+    need(planned.blocks.length === 0, 'erform.err.blocked', { why: planned.blocks.join(' ') });
+    need(body && body.confirm === planned.confirm, 'err.planChanged');
+    const er = erFor(who);
+    for (const choice of planned.new_choices) {
+        await er.addChoice({ field: choice.list, value: choice.value, display: choice.display });
+    }
+    await er.updateEventType(FORM_VALUE, {
+        schema: JSON.stringify(planned.definition, null, 2)
+    });
+    const result = {
+        value: FORM_VALUE,
+        added: planned.added,
+        removed: planned.removed,
+        choices_added: planned.new_choices.length
+    };
+    db().tx(() => {
+        db().audit({
+            who,
+            action: 'update the sighting form in EarthRanger',
+            entity: 'er_form',
+            after: result
+        });
+    });
+    return { data: result };
+}
+
+module.exports = {
+    plan,
+    create,
+    updatePlan,
+    update,
+    definition,
+    optionsFrom,
+    FORM_VALUE,
+    LISTS
+};

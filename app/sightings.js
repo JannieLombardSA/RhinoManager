@@ -21,6 +21,7 @@ const { nowText } = require('./db.js');
 const { t } = require('./text.js');
 const quality = require('./quality.js');
 const jobs = require('./jobs.js');
+const places = require('./places.js');
 
 /** Field names that hold a rhino's code in a list of rhinos (new form, and later forms). */
 const CODE_FIELDS = ['Line_2_Ear_Notch_Number', 'll_rhino_id', 'rhino_id'];
@@ -52,7 +53,8 @@ const KIND = {
     CODE: 'code',
     TWICE: 'twice',
     CONDITION: 'condition',
-    MOVEMENT: 'movement'
+    MOVEMENT: 'movement',
+    PLACE: 'place'
 };
 /** The most people read from one report's notes as also present. */
 const MAX_PRESENT = 20;
@@ -264,6 +266,7 @@ function factsOf(event, form) {
     const details = event.event_details || {};
     const where = event.location || {};
     const reporter = event.reported_by || {};
+    const place = places.fromReport(details);
     return {
         er_serial: num(event.serial_number),
         er_id: event.id || null,
@@ -271,12 +274,12 @@ function factsOf(event, form) {
         time: localTime(event.time),
         lat: num(where.latitude),
         lon: num(where.longitude),
-        location: str(
-            details.rhinosightingrep_areaname || details.place || details.area || details.location,
-            120
-        ),
+        location: place.location,
+        location_raw: place.raw || null,
+        place_id: place.place_id,
+        place_dir: place.dir,
         record_type: str(details.rhinosightingrep_visual || details.sighting_type, 40),
-        activity: str(details.rhinosightingrep_activity, 40),
+        activity: str(details.rhinosightingrep_activity || details.activity, 40),
         reported_by: reporter.name || reporter.username || null,
         created_by: historyOf(event).created_name,
         er_updated: event.updated_at || null,
@@ -588,6 +591,18 @@ function inspect(facts, seen, capture) {
     const observer = doubtAboutObserver(facts.reported_by);
     if (observer) {
         problems.push({ code: all, kind: KIND.OBSERVER, reason: observer });
+    }
+    if (
+        facts.location_raw &&
+        facts.place_id === null &&
+        places.checksFrom(facts.time) &&
+        places.lookup(facts.location_raw).state === 'unknown'
+    ) {
+        problems.push({
+            code: all,
+            kind: KIND.PLACE,
+            reason: t('review.place', { place: facts.location_raw })
+        });
     }
     seen.forEach(rec => {
         const rhino = ownerOf(rec.code);
@@ -1222,15 +1237,18 @@ function linkReviewLine(line, body) {
     let sighting = db().get('SELECT id FROM sighting WHERE er_serial = ?', line.er_serial);
     if (!sighting) {
         const made = db().run(
-            'INSERT INTO sighting (er_serial, er_id, time, lat, lon, location, reported_by, ' +
-                'created_by, imported_at) ' +
-                'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO sighting (er_serial, er_id, time, lat, lon, location, location_raw, ' +
+                'place_id, place_dir, reported_by, created_by, imported_at) ' +
+                'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             line.er_serial,
             line.er_id,
             line.time,
             line.lat,
             line.lon,
+            places.lookup(line.location).label || line.location,
             line.location,
+            places.lookup(line.location).place_id,
+            places.lookup(line.location).dir,
             line.reported_by,
             line.created_by,
             nowText()
