@@ -124,7 +124,7 @@ The ID in `rhino_code.code` is exactly the value of EarthRanger's dropdown: lett
 
 ### Sign-ins
 
-`server.js` reports each session to `signins.js`: `started` (writes `signin_log` and upserts `person`), `touched`, `ended(sid, reason)`; refused sign-ins go to `refused`. The address is the socket's, or the first `X-Forwarded-For` when the request comes from this PC (the gateway). Sessions are never sent to the pages: `whoIsOnline()` gives a hashed reference, and `signins_end` ends a session through the function `server.js` registers with `setEnder`. At start-up `closeLeftOpen()` closes log lines of the last run.
+`server.js` reports each session to `signins.js`: `started` (writes `signin_log` and upserts `person`), `touched`, `ended(sid, reason)`; refused sign-ins go to `refused`. The address is the socket's, or the first `X-Forwarded-For` when the request comes from this PC (the gateway). Sessions are never sent to the pages: `whoIsOnline()` gives a hashed reference, and `signins_end` ends a session through the function `server.js` registers with `setEnder`. Sessions are kept over a restart: `shutDown()` hands them to `core.stop()`, which writes them with the online entries to `data/sessions.rmk`, encrypted with the register key (`RhinoDB.keepBeside`). At the next start `core.start()` reads and deletes that file (`takeBeside`), `closeLeftOpen()` closes the log lines of the last run except those of kept sessions, and `server.js` takes the sessions back through `core.keptSessions()`, ending at once any that ran past the idle or time limit while stopped. A crash leaves no file, so after one everyone signs in again.
 
 ### The Database page
 

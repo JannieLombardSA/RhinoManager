@@ -565,7 +565,7 @@ When the publisher releases a new version and an update address is set, superuse
 
 1. **Settings > Check for updates.**
 2. **Download and check**: the release is downloaded and refused unless it is signed by the publisher.
-3. **Restart now**: Rhino Manager stops, puts the new version in place and starts again. If the new version does not start, the earlier one is put back by itself.
+3. **Restart now**: Rhino Manager stops, puts the new version in place and starts again. If the new version does not start, the earlier one is put back by itself. Everyone stays signed in over the restart; the usual idle and time limits still apply.
 
 The register is never part of an update and is not changed by one.
 
