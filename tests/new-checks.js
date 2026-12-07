@@ -426,10 +426,11 @@ async function testEars(people, check, env) {
     const tipPlaces = ears.ok ? ears.data.positions.map(x => x.value + '@' + x.at) : [];
     check(
         'the tip layout cuts 4 and 40 on the top edge past the tip',
-        tipPlaces.indexOf('4@130') >= 0 &&
-            tipPlaces.indexOf('40@130') >= 0 &&
-            tipPlaces.indexOf('2@88') >= 0 &&
-            ears.data.from_number.some(m => m.value === 2 && m.at === 88),
+        tipPlaces.indexOf('4@157') >= 0 &&
+            tipPlaces.indexOf('40@157') >= 0 &&
+            tipPlaces.indexOf('2@75') >= 0 &&
+            ears.data.from_number.some(m => m.value === 2 && m.at === 75) &&
+            ears.data.positions.some(x => x.value === 100 && x.x === 38 && x.y === 49),
         tipPlaces
     );
     await people.jan('settings_set', { values: { NOTCH_PATTERN: 'botswana' } });
