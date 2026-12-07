@@ -55,7 +55,9 @@ const SERVER_FILES = [
     'signins.js',
     'reach.js',
     'support.js',
-    'printouts.js'
+    'printouts.js',
+    'places.js',
+    'erplaces.js'
 ];
 const PAGE_FILES = [
     'public/app.js',
@@ -78,10 +80,11 @@ const PAGE_FILES = [
     'public/support.js',
     'public/shell.js',
     'public/family-page.js',
-    'public/print-page.js'
+    'public/print-page.js',
+    'public/places-page.js'
 ];
 const SERVER_KEY =
-    /['"]((?:err|warn|info|label|field|review|report|status|cli|setup|boundary|progress|check|spatial|settings|integrity|update|import|erform|alert|deliver|job|signins|reach|offline|support)(?:\.[A-Za-z_]+)+)['"]/g;
+    /['"]((?:err|warn|info|label|field|review|report|status|cli|setup|boundary|progress|check|spatial|settings|integrity|update|import|erform|alert|deliver|job|signins|reach|offline|support|place)(?:\.[A-Za-z_]+)+)['"]/g;
 const PAGE_KEY = /['"]([a-z]+[A-Za-z]*(?:\.[A-Za-z_]+)+)['"]/g;
 const PAGE_ATTR = /data-t(?:-placeholder|-title)?="([^"]+)"/g;
 /** The settings a superuser may change. */
@@ -174,6 +177,38 @@ const BUILT_KEYS = {
     'ui.codeKind.': ['notch', 'calf', 'legacy'],
     'ui.removal.': ['translocation', 'sale', 'return', 'other'],
     'ui.dnaKind.': ['blood', 'tissue', 'hair', 'horn', 'dung', 'other'],
+    'place.dir.': [
+        'north',
+        'north_east',
+        'east',
+        'south_east',
+        'south',
+        'south_west',
+        'west',
+        'north_west'
+    ],
+    'place.dirList.': [
+        'at',
+        'north',
+        'north_east',
+        'east',
+        'south_east',
+        'south',
+        'south_west',
+        'west',
+        'north_west'
+    ],
+    'ui.place.dir.': [
+        'north',
+        'north_east',
+        'east',
+        'south_east',
+        'south',
+        'south_west',
+        'west',
+        'north_west'
+    ],
+    'ui.places.er.op.': ['add', 'set', 'off'],
     'ui.po.kind.': ['identikits', 'notch_sheet', 'population'],
     'ui.po.ears.': ['drawing', 'number', 'none'],
     'ui.plan.': ['add', 'set', 'off'],
@@ -222,6 +257,7 @@ const BUILT_KEYS = {
     'ui.tour.': [
         'welcome',
         'printouts',
+        'places',
         'sidebar',
         'status',
         'phones',
@@ -257,6 +293,7 @@ const BUILT_KEYS = {
         'twice',
         'condition',
         'movement',
+        'place',
         'other'
     ],
     'ui.brepp.story.': ['one', 'two', 'three', 'four'],
@@ -444,6 +481,7 @@ const NOT_KEYS = [
     'td.code',
     'family-page.js',
     'print-page.js',
+    'places-page.js',
     'smtp.gmail.com',
     'alerts.steps.gmail',
     'alerts.steps.other',
