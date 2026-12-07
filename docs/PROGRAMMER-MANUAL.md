@@ -27,6 +27,7 @@ browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->
 | `app/er.js` | EarthRanger: sign-in, account, forms, reports (paged), dropdown values |
 | `app/ercheck.js` | The connection test, part by part |
 | `app/register.js` | Rhinos: list, record, add, change, notch, mortality, removal, introductions (table `introduction`) and DNA samples (table `dna_sample`) |
+| `app/places.js`, `app/erplaces.js`, `app/public/places-page.js` | Standard places: landmarks (`place`) and names typed in reports sorted out once (`place_alias`); matching, suggestions and grouping; the two choice lists in EarthRanger (`rm_place`, `rm_place_direction`) |
 | `app/printouts.js`, `app/public/print-page.js` | The data and the pages of the three printouts: identikits, the notch sheet and the population summary (action `printout`, open to viewers) |
 | `app/codes.js` | Notch numbers, calf IDs and old IDs (the `rhino_code` table) |
 | `app/fieldwork.js`, `app/public/fieldwork-page.js` | The lists of rhinos to notch and to dehorn, and the dehorning records (table `dehorning`, each tied to its `immobilisation`) |
@@ -149,6 +150,12 @@ The ID in `rhino_code.code` is exactly the value of EarthRanger's dropdown: lett
 ### The ear drawing
 
 The head is `app/public/ear-head.png` (1408 by 1408), seen from the front. Marks stay per ear as the rhino's own `L` and `R`, so the rhino's left ear is on the right of the picture; `EAR_SIDES` changes only the names shown. A notch or tear sits at `at` (0 at the base next to the head, 120 at the tip, 160 along the top edge past the tip) along `RIM` in `ears-page.js`; a hole at `x`, `y` and a freehand line at `points` are hundredths of the ear's `BOX`. Freehand points may run 30 outside the box. `ears.positions()` lays out the pattern's positions (the first half of the values on `L`), `misfitOf()` says why a number cannot be drawn. A photo with side `portrait` is the whole rhino: it goes on the family tree card and is never compared with the drawing.
+
+### Places
+
+A sighting keeps what was typed or picked in `location_raw`; `location` holds the standard name once the place is known (`places.label`), with `place_id` and `place_dir`. `places.fromReport(details)` reads the new form's `place_landmark` (a choice value), `place_direction` and `place_other`, or the typed place of older forms, and `places.lookup()` matches a typed name through `place_alias` (by `keyOf`, lower case without punctuation) or, when it is written exactly as a landmark with or without a direction, through `place` itself. `inspect()` holds a report with an unknown place, but only for reports from `places_check_from` (set the first time the places are prepared), so a full fetch never holds old reports for their place. `sortNames()` writes aliases and applies them to every sighting with that name. Suggestions split off a leading direction (`splitDirection`) and match a landmark within two letters (Levenshtein); `groupNewNames()` puts names that need a new landmark and are spelt nearly alike under the spelling used most.
+
+The form update (`erform.updatePlan`/`update`) reads the form with `GET /api/v2.0/activity/eventtypes/<value>` and refuses when `has_events_assigned` is true; otherwise it adds missing choices and sends the new `schema` with `PATCH` to the same address, with a token that confirms exactly the plan shown. `erplaces.syncPlaces` keeps both place lists as `erlist.syncList` keeps the ID list.
 
 ### Printouts
 

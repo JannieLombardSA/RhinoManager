@@ -256,6 +256,26 @@ The ears on a printout come from the rhino's latest ear drawing. A rhino with no
 
 Anyone who may view rhino records may make printouts. Printouts carry the line *Confidential: rhino records*; keep them where the rhino records are kept.
 
+## 8d. Places
+
+**Places** (menu, Field) keeps the standard place names: a **landmark** (Marula pan, Kudu Hill) and a **direction** from it (at, north of, north-east of, east of, south-east of, south of, south-west of, west of, north-west of). Field staff pick both on the sighting form instead of typing the place, so the same place is always written the same way.
+
+**Names to sort out.** Every place name typed in reports that is not standard yet, most used first. Rhino Manager suggests a direction and a landmark for each, and puts names spelt nearly alike in one group under the spelling used most often (for example "West of kudu hil" and "South of Kudu hill" under Kudu Hill). For each line:
+
+- check the **Direction**;
+- choose the **Landmark**: an existing one, **New landmark** with its name (a name typed once serves the whole group), or **No place** for a name that is not a place;
+- select the line, or the group with the box in its heading, and press **Sort out selected**.
+
+The column **Becomes** shows the standard name. Each name is sorted out once; every sighting with that name, earlier and later, then shows the standard name. What was typed is kept with each sighting and is never lost. Check the suggestions: two names spelt alike are not always one place.
+
+**Held reports.** From the day 1.4.8 is installed, a report with a place that is not standard is held on the To review page. Sorting the name out starts a fresh check, and the report goes in by itself. Older reports are never held for their place; their names are simply sorted out here.
+
+**Landmarks.** Rename a landmark, take it out of use (it is no longer offered on the form, but sightings keep it), use it again, or **Join into…** another landmark when two turn out to be one place.
+
+**Place lists in EarthRanger.** **Check the lists in EarthRanger** compares the two dropdowns in EarthRanger with the landmarks and directions here, and lists every change. **Bring the lists up to date** makes them after you confirm. A landmark taken out of use is switched off in EarthRanger, never deleted, so older reports keep their wording.
+
+Anyone who may view rhino records sees the Places page; only superusers sort names out, change landmarks or change EarthRanger.
+
 ## 9. Sightings
 
 Sightings come only from EarthRanger. They are fetched by themselves while someone is signed in, and at once with **Fetch new sightings**. Choose a rhino and a period (see *Periods* below); the page opens on the last 90 days.
@@ -291,6 +311,7 @@ A report is held, whole, when any of this is true:
 | Sighting before birth, or after death or removal | Check the notch number, the date, or the rhino's record |
 | Same rhino at the same place within five minutes | Usually a report sent twice: set the copy aside |
 | The rhino would have had to move faster than the limit | One of the two sightings has the wrong rhino, place or time |
+| The place is not a standard place yet (reports made from the day 1.4.8 was installed) | Sort the name out on the Places page; the report then goes in by itself |
 
 **Correct the report in EarthRanger.** It is fetched again by itself and leaves the list when it passes.
 
@@ -409,6 +430,8 @@ Fetching, reviewing, importing, the map, the statistics, settings, backups and u
 | Adding a rhino, notching, changing an ID, recording a death or removal, reinstating (once the ID list is in use, and unless Settings says the list is only changed from the EarthRanger page) | The same dropdown, for that rhino |
 | Recording a death, when a mortality form is set | Creates one new mortality report |
 | EarthRanger page, part 2, Create in EarthRanger | Adds one new form and its new choice lists; changes nothing that exists |
+| EarthRanger page, part 2, Update the form | Changes the fields of Rhino Manager's own sighting form, and adds missing choices. Only while no report has been made on that form |
+| Places page, Bring the lists up to date | Adds, renames or switches off values in the place and direction dropdowns |
 
 Buttons that change EarthRanger carry the mark **Changes EarthRanger**. Before any of these, a pop-up says what will change: for the ID list it names every value that will be added, renamed or switched off. **Cancel** leaves both the register and EarthRanger as they were. Reports already captured are never changed.
 
@@ -438,6 +461,10 @@ Press the button to make the changes; the pop-up names every value first. If the
 4. Read "What will be added to EarthRanger", then **Create in EarthRanger** and confirm.
 
 The form is added beside your existing forms and is switched off. Open it in EarthRanger, check it, and switch it on there when you are ready. Your existing forms keep working, and Rhino Manager reads old and new forms together, so you can move field staff over in your own time. Nothing that exists in EarthRanger is changed, and no report already captured is touched.
+
+**Updating the form.** Once the form is in EarthRanger, the same page offers **See what an update would change**. It lists every field that would be added or removed and every choice that would be added; **Update the form** makes those changes after you confirm. This is allowed only while no report has been made on the form. From the first report on, Rhino Manager refuses to change the form's fields, so every report on it means the same. The place lists can still be kept up to date on the Places page.
+
+**Place on the form.** The form asks for the place in two dropdowns: **Place** (the landmark) and **Where from it** (at, north of, north-east of, and so on), from the lists on the Places page. When the place is not in the list, field staff choose **Other (type it below)** and type it under **Other place**; the report is then held until the name is sorted out on the Places page.
 
 On the form, the observer is EarthRanger's own Reported by, and the time and position are EarthRanger's own fields.
 
