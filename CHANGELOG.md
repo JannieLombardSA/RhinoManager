@@ -2,6 +2,16 @@
 
 All notable changes to Rhino Manager are recorded in this file. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered major.minor.fix: the first number changes when a register must be converted or the way of working changes, the second when features are added, and the third for fixes. A correction to a release may carry a fourth number.
 
+## [1.4.7.1] - 2026-12-07
+
+### Fixed
+
+- **Notch drawing bug fix.** Ear notches drawn from a notch number are placed correctly on the ear.
+
+### Changed
+
+- **Family tree.** A rhino with no photo shows its ears on its card, from its ear drawing or, when there is none, from its notch number.
+
 ## [1.4.7] - 2026-12-06
 
 ### Added
