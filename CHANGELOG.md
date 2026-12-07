@@ -2,6 +2,24 @@
 
 All notable changes to Rhino Manager are recorded in this file. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered major.minor.fix: the first number changes when a register must be converted or the way of working changes, the second when features are added, and the third for fixes. A correction to a release may carry a fourth number.
 
+## [1.4.8] - 2026-12-07
+
+### Added
+
+- **Places page.** Standard place names made of a landmark and a direction from it (at, north of, north-east of and so on).
+  - Place names typed in reports are sorted out once into a landmark and direction, a new landmark, or no place. Suggestions read the direction from the name and group spellings of the same landmark under the spelling used most often.
+  - Every sighting with a sorted-out name shows the standard name. What was typed is kept with the sighting.
+  - Landmarks can be renamed, taken out of use, used again, or joined into another landmark.
+  - The landmark and direction lists are sent to EarthRanger as choice lists, after the changes are shown and confirmed. Landmarks taken out of use are switched off in EarthRanger, never deleted.
+- **Place on the sighting form.** The standard sighting form asks for the place in two dropdowns, landmark and direction, with a text field for a place not in the list.
+- **Reports held for an unknown place.** From installation of this version, a report whose place is not standard is held for review until the name is sorted out on the Places page. Older reports are not held for their place.
+- **Updating the sighting form.** The EarthRanger page shows what an update of the standard sighting form would change and makes the change after confirmation. This is allowed only while no report has been made on the form; once reports exist, its fields are not changed.
+- A tutorial step for the Places page.
+
+### Fixed
+
+- The activity recorded on the standard sighting form is read into the register.
+
 ## [1.4.7.3] - 2026-12-07
 
 ### Changed

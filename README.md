@@ -2,7 +2,7 @@
 
 A rhino register for a reserve that uses EarthRanger. It keeps each rhino's details, ID codes, family, notching, ear photos and drawings, immobilisations, mortalities and removals in encrypted files, fetches rhino sightings from EarthRanger, and keeps EarthRanger's rhino dropdown in step with the register. It works on its own in a browser and other programs on the same PC can read from it.
 
-Version 1.4.7.3.
+Version 1.4.8.
 
 ## Who may do what
 
@@ -51,6 +51,7 @@ If something goes wrong, `app\run-with-window.cmd` runs Rhino Manager with its m
 - **Overview**: population, age classes A to F by sex, rhinos not seen in 14 days.
 - **Animals**: every rhino; click one for its full record and the buttons to change it, including its introductions, DNA samples and, when known, its father.
 - **Family tree**: mother lines on the left, the chosen line as a tree with photos, and the chosen rhino's details.
+- **Places**: standard place names, a landmark and a direction from it, picked from dropdowns on the sighting form. Names typed in reports are sorted out once, with suggestions that group spellings of the same place; reports with a place that is not standard yet are held for review. The place lists are kept up to date in EarthRanger after confirmation.
 - **Printouts**: identikits (one page per rhino, with photo, family and ear drawing), the notch sheet of every living rhino, and the population summary for a year, ready to print or save as PDF.
 - **Sightings**: from EarthRanger, fetched by themselves every 10 minutes while someone is using it, or with **Fetch new sightings**.
 - **Map**: the sightings on the reserve's outline, with heat map, home ranges, associations and space use (see *Map and analyses* below).
