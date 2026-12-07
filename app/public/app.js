@@ -1501,6 +1501,33 @@
     }
 
     /**
+     * The tile at the top of a rhino's page: its notch number, or for a calf ID the
+     * mother's number with the rest of the ID beneath it, or else the first letter of its
+     * name.
+     *
+     * @param {Object} r The rhino.
+     * @returns {string} HTML.
+     */
+    function badgeHtml(r) {
+        const code = r.code ? r.code.split('-')[0] : '';
+        const parts = /^(\d+)(\D.*)$/.exec(code);
+        let inside = '<b>' + esc(code || r.name.charAt(0)) + '</b>';
+        if (parts) {
+            inside = '<b>' + esc(parts[1]) + '</b><small>' + esc(parts[2]) + '</small>';
+        }
+        const size = (parts ? parts[1] : code).length > 3 ? ' long' : '';
+        return (
+            '<span class="big-badge' +
+            size +
+            '" title="' +
+            esc(r.code || '') +
+            '">' +
+            inside +
+            '</span>'
+        );
+    }
+
+    /**
      * One rhino's page.
      *
      * @param {Element} main Where to draw.
@@ -1523,11 +1550,10 @@
         if (alive && !isMissing(r.age_years)) {
             subtitle.push(esc(T('rhino.years', { n: r.age_years })));
         }
-        const badge = esc(r.code ? r.code.split('-')[0] : r.name.charAt(0));
         main.innerHTML =
-            '<div class="head"><div class="profile"><span class="big-badge">' +
-            badge +
-            '</span><div>' +
+            '<div class="head"><div class="profile">' +
+            badgeHtml(r) +
+            '<div>' +
             '<a href="#/animals" class="back">\u2190 ' +
             esc(T('nav.animals')) +
             '</a>' +

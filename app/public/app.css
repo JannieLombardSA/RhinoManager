@@ -4350,3 +4350,33 @@ ul.db-cols li {
 .fam-card .thumb.ears .mark-value {
     fill: #1b1b1b;
 }
+
+/* ---------- 1.4.7.2: the tile at the top of a rhino's page ---------- */
+.profile .big-badge {
+    width: auto;
+    min-width: 64px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.05;
+    /* dark in both colour schemes, so the gold always reads */
+    background: #1d2026;
+    color: var(--gold);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-family: 'Cascadia Mono', Consolas, monospace;
+    white-space: nowrap;
+}
+.profile .big-badge b {
+    font-size: var(--fs-xl);
+    font-weight: 700;
+}
+.profile .big-badge.long b {
+    font-size: var(--fs-l, 1.1rem);
+}
+.profile .big-badge small {
+    font-size: var(--fs-s, 0.75rem);
+    font-weight: 600;
+    opacity: 0.85;
+    letter-spacing: 0.02em;
+}
