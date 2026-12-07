@@ -231,6 +231,8 @@ function oneRhino(id) {
  * @returns {Object[]} Rhinos by date of birth.
  */
 function family() {
+    // loaded here: ears.js loads this module
+    const ears = require('./ears.js');
     // the picture on each card: the newest photo of the whole rhino, else the newest ear photo
     const photos = {};
     db()
@@ -253,9 +255,24 @@ function family() {
             Object.assign(plain(row), {
                 age_class: row.status === STATUS.ALIVE ? ageClass(row.dob) : null,
                 photo_id: photos[row.id] ? photos[row.id].id : null,
-                photo_kind: photos[row.id] ? photos[row.id].side : null
+                photo_kind: photos[row.id] ? photos[row.id].side : null,
+                // with no photo, the card shows the ears: the drawing, else the notch number
+                ears: photos[row.id] ? null : earsForCard(ears, row.id)
             })
         );
+}
+
+/**
+ * The ear marks for a family tree card, or null when the rhino has neither drawing nor
+ * notch number.
+ *
+ * @param {Object} ears The ears module.
+ * @param {number} id The rhino.
+ * @returns {Object[]|null} The marks.
+ */
+function earsForCard(ears, id) {
+    const found = ears.marksToPrint(id);
+    return found.source === 'none' ? null : found.marks;
 }
 
 /* ---------- checking a rhino's details ---------- */

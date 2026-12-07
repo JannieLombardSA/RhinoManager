@@ -50,7 +50,7 @@ const HOLE_FROM = 100;
 const ER_REPORTS_LOOKED_AT = 60;
 const PERCENT = 100;
 /** The far end of an ear's edge: past the tip, along the top edge. */
-const RIM_END = 140;
+const RIM_END = 160;
 const JPEG = { SOI: 0xd8, EOI: 0xd9, SOS: 0xda, APP0: 0xe0, APP1: 0xe1, APP15: 0xef, COM: 0xfe };
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 /** PNG chunks that carry text, times or camera data, which are left out. */
@@ -573,7 +573,15 @@ function positions(pattern) {
         list.forEach((value, i) => {
             if (value >= HOLE_FROM) {
                 holeIndex += 1;
-                out.push({ ear, kind: 'hole', value, at: null, x: 50, y: 25 + holeIndex * 20 });
+                const place = places[i] && typeof places[i] === 'object' ? places[i] : null;
+                out.push({
+                    ear,
+                    kind: 'hole',
+                    value,
+                    at: null,
+                    x: place ? place.x : 50,
+                    y: place ? place.y : 25 + holeIndex * 20
+                });
             } else {
                 edgeIndex += 1;
                 out.push({

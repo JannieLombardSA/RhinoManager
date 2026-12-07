@@ -30,12 +30,13 @@ const PATTERNS = {
     zimbabwe: [1, 1, 3, 5, 100, 800, 10, 10, 30, 50, 200, 400]
 };
 /**
- * Where each notch of a pattern is cut, along the ear's edge from the base next to the
- * head (0) through the tip (120) to the top edge (140); null for a hole. A pattern left
- * out here has its notches spaced evenly from the base to the tip.
+ * Where each mark of a pattern is cut. A notch is a place along the ear's edge, from the
+ * base next to the head (0) through the tip (120) and along the top edge (160); a hole is
+ * {x, y} in hundredths of the ear's box. A pattern left out here, or a mark given null, is
+ * placed evenly: notches from the base to the tip, holes down the middle of the ear.
  */
 const PLACES = {
-    botswana_tip: [15, 45, 88, 130, null, 15, 45, 88, 130, null]
+    botswana_tip: [27, 39, 75, 157, { x: 38, y: 49 }, 27, 39, 75, 157, { x: 38, y: 49 }]
 };
 /** Blends: the reserve's own pattern (home) and the patterns of rhinos brought in. */
 const BLENDS = {
