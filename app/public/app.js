@@ -1018,6 +1018,18 @@
         loadRhinos,
         superuser: () => Boolean(state.me && state.me.superuser)
     });
+    const placesPages = window.RhinoPlaces({
+        api,
+        T,
+        esc,
+        $,
+        $all,
+        banner,
+        confirm: confirmEr,
+        superuser: () => Boolean(state.me && state.me.superuser),
+        recheck: () => syncNow(true),
+        form: (spec, save) => form(spec, save)
+    });
     const printPages = window.RhinoPrintouts({
         api,
         T,
@@ -1111,6 +1123,7 @@
         },
         fieldwork: main => fieldPages.page(main),
         printouts: main => printPages.page(main),
+        places: main => placesPages.page(main),
         quality: main => qualityPages.page(main),
         search: pageSearch,
         alerts: async (main, tab) => {

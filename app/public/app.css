@@ -4380,3 +4380,28 @@ ul.db-cols li {
     opacity: 0.85;
     letter-spacing: 0.02em;
 }
+
+/* ---------- 1.4.8: places ---------- */
+.pl-table td {
+    vertical-align: middle;
+}
+.pl-table .pl-dir {
+    min-width: 150px;
+}
+.pl-markbox {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.pl-markbox select {
+    flex: none;
+    width: 170px;
+}
+.pl-markbox .pl-new {
+    width: 170px;
+    margin: 0;
+}
+.pl-table tr.pl-group td {
+    background: var(--surface-2);
+    border-top: 2px solid var(--line);
+}

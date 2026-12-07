@@ -231,6 +231,23 @@ window.RhinoFormPage = function formPage(deps) {
             esc(T('erform.likeness')) +
             '</p></div></div>';
         drawForm($('#erform-preview'), form);
+        if (form.blocks.some(b => b.indexOf(form.value) >= 0)) {
+            main.querySelector('.map-layout .card').insertAdjacentHTML(
+                'beforeend',
+                '<div class="erform-update"><h3>' +
+                    esc(T('erform.update.title')) +
+                    '</h3><p class="small muted">' +
+                    esc(T('erform.update.about')) +
+                    '</p><div class="row end"><span class="er-mark">' +
+                    esc(T('er.mark')) +
+                    '</span><button type="button" id="erform-update">' +
+                    esc(T('erform.update.check')) +
+                    '</button></div><div id="erform-update-plan"></div></div>'
+            );
+            $('#erform-update').addEventListener('click', () =>
+                showUpdate().catch(err => banner(err.message, true))
+            );
+        }
         const again = () => page(main).catch(err => banner(err.message, true));
         $('#erform-name').addEventListener('change', event => {
             chosen.display = event.target.value;
@@ -263,6 +280,63 @@ window.RhinoFormPage = function formPage(deps) {
                     .data;
                 banner(T('erform.done', made), false);
                 window.location.hash = '#/settings';
+            } catch (err) {
+                banner(err.message, true);
+            }
+        });
+    }
+
+    /**
+     * What updating the form in EarthRanger would change, and the button that does it once
+     * the person confirms. Refused by the program once reports were made on the form.
+     *
+     * @returns {Promise<void>} Done.
+     */
+    async function showUpdate() {
+        const box = $('#erform-update-plan');
+        const plan = (await api('erform_update_plan', chosen)).data;
+        const lines = [];
+        plan.added.forEach(name => lines.push(T('erform.update.added', { name })));
+        plan.removed.forEach(name => lines.push(T('erform.update.removed', { name })));
+        const lists = {};
+        plan.new_choices.forEach(c => {
+            lists[c.list] = (lists[c.list] || 0) + 1;
+        });
+        Object.keys(lists).forEach(list =>
+            lines.push(T('erform.effect.list', { list, n: lists[list] }))
+        );
+        if (plan.same && plan.new_choices.length === 0) {
+            lines.push(T('erform.update.same'));
+        }
+        const blocks = plan.blocks.map(b => '<p class="error">' + esc(b) + '</p>').join('');
+        const canDo = plan.blocks.length === 0 && !(plan.same && plan.new_choices.length === 0);
+        box.innerHTML =
+            '<ul class="small">' +
+            lines.map(line => '<li>' + esc(line) + '</li>').join('') +
+            '</ul>' +
+            blocks +
+            (canDo
+                ? '<div class="row end">' +
+                  '<button type="button" class="primary" id="erform-update-go">' +
+                  esc(T('erform.update.go')) +
+                  '</button></div>'
+                : '');
+        if (!canDo) {
+            return;
+        }
+        $('#erform-update-go').addEventListener('click', async () => {
+            if (!(await deps.confirm(lines))) {
+                return;
+            }
+            try {
+                const done = (
+                    await api('erform_update', Object.assign({ confirm: plan.confirm }, chosen))
+                ).data;
+                banner(
+                    T('erform.update.done', { n: done.added.length + done.removed.length }),
+                    false
+                );
+                box.innerHTML = '';
             } catch (err) {
                 banner(err.message, true);
             }
