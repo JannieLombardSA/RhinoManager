@@ -985,7 +985,7 @@ async function testSightingForm(people) {
     res = await people.jan('erform_create', { category: 'monitoring', confirm: true });
     const record = await erRecord();
     const writes = record.log.slice(before).filter(line => /^(POST|PATCH|PUT|DELETE)/.test(line));
-    check('form created', res.j.ok && res.j.data.choices_added === 19, res.j);
+    check('form created', res.j.ok && res.j.data.choices_added === 29, res.j);
     check(
         'creating only adds: choices and one form, nothing changed or deleted',
         writes.every(line =>
@@ -995,6 +995,12 @@ async function testSightingForm(people) {
     );
     res = await people.jan('erform_create', { category: 'monitoring', confirm: true });
     check('an existing form is never overwritten', !res.j.ok && /already exists/.test(res.j.error));
+    res = await people.jan('erform_update_plan', { category: 'monitoring' });
+    check(
+        'the form may be updated while no report was made on it, and matches already',
+        res.j.ok && res.j.data.blocks.length === 0 && res.j.data.same,
+        res.j.data
+    );
     const settings = (await people.jan('settings_get')).j.data.values;
     check(
         'the new form is read from now on',
@@ -1808,6 +1814,7 @@ async function main(seedFile) {
         people.sam = await signInAs('sam');
         await newChecks.testEars(people, check, { dataDir: DATA, addEvent });
         await newChecks.testPrintouts(people, check);
+        await newChecks.testPlaces(people, check, { addEvent });
         const reserveChecks = path.join(__dirname, 'reserve-checks.js');
         if (seedFile && fs.existsSync(reserveChecks)) {
             await require(reserveChecks)(people, check);

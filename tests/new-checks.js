@@ -835,6 +835,115 @@ async function testPrintouts(people, check) {
     check('an introduction recorded by mistake can be deleted', res.j.ok, res.j);
 }
 
+/**
+ * Standard places: matching typed names, holding reports with an unknown place, sorting
+ * names out, the place lists in EarthRanger and the guarded form update (1.4.8).
+ *
+ * @param {Object} people Callers.
+ * @param {Function} check Records a check.
+ * @param {{addEvent: Function}} env Helpers.
+ * @returns {Promise<void>} Done.
+ */
+async function testPlaces(people, check, env) {
+    let res = await people.sam('places_add', { name: 'Marula pan' });
+    check('a viewer may not add a place', res.status === 403);
+    res = await people.jan('places_add', { name: 'Marula pan' });
+    check('a landmark is added', res.j.ok, res.j);
+    res = await people.jan('places_add', { name: 'marula  Pan' });
+    check('the same landmark written another way is refused', !res.j.ok, res.j);
+    const now = new Date().toISOString();
+    const report = (serial, place) => ({
+        id: 'ev-place-' + serial,
+        serial_number: serial,
+        // hours apart and a little apart, so that no report looks like another sent twice
+        time: new Date(Date.now() - (serial - 888000) * 3 * 3600000).toISOString(),
+        event_type: 'rhino_sighting',
+        location: { latitude: -22.4 - (serial - 888000) * 0.001, longitude: 28.5 },
+        event_details: {
+            rhinosightingrep_areaname: place,
+            Rhino_Details: [{ Line_2_Ear_Notch_Number: '13' }]
+        },
+        reported_by: { name: 'Tester' }
+    });
+    await env.addEvent(report(888001, 'west of marula pan'));
+    await env.addEvent(report(888002, 'Rok koppie'));
+    await people.jan('sync');
+    const open = (await people.jan('review', {})).j.data;
+    check(
+        'a place written as a landmark with a direction goes in without review',
+        !open.some(line => line.er_serial === 888001),
+        open.filter(line => line.er_serial === 888001)
+    );
+    const held = open.find(line => line.er_serial === 888002);
+    check(
+        'a report with an unknown place is held for review',
+        held && /place/.test(held.kinds),
+        held
+    );
+    let places = (await people.sam('places')).j.data;
+    const name = places.unsorted.find(n => n.raw === 'Rok koppie');
+    check(
+        'the unknown name is listed to sort out, with a new landmark suggested',
+        name && name.held === 1 && name.suggestion.new_name === 'Rok koppie',
+        name
+    );
+    res = await people.jan('places_sort', {
+        items: [{ raw: 'Rok koppie', new_name: 'Rock koppie', dir: 'north' }]
+    });
+    check('a name is sorted out into a new landmark', res.j.ok && res.j.data.names === 1, res.j);
+    await people.jan('sync', { full: true });
+    const still = (await people.jan('review', {})).j.data;
+    check(
+        'once sorted out, the held report goes in',
+        !still.some(line => line.er_serial === 888002),
+        still.filter(line => line.er_serial === 888002)
+    );
+    places = (await people.sam('places')).j.data;
+    check(
+        'the landmarks are listed with their sightings',
+        places.landmarks.length === 2 && places.landmarks.every(p => p.sightings >= 1),
+        places.landmarks
+    );
+    res = await people.jan('places_er', {});
+    const plan = res.j.data;
+    check(
+        'the place lists for EarthRanger are planned first, nothing changed',
+        res.j.ok && plan.changes.some(c => c.value === 'marula_pan') && plan.confirm,
+        plan
+    );
+    res = await people.jan('places_er', { confirm: 'wrong' });
+    check('a plan is carried out only with its own token', !res.j.ok);
+    res = await people.jan('places_er', { confirm: plan.confirm });
+    check(
+        'the place lists are brought up to date',
+        res.j.ok && res.j.data.failed.length === 0,
+        res.j
+    );
+    res = await people.jan('places_er', {});
+    check(
+        'afterwards EarthRanger matches',
+        res.j.ok && res.j.data.changes.length === 0,
+        res.j.data
+    );
+    await env.addEvent({
+        id: 'ev-form-used',
+        serial_number: 888003,
+        time: now,
+        event_type: 'rm_rhino_sighting',
+        location: { latitude: -22.4, longitude: 28.5 },
+        event_details: { place_landmark: 'marula_pan', place_direction: 'south', rhinos: [] },
+        reported_by: { name: 'Tester' }
+    });
+    res = await people.jan('erform_update_plan', { category: 'monitoring' });
+    check(
+        'once a report is made on the form, its fields are no longer changed',
+        res.j.ok && res.j.data.blocks.length === 1,
+        res.j.data && res.j.data.blocks
+    );
+    res = await people.jan('erform_update', { category: 'monitoring', confirm: 'x' });
+    check('the update is refused', !res.j.ok, res.j);
+}
+
 module.exports = {
     testJobs,
     testAlerts,
@@ -842,5 +951,6 @@ module.exports = {
     testReach,
     testTelegram,
     testSupport,
-    testPrintouts
+    testPrintouts,
+    testPlaces
 };

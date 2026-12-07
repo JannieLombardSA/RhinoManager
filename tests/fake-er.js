@@ -328,6 +328,22 @@ function answer(req, res, body) {
         send(res, 200, { data: [{ value: 'monitoring', display: 'Monitoring' }] });
     } else if (route === '/api/v2.0/activity/eventtypes/') {
         send(res, 200, { data: TYPES });
+    } else if (route.indexOf('/api/v2.0/activity/eventtypes/') === 0) {
+        const value = decodeURIComponent(route.split('/')[5]);
+        const type = TYPES.find(x => x.value === value);
+        if (!type) {
+            send(res, 404, { detail: 'not found' });
+        } else if (req.method === 'PATCH') {
+            if (!me.is_superuser) {
+                send(res, 403, { detail: 'not allowed' });
+                return;
+            }
+            Object.assign(type, JSON.parse(body));
+            send(res, 200, { data: type });
+        } else {
+            const used = events.some(e => e.event_type === value);
+            send(res, 200, { data: Object.assign({ has_events_assigned: used }, type) });
+        }
     } else if (/^\/api\/v1\.0\/activity\/event\/[^/]+\/file\/[^/]+\/$/.test(route)) {
         const parts = route.split('/');
         // pictures are kept on another host, as EarthRanger keeps them in cloud storage
