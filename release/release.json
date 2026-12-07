@@ -1,12 +1,11 @@
 {
     "product": "rhino-manager",
-    "version": "1.4.7.1",
-    "file": "RhinoManager-1.4.7.1.zip",
-    "size": 2325189,
-    "sha256": "f3adfbe5688b0540a63747be943f3e386d0814e915cfed980419b78c05b7b4db",
+    "version": "1.4.7.2",
+    "file": "RhinoManager-1.4.7.2.zip",
+    "size": 2325672,
+    "sha256": "f90dab04eb885498e6b9e7b6df5a6d6ee001ae7c06c9e5c0047992b985d39da6",
     "notes": [
-        "**Notch drawing bug fix.** Ear notches drawn from a notch number are placed correctly on the ear.",
-        "**Family tree.** A rhino with no photo shows its ears on its card, from its ear drawing or, when there is none, from its notch number."
+        "**Rhino page heading.** The notch number in the tile beside the rhino's name fits the tile and is readable in dark mode. A calf ID shows the mother's notch number with the rest of the ID beneath it."
     ],
-    "signature": "ieq701a/W81oaO8S9CfV6xUnnR82fqS5R72o2iSv2dUd1tjhRbkNklJRT1M/TJu0uOxZjCqA6CYbp/2PPtCJDA=="
+    "signature": "Wr55Tqu90+p9xrPWDWdUIJMvCJIOQ50To6hVP8NR9nIO+136uMAYOOzVAhnjhUX/kze9uWKU4bjqY1Z3i94pDg=="
 }
