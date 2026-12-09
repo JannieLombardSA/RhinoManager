@@ -68,6 +68,8 @@ const tokens = {};
 const choices = [];
 const events = [];
 const calls = [];
+/** Files whose usual address answers with a description, not the picture. */
+const described = new Set();
 /** Pictures attached to reports, by file id, as EarthRanger's file store would keep them. */
 const pictures = {};
 /** Messages sent through the pretend WhatsApp and Microsoft 365 (same server, for tests). */
@@ -186,6 +188,12 @@ function addEvent(event) {
         if (file.test_bytes) {
             pictures[file.id] = Buffer.from(file.test_bytes, 'base64');
             delete file.test_bytes;
+        }
+        if (file.test_described) {
+            // like some EarthRanger sites: the file's address describes it, and names where
+            // the picture itself is
+            described.add(file.id);
+            delete file.test_described;
         }
     });
     const at = events.findIndex(e => e.id === event.id);
@@ -348,6 +356,16 @@ function answer(req, res, body) {
         const parts = route.split('/');
         // pictures are kept on another host, as EarthRanger keeps them in cloud storage
         const port = String(req.headers.host).split(':')[1];
+        if (described.has(parts[7])) {
+            send(res, 200, {
+                data: {
+                    id: parts[7],
+                    file_type: 'image',
+                    images: { original: 'http://localhost:' + port + '/test/stored/' + parts[7] }
+                }
+            });
+            return;
+        }
         res.writeHead(302, { Location: 'http://localhost:' + port + '/test/stored/' + parts[7] });
         res.end();
     } else if (/^\/api\/v1\.0\/activity\/event\/[^/]+\/$/.test(route)) {

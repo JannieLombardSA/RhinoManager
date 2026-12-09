@@ -541,14 +541,38 @@ async function testEars(people, check, env) {
             res.j.data.hidden === 1 &&
             fs.existsSync(path.join(env.dataDir, 'photos', photo.file))
     );
-    // a picture on a report in EarthRanger
+    // a picture on a report in EarthRanger that names two rhinos is left for a person
+    const second = (
+        await people.jan('add', { name: 'Eartest2', sex: 'M', notch: '14', reason: 'test' })
+    ).j;
+    check('a second rhino for the picture tests', second.ok);
+    // the first change to a drawing made from the notch number keeps the original
+    const fromNumber = (await people.jan('ears', { rhino_id: second.data.id })).j.data.from_number;
+    res = await people.jan('ear_sketch_save', {
+        rhino_id: second.data.id,
+        marks: fromNumber.slice(1),
+        note: 'one notch torn away'
+    });
+    const versions = (await people.jan('ears', { rhino_id: second.data.id })).j.data.sketches;
+    check(
+        'the original drawing is kept as version 1 when the first drawing differs from it',
+        res.j.ok &&
+            res.j.data.version === 2 &&
+            versions.length === 2 &&
+            versions[1].version === 1 &&
+            versions[1].sum === 14 &&
+            versions[0].sum !== 14,
+        versions.map(k => [k.version, k.sum])
+    );
     await env.addEvent({
         id: 'ev-ear',
         serial_number: 999777,
         time: new Date().toISOString(),
         event_type: 'rhino_sighting',
         location: { latitude: -22.4, longitude: 28.5 },
-        event_details: { Rhino_Details: [{ Line_2_Ear_Notch_Number: '13' }] },
+        event_details: {
+            Rhino_Details: [{ Line_2_Ear_Notch_Number: '13' }, { Line_2_Ear_Notch_Number: '14' }]
+        },
         reported_by: { name: 'Tester' },
         files: [
             {
@@ -594,6 +618,80 @@ async function testEars(people, check, env) {
             file_id: pic.file_id
         });
         check('the same picture is not kept twice', !res.j.ok);
+    }
+    // a picture on a report that names one rhino is taken in by the fetch itself, even when
+    // EarthRanger describes the file rather than giving the picture at its usual address
+    await env.addEvent({
+        id: 'ev-ear-auto',
+        serial_number: 999778,
+        time: new Date().toISOString(),
+        event_type: 'rhino_sighting',
+        location: { latitude: -22.41, longitude: 28.51 },
+        event_details: { Rhino_Details: [{ Line_2_Ear_Notch_Number: '13' }] },
+        reported_by: { name: 'Tester' },
+        files: [
+            {
+                id: 'f-ear-auto',
+                filename: 'IMG_0101.jpg',
+                file_type: 'image',
+                test_bytes: jpeg.toString('base64'),
+                test_described: true
+            }
+        ]
+    });
+    res = await people.jan('sync');
+    let photos = (await people.jan('ears', { rhino_id: id })).j.data.photos;
+    const auto = photos.find(p => p.er_file_id === 'f-ear-auto');
+    check(
+        'a fetch takes in the picture of a report naming one rhino, side not said',
+        auto && auto.source === 'er' && auto.side === 'unknown' && auto.er_serial === 999778,
+        photos
+    );
+    if (auto) {
+        res = await people.sam('ear_photo_side', { id: auto.id, side: 'left' });
+        check('a viewer may not say which ear a photo shows', res.status === 403);
+        res = await people.jan('ear_photo_side', { id: auto.id, side: 'left' });
+        check('a superuser says which ear a photo shows', res.j.ok && res.j.data.side === 'left');
+        const log = (await people.jan('audit', { limit: 5 })).j.data.lines;
+        check(
+            'the change of side is in the change log',
+            log.some(l => l.action === 'ear photo side set')
+        );
+    }
+    await people.jan('sync');
+    photos = (await people.jan('ears', { rhino_id: id })).j.data.photos;
+    check(
+        'a picture taken in is not taken in again',
+        photos.filter(p => p.er_file_id === 'f-ear-auto').length === 1
+    );
+    // a report held for review keeps its pictures, and linking it brings them to the rhino
+    await env.addEvent({
+        id: 'ev-ear-held',
+        serial_number: 999779,
+        time: new Date().toISOString(),
+        event_type: 'rhino_sighting',
+        location: { latitude: -22.42, longitude: 28.52 },
+        event_details: { Rhino_Details: [{ Line_2_Ear_Notch_Number: '9997' }] },
+        reported_by: { name: 'Tester' },
+        files: [{ id: 'f-ear-held', filename: 'held.jpg', file_type: 'image' }]
+    });
+    await people.jan('sync');
+    const held = (await people.jan('review')).j.data;
+    const line = held.find(l => l.er_serial === 999779);
+    check('the report with a picture is held for review', Boolean(line), held);
+    if (line) {
+        res = await people.jan('review_resolve', {
+            id: line.id,
+            decision: 'link',
+            rhino_id: id
+        });
+        check('the held line is linked', res.j.ok, res.j);
+        const listed = (await people.jan('ear_er_pictures', { rhino_id: id })).j.data;
+        check(
+            "a linked report's pictures are listed for the rhino",
+            listed.some(p => p.file_id === 'f-ear-held'),
+            listed
+        );
     }
     ears = (await people.jan('ears', { rhino_id: id })).j.data;
     check(
