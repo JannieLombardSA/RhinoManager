@@ -775,8 +775,33 @@ async function testUpdates() {
     const pair = crypto.generateKeyPairSync('ed25519');
     fs.writeFileSync(keyFile, pair.privateKey.export({ type: 'pkcs8', format: 'pem' }));
     fs.writeFileSync(pubFile, pair.publicKey.export({ type: 'spki', format: 'pem' }));
-    const made = require(path.join(ROOT, 'tools', 'make-release.js')).build({ keyFile, out });
+    // a stand-in for the official Node.js zip for Windows
+    const { writeZip } = require(path.join(ROOT, 'app', 'zip.js'));
+    const nodeZip = path.join(work, 'node-v26.0.0-win-x64.zip');
+    fs.writeFileSync(
+        nodeZip,
+        writeZip([
+            { name: 'node-v26.0.0-win-x64/node.exe', data: Buffer.from('MZ stand-in') },
+            { name: 'node-v26.0.0-win-x64/LICENSE', data: Buffer.from('Node.js licence') },
+            { name: 'node-v26.0.0-win-x64/npm', data: Buffer.from('not wanted') }
+        ])
+    );
+    const made = require(path.join(ROOT, 'tools', 'make-release.js')).build({
+        keyFile,
+        out,
+        nodeZip
+    });
     const { readZip } = require(path.join(ROOT, 'app', 'boundary.js'));
+    const full = readZip(fs.readFileSync(made.full.zip));
+    check(
+        'the package with Node.js holds the program, node.exe and its licence, nothing else',
+        made.full.node === 'v26.0.0' &&
+            full['RhinoManager/runtime/node.exe'].toString() === 'MZ stand-in' &&
+            Boolean(full['RhinoManager/runtime/LICENSE']) &&
+            Boolean(full['RhinoManager/app/server.js']) &&
+            !Object.keys(full).some(n => n.endsWith('/npm')),
+        Object.keys(full).filter(n => n.indexOf('runtime') >= 0)
+    );
     const inZip = Object.keys(readZip(fs.readFileSync(made.zip)));
     check('release holds the program', inZip.indexOf('RhinoManager/app/server.js') >= 0);
     check(
@@ -825,6 +850,8 @@ async function testUpdates() {
         fs.mkdirSync(path.join(program, 'data'));
         fs.writeFileSync(path.join(program, 'app', 'old-file.js'), 'old');
         fs.writeFileSync(path.join(program, 'data', 'rhino.db'), 'register');
+        fs.mkdirSync(path.join(program, 'runtime'));
+        fs.writeFileSync(path.join(program, 'runtime', 'node.exe'), 'node in use');
         const applied = applier.applyStaged(dataDir, program);
         check(
             'update put in place',
@@ -835,6 +862,10 @@ async function testUpdates() {
         check(
             'update leaves the data folder alone',
             fs.readFileSync(path.join(program, 'data', 'rhino.db'), 'utf8') === 'register'
+        );
+        check(
+            'update leaves the Node.js in the runtime folder alone',
+            fs.readFileSync(path.join(program, 'runtime', 'node.exe'), 'utf8') === 'node in use'
         );
         check('nothing more to apply', applier.applyStaged(dataDir, program) === null);
         check(
