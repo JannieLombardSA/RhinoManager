@@ -1,20 +1,20 @@
 {
     "product": "rhino-manager",
-    "version": "1.4.8",
-    "file": "RhinoManager-1.4.8.zip",
-    "size": 2347831,
-    "sha256": "6afac2c645784c5f76a565902b184f8084c309f852072c3bc46c9a1d4c0c1aca",
+    "version": "1.4.8.1",
+    "file": "RhinoManager-1.4.8.1.zip",
+    "size": 2355239,
+    "sha256": "5570fe1b4b0473a8b59608e54394065adfdc202019a47d97b5bf1692f4c1568b",
     "notes": [
-        "**Places page.** Standard place names made of a landmark and a direction from it (at, north of, north-east of and so on).",
-        "- Place names typed in reports are sorted out once into a landmark and direction, a new landmark, or no place. Suggestions read the direction from the name and group spellings of the same landmark under the spelling used most often.",
-        "- Every sighting with a sorted-out name shows the standard name. What was typed is kept with the sighting.",
-        "- Landmarks can be renamed, taken out of use, used again, or joined into another landmark.",
-        "- The landmark and direction lists are sent to EarthRanger as choice lists, after the changes are shown and confirmed. Landmarks taken out of use are switched off in EarthRanger, never deleted.",
-        "**Place on the sighting form.** The standard sighting form asks for the place in two dropdowns, landmark and direction, with a text field for a place not in the list.",
-        "**Reports held for an unknown place.** From installation of this version, a report whose place is not standard is held for review until the name is sorted out on the Places page. Older reports are not held for their place.",
-        "**Updating the sighting form.** The EarthRanger page shows what an update of the standard sighting form would change and makes the change after confirmation. This is allowed only while no report has been made on the form; once reports exist, its fields are not changed.",
-        "A tutorial step for the Places page.",
-        "The activity recorded on the standard sighting form is read into the register."
+        "**Photos from EarthRanger taken in by each fetch.** Pictures attached to reports that name a single rhino are kept as that rhino's photos without anyone asking. Pictures on reports that name several rhinos are listed on each rhino's Ears page as before.",
+        "**Which ear a photo shows** can be changed after it is kept (Change what it shows), with the change in the change log.",
+        "**Cut-off pieces in the ear drawing.** A freehand line drawn from the ear's edge back to the edge cuts that piece of the ear away in the drawing, printouts and the family tree.",
+        "**The original ear drawing is kept.** When a drawing made from the notch number is first saved with changes, the drawing from the notch number is kept as version 1. The Ears page shows the original beside the drawing now, with added and removed marks.",
+        "**Places page.** Names to sort out are shown as one card per place: the place's name is given once, each spelling's direction is checked, and Save this place sorts the card out. Steps 1 to 3 at the top show what to do next.",
+        "Pictures attached to reports held for review were not noted, and were lost when the report was linked from the To review page. Every report is read once more for its pictures at the first fetch after the update.",
+        "A picture added to a report after it was first fetched was not noted.",
+        "Pictures are fetched from the address EarthRanger gives with the report, and a file description returned by EarthRanger is followed to the picture.",
+        "The account menu at the bottom of the side menu was cut off on a computer and did not open on a phone.",
+        "The background job message at the top of a page covered the page's buttons on a computer."
     ],
-    "signature": "NGExw4YqOgmneNek3tZ+daxvrmNJHpO/TUbXx+V5+DmRUwvDonyWgwEd70OzGh9o3mGu7mADgVm8tkm+NV4NCw=="
+    "signature": "yDro7k7HVoPVNvQYVWsNoByRzbfqD42oopj91eNfei1kVEjboZ4y2bGG2ph9SotvLhsGT7BW3jDB3vh1OCZpDQ=="
 }
