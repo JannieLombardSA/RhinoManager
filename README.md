@@ -2,7 +2,7 @@
 
 A rhino register for a reserve that uses EarthRanger. It keeps each rhino's details, ID codes, family, notching, ear photos and drawings, immobilisations, mortalities and removals in encrypted files, fetches rhino sightings from EarthRanger, and keeps EarthRanger's rhino dropdown in step with the register. It works on its own in a browser and other programs on the same PC can read from it.
 
-Version 1.4.8.
+Version 1.4.8.1.
 
 ## Who may do what
 
@@ -56,7 +56,7 @@ If something goes wrong, `app\run-with-window.cmd` runs Rhino Manager with its m
 - **Sightings**: from EarthRanger, fetched by themselves every 10 minutes while someone is using it, or with **Fetch new sightings**.
 - **Map**: the sightings on the reserve's outline, with heat map, home ranges, associations and space use (see *Map and analyses* below).
 - **To review**: reports that were **held back** from the register because they cannot be trusted, each with the reason: no rhino recorded, no GPS, GPS outside the reserve, a time in the future, a code not in the register, a rhino twice in one report, a sighting before birth or after death or removal, the same rhino at the same place within five minutes (a duplicate), or a rhino that would have had to move faster than the limit under Settings. Nothing of a held report goes into the register. Correct the report in EarthRanger and it clears itself at the next fetch; a superuser, or anyone who may add and change rhino reports in EarthRanger, may instead link it or set it aside, which is logged. Each line shows who created the report in EarthRanger. Below it, **Register checks** lists records that contradict themselves or white rhino biology (calf of a mother under five years, calves less than 16 months apart, dead without a mortality record, calf code that does not match mother or year, due for notching, not seen for 90 days).
-- **Ears** (on each rhino's page): ear photos beside the ear drawing on a front-facing head, with notches, holes, tears and freehand lines, and every version kept.
+- **Ears** (on each rhino's page): ear photos, including pictures taken in from EarthRanger reports, beside the ear drawing on a front-facing head, with notches, holes, tears, freehand lines and cut-off pieces, the original drawing kept and every version kept.
 - **Alerts** (the bell, and Alerts in the menu): warnings for the team, also by email, Telegram and WhatsApp when a superuser sets that up.
 - **Help and support**: the tutorial, questions and answers, the manuals, and **Report or suggest**, which sends a problem or idea to the maker without rhino records.
 - **Change log**: who changed what, when, and what it was before.

@@ -2,6 +2,27 @@
 
 All notable changes to Rhino Manager are recorded in this file. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered major.minor.fix: the first number changes when a register must be converted or the way of working changes, the second when features are added, and the third for fixes. A correction to a release may carry a fourth number.
 
+## [1.4.8.1] - 2026-12-09
+
+### Added
+
+- **Photos from EarthRanger taken in by each fetch.** Pictures attached to reports that name a single rhino are kept as that rhino's photos without anyone asking. Pictures on reports that name several rhinos are listed on each rhino's Ears page as before.
+- **Which ear a photo shows** can be changed after it is kept (Change what it shows), with the change in the change log.
+- **Cut-off pieces in the ear drawing.** A freehand line drawn from the ear's edge back to the edge cuts that piece of the ear away in the drawing, printouts and the family tree.
+- **The original ear drawing is kept.** When a drawing made from the notch number is first saved with changes, the drawing from the notch number is kept as version 1. The Ears page shows the original beside the drawing now, with added and removed marks.
+
+### Changed
+
+- **Places page.** Names to sort out are shown as one card per place: the place's name is given once, each spelling's direction is checked, and Save this place sorts the card out. Steps 1 to 3 at the top show what to do next.
+
+### Fixed
+
+- Pictures attached to reports held for review were not noted, and were lost when the report was linked from the To review page. Every report is read once more for its pictures at the first fetch after the update.
+- A picture added to a report after it was first fetched was not noted.
+- Pictures are fetched from the address EarthRanger gives with the report, and a file description returned by EarthRanger is followed to the picture.
+- The account menu at the bottom of the side menu was cut off on a computer and did not open on a phone.
+- The background job message at the top of a page covered the page's buttons on a computer.
+
 ## [1.4.8] - 2026-12-07
 
 ### Added
