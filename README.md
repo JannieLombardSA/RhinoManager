@@ -2,7 +2,7 @@
 
 A rhino register for a reserve that uses EarthRanger. It keeps each rhino's details, ID codes, family, notching, ear photos and drawings, immobilisations, mortalities and removals in encrypted files, fetches rhino sightings from EarthRanger, and keeps EarthRanger's rhino dropdown in step with the register. It works on its own in a browser and other programs on the same PC can read from it.
 
-Version 1.4.8.1.
+Version 1.4.8.2.
 
 ## Who may do what
 
@@ -21,14 +21,13 @@ Every change in EarthRanger is made with the signed-in person's own account, so 
 
 ## What it needs
 
-- A Windows PC that stays on.
-- Node.js 22.13 or newer. Check with `node --version` in a Command Prompt. If it is older, install the LTS version from nodejs.org.
-- Nothing else is installed.
+- A Windows PC (64-bit) that stays on.
+- Nothing else. The package **with Node.js** (`RhinoManager-<version>-with-Node.zip`, on the GitHub release page) carries the Node.js it runs on in its `runtime` folder, so nothing needs to be installed. The smaller package without it needs Node.js 22.13 or newer on the PC (check with `node --version` in a Command Prompt).
 
 ## Setting it up
 
-1. **Install Node.js** (the LTS version) from nodejs.org, with the default options. If you skip this, Rhino Manager opens the download page for you.
-2. **Copy the Rhino Manager folder** to the PC, for example `C:\RhinoManager`.
+1. **Download the package with Node.js** from the release page on GitHub and unpack it.
+2. **Copy the Rhino Manager folder** to the PC, for example `C:\RhinoManager`. Keep the `runtime` folder in it: Rhino Manager runs on the Node.js there and needs nothing installed. (With the package without Node.js, install the LTS version of Node.js from nodejs.org first; if you do not, Rhino Manager opens the download page for you.)
 3. **Double-click `Rhino Manager`** in that folder. Your browser opens on the setup page.
 4. **Answer the setup questions:**
    - your EarthRanger address, signing in with a superuser account to show that it works;

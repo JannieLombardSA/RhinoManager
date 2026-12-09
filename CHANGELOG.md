@@ -2,6 +2,18 @@
 
 All notable changes to Rhino Manager are recorded in this file. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered major.minor.fix: the first number changes when a register must be converted or the way of working changes, the second when features are added, and the third for fixes. A correction to a release may carry a fourth number.
 
+## [1.4.8.2] - 2026-12-09
+
+### Added
+
+- **Package with Node.js.** For first installs, a package that carries Node.js 26.15.0 LTS for Windows in a runtime folder, so a PC without Node.js needs nothing installed. It is on the GitHub release page.
+
+### Changed
+
+- Rhino Manager, Stop Rhino Manager and the start with messages on screen use the Node.js in the runtime folder when it is there, and the PC's own Node.js otherwise.
+- Updates never replace the runtime folder.
+- Tested on Node.js 26.15.0.
+
 ## [1.4.8.1] - 2026-12-09
 
 ### Added
