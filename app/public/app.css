@@ -3115,10 +3115,13 @@ textarea {
     padding: 4px;
 }
 .side .account-menu {
+    position: absolute;
     left: 0;
-    right: auto;
+    right: 0;
     top: auto;
     bottom: calc(100% + 6px);
+    width: auto;
+    box-sizing: border-box;
 }
 .side-shade {
     display: none;
@@ -4404,4 +4407,183 @@ ul.db-cols li {
 .pl-table tr.pl-group td {
     background: var(--surface-2);
     border-top: 2px solid var(--line);
+}
+/* 1.4.8.1: a folded side bar is too narrow for the account menu, so it opens beside it */
+.side-folded:not(.side-open) .side .account-menu {
+    position: fixed;
+    left: calc(var(--side-narrow) + 6px);
+    right: auto;
+    bottom: 36px;
+    width: 250px;
+}
+/* 1.4.8.1: while the jobs message shows, the page heading makes room for it */
+@media (min-width: 761px) {
+    .work:has(#jobs-chip:not(.hidden)) #main > .head {
+        padding-right: 400px;
+    }
+}
+/* 1.4.8.1: the original ear drawing beside the one now on screen */
+.ear-compare h4 {
+    margin: 14px 0 6px;
+}
+.compare-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.compare-pair figure {
+    margin: 0;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-small);
+    padding: 6px;
+}
+.compare-pair figcaption {
+    font-size: var(--fs-xs);
+    color: #555;
+    text-align: center;
+}
+.ears-svg .added .notch,
+.ears-svg .added .tear,
+.ears-svg .added .free,
+.ears-svg .added .hole {
+    stroke: #c0392b;
+    stroke-width: 7;
+}
+.ears-svg .gone .cut-out {
+    display: none;
+}
+.ears-svg .gone .notch,
+.ears-svg .gone .tear,
+.ears-svg .gone .free,
+.ears-svg .gone .hole {
+    fill: none;
+    stroke: #2f6fb0;
+    stroke-width: 5;
+    stroke-dasharray: 10 8;
+}
+.ear-compare .chg-key {
+    display: inline-block;
+    width: 18px;
+    height: 0;
+    margin-right: 6px;
+    vertical-align: middle;
+    border-top: 4px solid #c0392b;
+}
+.ear-compare .chg-key.gone {
+    border-top: 4px dashed #2f6fb0;
+}
+@media (max-width: 760px) {
+    .compare-pair {
+        grid-template-columns: 1fr;
+    }
+}
+/* 1.4.8.1: the Places page, one card per place */
+.pl-steps {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0;
+    margin: 0 0 16px;
+}
+.pl-steps li {
+    flex: 1 1 220px;
+    padding: 10px 14px;
+    border-radius: var(--radius-small);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--fs-s);
+}
+.pl-steps li b {
+    display: inline-flex;
+    width: 22px;
+    height: 22px;
+    margin-right: 6px;
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    background: var(--line);
+    color: var(--ink);
+}
+.pl-steps li.on {
+    border-color: var(--gold);
+    background: var(--gold-light);
+    color: var(--ink);
+    font-weight: 600;
+}
+.pl-steps li.on b {
+    background: var(--gold);
+    color: #fff;
+}
+.pl-filter {
+    width: 100%;
+    max-width: 420px;
+}
+.pl-card {
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--gold);
+    border-radius: var(--radius-small);
+    padding: 12px 14px;
+    margin: 12px 0;
+    background: var(--surface);
+}
+.pl-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+}
+.pl-card-head label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+.pl-card-head .pl-name {
+    width: 260px;
+    font-weight: 600;
+}
+.pl-kind {
+    color: var(--gold-dark);
+}
+.pl-names {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0;
+}
+.pl-names li {
+    display: grid;
+    grid-template-columns: 28px minmax(160px, 1.3fr) 150px minmax(140px, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    border-top: 1px solid var(--line);
+}
+.pl-names li.left-out .pl-raw,
+.pl-names li.left-out .pl-shows {
+    color: var(--muted);
+    text-decoration: line-through;
+}
+.pl-names .pl-dir {
+    width: 150px;
+}
+.pl-shows {
+    color: var(--ok);
+}
+@media (max-width: 760px) {
+    .pl-card-head .pl-name {
+        width: 100%;
+    }
+    .pl-card-head label {
+        flex: 1 1 100%;
+    }
+    .pl-names li {
+        grid-template-columns: 28px 1fr;
+    }
+    .pl-names .pl-dir,
+    .pl-shows {
+        grid-column: 2;
+    }
 }

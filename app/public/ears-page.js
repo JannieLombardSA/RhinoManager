@@ -94,6 +94,14 @@ window.RhinoEars = function earsPage(deps) {
     const PERCENT = 100;
     const RIM_END = 160;
     const TOOLS = ['select', 'notch', 'hole', 'tear', 'free'];
+    /** A freehand line cuts the ear when both its ends are this close to the rim. */
+    const CUT_REACH = 45;
+    /** How far past the rim a cut reaches, to cover the rim's own line. */
+    const CUT_PAST = 18;
+    /** Ends closer than this along the rim cut nothing (a line that comes back on itself). */
+    const CUT_MIN = 4;
+    /** Marks this close (in rim steps or box percent) are taken as the same place. */
+    const SAME_PLACE = 3;
 
     /**
      * The point on an ear's rim.
@@ -238,10 +246,109 @@ window.RhinoEars = function earsPage(deps) {
     }
 
     /**
+     * The nearest place on an ear's rim to a point.
+     *
+     * @param {string} ear "L" or "R".
+     * @param {{x: number, y: number}} pt The point.
+     * @returns {{at: number, d: number}} The place along the rim and how far away it is.
+     */
+    function nearestRim(ear, pt) {
+        let best = { at: 0, d: Infinity };
+        for (let at = 0; at <= RIM_END; at += 1) {
+            const e = edgePoint(ear, at);
+            const d = Math.hypot(e.x - pt.x, e.y - pt.y);
+            if (d < best.d) {
+                best = { at, d };
+            }
+        }
+        return best;
+    }
+
+    /**
+     * The piece of ear a freehand line cuts off: the line, and the rim between its two ends
+     * (a little past the rim, to hide the rim's own line). A line that does not run from
+     * the rim back to the rim cuts nothing, as with a slit from the edge to a hole.
+     *
+     * @param {Object} mark A freehand mark.
+     * @returns {Array<Array<number>>|null} The piece's corners, or null.
+     */
+    function cutOff(mark) {
+        const pts = mark.points.map(q => {
+            const p = fromBox(mark.ear, q[0], q[1]);
+            return [p.x, p.y];
+        });
+        if (pts.length < 2) {
+            return null;
+        }
+        const first = nearestRim(mark.ear, { x: pts[0][0], y: pts[0][1] });
+        const last = nearestRim(mark.ear, {
+            x: pts[pts.length - 1][0],
+            y: pts[pts.length - 1][1]
+        });
+        if (first.d > CUT_REACH || last.d > CUT_REACH || Math.abs(first.at - last.at) < CUT_MIN) {
+            return null;
+        }
+        const back = [];
+        const step = first.at > last.at ? 1 : -1;
+        for (let at = last.at; step > 0 ? at <= first.at : at >= first.at; at += step) {
+            const e = edgePoint(mark.ear, at);
+            back.push([e.x + e.nx * CUT_PAST, e.y + e.ny * CUT_PAST]);
+        }
+        return pts.concat(back);
+    }
+
+    /**
+     * Whether two marks are the same cut in the same place.
+     *
+     * @param {Object} a A mark.
+     * @param {Object} b A mark.
+     * @returns {boolean} True when the same.
+     */
+    function sameMark(a, b) {
+        if (
+            a.ear !== b.ear ||
+            a.kind !== b.kind ||
+            String(a.value || '') !== String(b.value || '')
+        ) {
+            return false;
+        }
+        if (a.kind === 'free') {
+            return JSON.stringify(a.points) === JSON.stringify(b.points);
+        }
+        if (a.kind === 'hole') {
+            return Math.abs(a.x - b.x) < SAME_PLACE && Math.abs(a.y - b.y) < SAME_PLACE;
+        }
+        return Math.abs(a.at - b.at) < SAME_PLACE;
+    }
+
+    /**
+     * What changed between two drawings.
+     *
+     * @param {Object[]} before The earlier marks.
+     * @param {Object[]} after The later marks.
+     * @returns {{added: Object[], gone: Object[]}} Marks only in the later drawing, and marks
+     *     only in the earlier one.
+     */
+    function changesOf(before, after) {
+        const left = before.slice();
+        const added = [];
+        after.forEach(mark => {
+            const i = left.findIndex(m => sameMark(m, mark));
+            if (i >= 0) {
+                left.splice(i, 1);
+            } else {
+                added.push(mark);
+            }
+        });
+        return { added, gone: left };
+    }
+
+    /**
      * One mark as SVG.
      *
      * @param {Object} mark The mark.
-     * @param {boolean} chosen True when it is the selected mark.
+     * @param {string|boolean} chosen "chosen" for the selected mark, "added" or "gone" when
+     *     comparing drawings, or false.
      * @param {boolean} withValue Show its value.
      * @returns {string} SVG.
      */
@@ -252,7 +359,9 @@ window.RhinoEars = function earsPage(deps) {
             shape =
                 '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + HOLE_RADIUS + '" class="hole"/>';
         } else if (mark.kind === 'free') {
+            const cut = cutOff(mark);
             shape =
+                (cut ? '<polygon class="cut-out" points="' + pointList(cut) + '"/>' : '') +
                 '<polyline class="free" points="' +
                 pointList(
                     mark.points.map(q => {
@@ -298,7 +407,7 @@ window.RhinoEars = function earsPage(deps) {
                 esc(mark.value) +
                 '</text>';
         }
-        return '<g' + (chosen ? ' class="chosen"' : '') + '>' + shape + value + '</g>';
+        return '<g' + (chosen ? ' class="' + chosen + '"' : '') + '>' + shape + value + '</g>';
     }
 
     /**
@@ -359,7 +468,8 @@ window.RhinoEars = function earsPage(deps) {
      * @param {Object[]} marks The marks.
      * @param {Object} [opts] selected (index), small (ears only, no values), print (ears only,
      *     with values, for a printout), bare (with print: no values, for a small card),
-     *     view (with print: R or L for one ear), id, view.
+     *     view (with print: R or L for one ear), id, view; added (marks to show as new) and
+     *     gone (marks of an earlier drawing to show as removed), when comparing.
      * @returns {string} SVG.
      */
     function earsSvg(marks, opts) {
@@ -404,7 +514,16 @@ window.RhinoEars = function earsPage(deps) {
             HEAD_SIZE +
             '"/>' +
             (o.small ? '' : emptyPositionsSvg(marks)) +
-            marks.map((mark, i) => markSvg(mark, i === o.selected, !o.small)).join('') +
+            (o.gone || []).map(mark => markSvg(mark, 'gone', false)).join('') +
+            marks
+                .map((mark, i) => {
+                    let how = i === o.selected ? 'chosen' : '';
+                    if (o.added && o.added.indexOf(mark) >= 0) {
+                        how = 'added';
+                    }
+                    return markSvg(mark, how, !o.small);
+                })
+                .join('') +
             '</svg>'
         );
     }
@@ -495,6 +614,7 @@ window.RhinoEars = function earsPage(deps) {
             '<div id="ear-canvas" class="ear-canvas"></div>' +
             '<div id="ear-mark" class="ear-mark"></div>' +
             '<p id="ear-sum" class="small"></p>' +
+            '<div id="ear-compare" class="ear-compare"></div>' +
             (su
                 ? '<div class="row end"><button type="button" id="ear-reset">' +
                   esc(T('ears.fromNumber')) +
@@ -669,6 +789,7 @@ window.RhinoEars = function earsPage(deps) {
         sumEl.textContent = words + (state.dirty ? ' ' + T('ears.unsaved') : '');
         sumEl.className = 'small ' + (number && sum !== Number(number) ? 'error' : 'muted');
         drawMarkEditor();
+        drawCompare();
         const svg = $('#ear-svg');
         svg.addEventListener('click', onCanvasClick);
         if (deps.superuser()) {
@@ -677,6 +798,61 @@ window.RhinoEars = function earsPage(deps) {
                 $('#ear-undo').disabled = state.undo.length === 0;
             }
         }
+    }
+
+    /**
+     * The original drawing beside the one now on screen, with what was added and removed.
+     * The original is the first version kept, or the drawing from the notch number when no
+     * version has been saved.
+     *
+     * @returns {void}
+     */
+    function drawCompare() {
+        const box = $('#ear-compare');
+        const sketches = state.data.sketches;
+        const first = sketches[sketches.length - 1];
+        const original = first ? first.marks : state.data.from_number || [];
+        const change = changesOf(original, state.marks);
+        if (original.length === 0 || (change.added.length === 0 && change.gone.length === 0)) {
+            box.innerHTML = '';
+            return;
+        }
+        const named = list =>
+            list
+                .map(m =>
+                    T('ears.changeItem', {
+                        kind: T('ears.kind.' + m.kind),
+                        value: m.value ? ' ' + m.value : '',
+                        ear: earName(m.ear)
+                    })
+                )
+                .join(', ');
+        box.innerHTML =
+            '<h4>' +
+            esc(T('ears.compareTitle')) +
+            '</h4><div class="compare-pair"><figure>' +
+            earsSvg(original, { small: true }) +
+            '<figcaption>' +
+            esc(
+                first
+                    ? T('ears.originalVersion', { date: fmtUtc(first.drawn_at) })
+                    : T('ears.originalNumber', { number: state.data.notch_number || '' })
+            ) +
+            '</figcaption></figure><figure>' +
+            earsSvg(state.marks, { small: true, added: change.added, gone: change.gone }) +
+            '<figcaption>' +
+            esc(T(state.dirty ? 'ears.nowUnsaved' : 'ears.nowSaved')) +
+            '</figcaption></figure></div>' +
+            (change.added.length
+                ? '<p class="small"><span class="chg-key added"></span>' +
+                  esc(T('ears.addedList', { list: named(change.added) })) +
+                  '</p>'
+                : '') +
+            (change.gone.length
+                ? '<p class="small"><span class="chg-key gone"></span>' +
+                  esc(T('ears.goneList', { list: named(change.gone) })) +
+                  '</p>'
+                : '');
     }
 
     /**
@@ -1130,7 +1306,9 @@ window.RhinoEars = function earsPage(deps) {
             esc(T('ears.turn')) +
             '</button>' +
             (photo && !preview && deps.superuser()
-                ? '<button type="button" id="ear-hide">' +
+                ? '<button type="button" id="ear-side">' +
+                  esc(T('ears.changeSide')) +
+                  '</button><button type="button" id="ear-hide">' +
                   esc(T(photo.hidden ? 'ears.show' : 'ears.hide')) +
                   '</button>'
                 : '') +
@@ -1159,7 +1337,35 @@ window.RhinoEars = function earsPage(deps) {
         });
         if ($('#ear-hide')) {
             $('#ear-hide').addEventListener('click', () => hideForm(photo));
+            $('#ear-side').addEventListener('click', () => sideForm(photo));
         }
+    }
+
+    /**
+     * Say which ear a photo shows, for a photo taken in from EarthRanger without it.
+     *
+     * @param {Object} photo The photo.
+     * @returns {void}
+     */
+    function sideForm(photo) {
+        form(
+            {
+                title: T('ears.changeSide'),
+                fields: [
+                    {
+                        k: 'side',
+                        l: 'ears.sideField',
+                        t: 'select',
+                        o: SIDES.map(s => [s, T('ears.side.' + s)])
+                    }
+                ],
+                values: { side: photo.side }
+            },
+            async values => {
+                await api('ear_photo_side', { id: photo.id, side: values.side });
+                await page($('#main'), String(state.data.rhino.id));
+            }
+        );
     }
 
     /**

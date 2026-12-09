@@ -9,11 +9,11 @@
  */
 window.RhinoPlaces = function placesPage(deps) {
     const { api, T, esc, $, $all, banner, confirm, superuser, recheck, form } = deps;
-    const SHOWN = 300;
-    const NEW = 'new';
-    const NONE = 'none';
+    /** Places shown at first, and how many more each press of Show more adds. */
+    const CARDS = 20;
     let data = null;
     let filter = '';
+    let shownCards = CARDS;
 
     /**
      * The direction dropdown.
@@ -37,128 +37,114 @@ window.RhinoPlaces = function placesPage(deps) {
     }
 
     /**
-     * The landmark dropdown: the landmarks, a new one, or no place.
+     * The names to sort out, one card per place: the names that look like the same place
+     * are shown together under one landmark name.
      *
-     * @param {Object} s The suggestion.
-     * @returns {string} HTML options.
+     * @returns {Array<{key: string, names: Object[], uses: number, landmark: string}>} The
+     *     groups, most reports first.
      */
-    function landmarkOptions(s) {
-        const chosen = s.place_id ? String(s.place_id) : NEW;
-        return (
-            '<option value="' +
-            NEW +
-            '"' +
-            (chosen === NEW ? ' selected' : '') +
-            '>' +
-            esc(T('places.newLandmark')) +
-            '</option><option value="' +
-            NONE +
-            '">' +
-            esc(T('places.noPlace')) +
-            '</option>' +
-            data.landmarks
-                .filter(p => p.active)
-                .map(
-                    p =>
-                        '<option value="' +
-                        p.id +
-                        '"' +
-                        (String(p.id) === chosen ? ' selected' : '') +
-                        '>' +
-                        esc(p.name) +
-                        '</option>'
-                )
-                .join('')
-        );
+    function groupsOf() {
+        const by = new Map();
+        data.unsorted.forEach((n, i) => {
+            const key = n.group || n.raw;
+            if (!by.has(key)) {
+                const s = n.suggestion;
+                const known = s.place_id ? data.landmarks.find(p => p.id === s.place_id) : null;
+                by.set(key, {
+                    key,
+                    names: [],
+                    uses: 0,
+                    landmark: known ? known.name : s.new_name || ''
+                });
+            }
+            const g = by.get(key);
+            g.names.push(Object.assign({ i }, n));
+            g.uses += n.uses + n.held;
+        });
+        return Array.from(by.values()).sort((a, b) => b.uses - a.uses);
     }
 
     /**
-     * One name to sort out.
+     * One name in a card: as typed, how many reports, the direction and what it becomes.
      *
-     * @param {Object} n The name, its counts and suggestion.
-     * @param {number} i Its row.
+     * @param {Object} n The name.
      * @returns {string} HTML.
      */
-    function nameRow(n, i) {
-        const s = n.suggestion;
+    function nameLine(n) {
         return (
-            '<tr data-i="' +
-            i +
-            '" data-group="' +
-            esc(n.group) +
-            '"><td><input type="checkbox" class="pl-pick"></td><td>' +
+            '<li data-i="' +
+            n.i +
+            '"><label class="pl-keep"><input type="checkbox" class="pl-pick" checked aria-label="' +
+            esc(T('places.keepName')) +
+            '"></label><span class="pl-raw">' +
             esc(n.raw) +
+            ' <span class="muted small">' +
+            esc(
+                n.uses + n.held === 1
+                    ? T('places.oneReport')
+                    : T('places.reports', { n: n.uses + n.held })
+            ) +
+            '</span>' +
             (n.held
                 ? ' <span class="pill bad">' + esc(T('places.held', { n: n.held })) + '</span>'
                 : '') +
-            '</td><td class="num">' +
-            (n.uses + n.held) +
-            '</td><td><select class="pl-dir">' +
-            directionOptions(s.dir) +
-            '</select></td><td><span class="pl-markbox"><select class="pl-mark">' +
-            landmarkOptions(s) +
-            '</select><input class="pl-new' +
-            (s.place_id ? ' hidden' : '') +
-            '" value="' +
-            esc(s.new_name || '') +
-            '" aria-label="' +
-            esc(T('places.newName')) +
-            '"></span></td><td class="small muted pl-shows"></td></tr>'
+            '</span><select class="pl-dir" aria-label="' +
+            esc(T('places.h.direction')) +
+            '">' +
+            directionOptions(n.suggestion.dir) +
+            '</select><span class="pl-shows small"></span></li>'
         );
     }
 
     /**
-     * What a row will become, in words.
+     * One place to sort out.
      *
-     * @param {Element} row The row.
-     * @returns {string} e.g. "West of Marula pan".
+     * @param {Object} g The group.
+     * @returns {string} HTML.
      */
-    function shows(row) {
-        const mark = row.querySelector('.pl-mark').value;
-        if (mark === NONE) {
-            return T('places.noPlace');
-        }
-        const name =
-            mark === NEW
-                ? row.querySelector('.pl-new').value.trim()
-                : (data.landmarks.find(p => String(p.id) === mark) || {}).name || '';
-        const dir = row.querySelector('.pl-dir').value;
-        return dir === 'at' ? name : T('place.dir.' + dir) + ' ' + name;
+    function placeCard(g) {
+        const su = superuser();
+        return (
+            '<div class="pl-card" data-group="' +
+            esc(g.key) +
+            '"><div class="pl-card-head"><label>' +
+            esc(T('places.placeName')) +
+            '<input class="pl-name" list="pl-known" value="' +
+            esc(g.landmark) +
+            '"' +
+            (su ? '' : ' disabled') +
+            '></label><span class="pl-kind small"></span><span class="muted small">' +
+            esc(T('places.groupOf', { n: g.names.length, uses: g.uses })) +
+            '</span></div><ul class="pl-names">' +
+            g.names.map(nameLine).join('') +
+            '</ul>' +
+            (su
+                ? '<div class="row end"><button type="button" class="pl-none">' +
+                  esc(T('places.notAPlace')) +
+                  '</button><button type="button" class="primary pl-save">' +
+                  esc(T('places.savePlace')) +
+                  '</button></div>'
+                : '') +
+            '</div>'
+        );
     }
 
     /**
-     * The rows, with a heading row before each group of names that look like one landmark.
+     * The steps, with the one to do now marked.
      *
-     * @param {Object[]} shown The names shown.
-     * @param {Object[]} all Every name to sort out.
-     * @returns {string} HTML rows.
+     * @returns {string} HTML.
      */
-    function withGroups(shown, all) {
-        let last = null;
-        return shown
-            .map(n => {
-                let head = '';
-                if (n.group !== last && n.group_size > 1) {
-                    head =
-                        '<tr class="pl-group" data-group="' +
-                        esc(n.group) +
-                        '"><td><input type="checkbox" class="pl-group-pick" aria-label="' +
-                        esc(T('places.selectGroup')) +
-                        '"></td><td colspan="5"><b>' +
-                        esc(
-                            n.suggestion.place_id
-                                ? (data.landmarks.find(p => p.id === n.suggestion.place_id) || {})
-                                      .name || ''
-                                : n.suggestion.new_name
-                        ) +
-                        '</b> <span class="small muted">' +
-                        esc(T('places.groupOf', { n: n.group_size, uses: n.group_uses })) +
-                        '</span></td></tr>';
-                }
-                last = n.group;
-                return head + nameRow(n, all.indexOf(n));
-            })
-            .join('');
+    function stepsHtml() {
+        const left = data.unsorted.length;
+        const step = (n, words, on) =>
+            '<li class="' + (on ? 'on' : '') + '"><b>' + n + '</b> ' + esc(words) + '</li>';
+        return (
+            '<ol class="pl-steps">' +
+            step(1, left ? T('places.stepSort', { n: left }) : T('places.stepSorted'), left > 0) +
+            step(2, T('places.stepEr'), left === 0) +
+            step(3, T('places.stepForm'), false) +
+            '</ol>'
+        );
     }
 
     /**
@@ -167,41 +153,36 @@ window.RhinoPlaces = function placesPage(deps) {
      * @returns {string} HTML.
      */
     function unsortedHtml() {
-        const all = data.unsorted;
-        const list = all.filter(n => !filter || n.raw.toLowerCase().indexOf(filter) >= 0);
-        if (all.length === 0) {
+        if (data.unsorted.length === 0) {
             return '<p class="muted">' + esc(T('places.allSorted')) + '</p>';
         }
+        const all = groupsOf();
+        const list = all.filter(
+            g => !filter || g.names.some(n => n.raw.toLowerCase().indexOf(filter) >= 0)
+        );
         return (
-            '<p class="small muted">' +
-            esc(T('places.sortAbout')) +
-            '</p><div class="row"><input type="search" id="pl-filter" placeholder="' +
+            '<p class="small">' +
+            esc(T('places.howTo')) +
+            '</p><datalist id="pl-known">' +
+            data.landmarks
+                .filter(p => p.active)
+                .map(p => '<option value="' + esc(p.name) + '">')
+                .join('') +
+            '</datalist><input type="search" id="pl-filter" class="pl-filter" placeholder="' +
             esc(T('places.filter')) +
             '" value="' +
             esc(filter) +
-            '"><label class="check"><input type="checkbox" id="pl-all"> ' +
-            esc(T('places.selectShown')) +
-            '</label>' +
-            (superuser()
-                ? '<button type="button" class="primary" id="pl-sort">' +
-                  esc(T('places.sortSelected')) +
-                  '</button>'
-                : '') +
-            '</div><p class="small muted">' +
-            esc(T('places.shown', { n: Math.min(list.length, SHOWN), all: all.length })) +
-            '</p><div class="table-wrap"><table class="pl-table"><thead><tr><th></th><th>' +
-            esc(T('places.h.typed')) +
-            '</th><th class="num">' +
-            esc(T('places.h.uses')) +
-            '</th><th>' +
-            esc(T('places.h.direction')) +
-            '</th><th>' +
-            esc(T('places.h.landmark')) +
-            '</th><th>' +
-            esc(T('places.h.becomes')) +
-            '</th></tr></thead><tbody>' +
-            withGroups(list.slice(0, SHOWN), all) +
-            '</tbody></table></div>'
+            '"><p class="small muted">' +
+            esc(
+                T('places.shownPlaces', { n: Math.min(list.length, shownCards), all: all.length })
+            ) +
+            '</p>' +
+            list.slice(0, shownCards).map(placeCard).join('') +
+            (list.length > shownCards
+                ? '<div class="row"><button type="button" id="pl-more">' +
+                  esc(T('places.more')) +
+                  '</button></div>'
+                : '')
         );
     }
 
@@ -283,6 +264,7 @@ window.RhinoPlaces = function placesPage(deps) {
             '</h1><div class="muted">' +
             esc(T('places.about')) +
             '</div></div></div>' +
+            stepsHtml() +
             '<div class="card"><h2>' +
             esc(T('places.toSort', { n: data.unsorted.length })) +
             (held
@@ -335,59 +317,52 @@ window.RhinoPlaces = function placesPage(deps) {
      * @returns {void}
      */
     function wire(main) {
-        $all('.pl-group-pick', main).forEach(box =>
-            box.addEventListener('change', () => {
-                const group = box.closest('tr').dataset.group;
-                $all('.pl-table tbody tr[data-i]', main)
-                    .filter(row => row.dataset.group === group)
-                    .forEach(row => {
-                        row.querySelector('.pl-pick').checked = box.checked;
-                    });
-            })
-        );
-        $all('.pl-table tbody tr[data-i]', main).forEach(row => {
+        $all('.pl-card', main).forEach(card => {
             const update = () => {
-                row.querySelector('.pl-new').classList.toggle(
-                    'hidden',
-                    row.querySelector('.pl-mark').value !== NEW
-                );
-                row.querySelector('.pl-shows').textContent = shows(row);
+                const name = card.querySelector('.pl-name').value.trim();
+                const known = knownLandmark(name);
+                card.querySelector('.pl-kind').textContent = name
+                    ? T(known ? 'places.existing' : 'places.willBeNew')
+                    : '';
+                card.querySelectorAll('li').forEach(li => {
+                    const dir = li.querySelector('.pl-dir').value;
+                    const keep = li.querySelector('.pl-pick').checked;
+                    li.classList.toggle('left-out', !keep);
+                    li.querySelector('.pl-shows').textContent = !keep
+                        ? T('places.leftOut')
+                        : '→ ' + (dir === 'at' ? name : T('place.dir.' + dir) + ' ' + name);
+                });
             };
-            row.querySelectorAll('select, input').forEach(el =>
-                el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', update)
+            card.querySelectorAll('input, select').forEach(el =>
+                el.addEventListener(
+                    el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input',
+                    update
+                )
             );
-            // a new landmark's name typed once serves the whole group
-            const nameBox = row.querySelector('.pl-new');
-            nameBox.addEventListener('change', () => {
-                $all('.pl-table tbody tr[data-i]', main)
-                    .filter(
-                        other =>
-                            other !== row &&
-                            other.dataset.group === row.dataset.group &&
-                            other.querySelector('.pl-mark').value === NEW
-                    )
-                    .forEach(other => {
-                        other.querySelector('.pl-new').value = nameBox.value;
-                        other.querySelector('.pl-shows').textContent = shows(other);
-                    });
-            });
             update();
+            const save = card.querySelector('.pl-save');
+            if (save) {
+                save.addEventListener('click', () => saveCard(main, card, false));
+                card.querySelector('.pl-none').addEventListener('click', () =>
+                    saveCard(main, card, true)
+                );
+            }
         });
         const find = $('#pl-filter');
         if (find) {
             find.addEventListener('change', () => {
                 filter = find.value.trim().toLowerCase();
+                shownCards = CARDS;
                 $('#pl-unsorted').innerHTML = unsortedHtml();
                 wire(main);
             });
-            $('#pl-all').addEventListener('change', event =>
-                $all('.pl-pick, .pl-group-pick', main).forEach(box => {
-                    box.checked = event.target.checked;
-                })
-            );
         }
-        if ($('#pl-sort')) {
-            $('#pl-sort').addEventListener('click', () => sortChosen(main));
+        if ($('#pl-more')) {
+            $('#pl-more').addEventListener('click', () => {
+                shownCards += CARDS;
+                $('#pl-unsorted').innerHTML = unsortedHtml();
+                wire(main);
+            });
         }
         if ($('#pl-add')) {
             $('#pl-add').addEventListener('click', () =>
@@ -429,27 +404,47 @@ window.RhinoPlaces = function placesPage(deps) {
     }
 
     /**
-     * Sort out the selected names.
+     * The landmark in use with this name, if there is one (capitals and spaces aside).
+     *
+     * @param {string} name The name.
+     * @returns {Object|undefined} The landmark.
+     */
+    function knownLandmark(name) {
+        const key = name.toLowerCase().replace(/\s+/g, ' ');
+        return data.landmarks.find(
+            p => p.active && p.name.toLowerCase().replace(/\s+/g, ' ') === key
+        );
+    }
+
+    /**
+     * Sort out the names of one card that are selected: under its landmark, or as no place.
      *
      * @param {Element} main The page.
+     * @param {Element} card The card.
+     * @param {boolean} none True when the names are not a place at all.
      * @returns {Promise<void>} Done.
      */
-    async function sortChosen(main) {
+    async function saveCard(main, card, none) {
+        const name = card.querySelector('.pl-name').value.trim();
+        if (!none && !name) {
+            banner(T('places.nameFirst'), true);
+            return;
+        }
+        const known = knownLandmark(name);
         const items = [];
         let holding = false;
-        $all('.pl-table tbody tr[data-i]', main).forEach(row => {
-            if (!row.querySelector('.pl-pick').checked) {
+        card.querySelectorAll('li').forEach(li => {
+            if (!li.querySelector('.pl-pick').checked) {
                 return;
             }
-            const n = data.unsorted[Number(row.dataset.i)];
-            const mark = row.querySelector('.pl-mark').value;
-            const item = { raw: n.raw, dir: row.querySelector('.pl-dir').value };
-            if (mark === NONE) {
+            const n = data.unsorted[Number(li.dataset.i)];
+            const item = { raw: n.raw, dir: li.querySelector('.pl-dir').value };
+            if (none) {
                 item.none = true;
-            } else if (mark === NEW) {
-                item.new_name = row.querySelector('.pl-new').value.trim();
+            } else if (known) {
+                item.place_id = known.id;
             } else {
-                item.place_id = Number(mark);
+                item.new_name = name;
             }
             holding = holding || n.held > 0;
             items.push(item);
