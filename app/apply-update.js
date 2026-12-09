@@ -17,7 +17,9 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 /** Never replaced or removed by an update, whatever a release holds. */
-const KEEP = ['data', '.git', 'node_modules', 'release'];
+/** Never replaced by an update: the data, and the Node.js the program runs on (it is in use
+ * while the update is put in place, and comes only with the package "with Node.js"). */
+const KEEP = ['data', '.git', 'node_modules', 'release', 'runtime'];
 
 /**
  * The folders an update uses inside the data folder.

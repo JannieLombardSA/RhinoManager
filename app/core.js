@@ -65,7 +65,7 @@ const layout = require('./layout.js');
 const reach = require('./reach.js');
 const support = require('./support.js');
 
-const MANAGER_VERSION = '1.4.8.1';
+const MANAGER_VERSION = '1.4.8.2';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
