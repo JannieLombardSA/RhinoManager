@@ -65,7 +65,7 @@ const layout = require('./layout.js');
 const reach = require('./reach.js');
 const support = require('./support.js');
 
-const MANAGER_VERSION = '1.4.8';
+const MANAGER_VERSION = '1.4.8.1';
 const HTTP = {
     OK: 200,
     UNAUTHORISED: 401,
@@ -83,8 +83,9 @@ const DEFAULT_LOG_LINES = 200;
 const MAX_REVIEW_LINES = 2000;
 /** Alerts are checked this often, besides after every fetch and change. */
 const ALERT_CHECK_MS = 10 * 60000;
-/** Set once every report has been read for its pictures. */
-const PICTURES_KEY = 'pictures_noted';
+/** Set once every report has been read for its pictures (again in 1.4.8.1, when the pictures
+ * of reports on the review list were first kept). */
+const PICTURES_KEY = 'pictures_noted_2';
 
 /** EarthRanger's answer about each person's rights, kept for RHINO_RIGHTS_MINUTES. */
 const rightsCache = new Map();
@@ -364,6 +365,7 @@ const WRITE = {
     alert_check: c => alerts.checkNow(c.who),
     ear_photo_add: (c, body) => ears.addPhoto(c.who, body),
     ear_photo_hide: (c, body) => ears.hidePhoto(c.who, body),
+    ear_photo_side: (c, body) => ears.setPhotoSide(c.who, body),
     ear_photo_from_er: (c, body) => ears.photoFromEr(c.who, body),
     ear_er_look: (c, body) => ears.lookInEr(c.who, body),
     ear_sketch_save: (c, body) => ears.saveSketch(c.who, body),

@@ -26,7 +26,7 @@ const zlib = require('zlib');
 const { t } = require('./text.js');
 const { SILENT } = require('./log.js');
 
-const DB_VERSION = '1.4.8';
+const DB_VERSION = '1.4.8.1';
 const SCHEMA_VERSION = 1;
 /** First bytes of every encrypted file, so a wrong file is recognised before decrypting. */
 const MAGIC = Buffer.from('RHINOMGR01');
@@ -331,6 +331,8 @@ CREATE TABLE sighting_review (
   created_by TEXT,
   -- the condition scores the report recorded, as JSON by notch number or ID
   conditions TEXT,
+  -- the pictures attached to the report, as JSON (see photoFiles in sightings.js)
+  files TEXT,
   state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open','resolved','ignored')),
   resolved_by TEXT,
   resolved_at TEXT,

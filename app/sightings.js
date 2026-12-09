@@ -291,6 +291,8 @@ function factsOf(event, form) {
 const PICTURE_NAME = /\.(jpe?g|png|webp)$/i;
 /** At most this many pictures are noted per report. */
 const MAX_PICTURES = 12;
+/** The longest picture address kept. */
+const MAX_ADDRESS = 600;
 
 /**
  * The pictures attached to a report, as a short list kept with the sighting, so that ear
@@ -316,9 +318,25 @@ function photoFiles(event) {
         .map(file => ({
             id: String(file.id),
             name: str(file.filename, 120),
-            at: file.created_at || null
+            at: file.created_at || null,
+            // where EarthRanger said the picture can be read, tried before its usual address
+            src: fileAddress(file)
         }));
     return JSON.stringify(files);
+}
+
+/**
+ * The address EarthRanger gave for the full picture of a file, if it gave one.
+ *
+ * @param {Object} file A file of an ER event.
+ * @returns {string|null} The address.
+ */
+function fileAddress(file) {
+    const images = file.images && typeof file.images === 'object' ? file.images : {};
+    const found = [images.original, images.xlarge, images.large, file.url].find(
+        a => typeof a === 'string' && /^(https?:\/\/|\/)/.test(a)
+    );
+    return found ? found.slice(0, MAX_ADDRESS) : null;
 }
 
 /**
@@ -382,11 +400,11 @@ function toReview(facts, code, found) {
     db().run(
         'INSERT INTO sighting_review ' +
             '(er_serial, er_id, time, lat, lon, location, code_seen, reason, kinds, reported_by, ' +
-            'created_by, conditions) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+            'created_by, conditions, files) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
             'ON CONFLICT(er_serial, code_seen) ' +
             'DO UPDATE SET reason = excluded.reason, kinds = excluded.kinds, ' +
             'time = excluded.time, created_by = excluded.created_by, ' +
-            'conditions = excluded.conditions',
+            'conditions = excluded.conditions, files = COALESCE(excluded.files, files)',
         facts.er_serial,
         facts.er_id,
         facts.time,
@@ -398,7 +416,8 @@ function toReview(facts, code, found) {
         found.kinds.join(','),
         facts.reported_by,
         facts.created_by,
-        JSON.stringify(scores)
+        JSON.stringify(scores),
+        facts.files
     );
 }
 
@@ -662,14 +681,21 @@ function storeEvent(event, form) {
             facts.er_serial
         )
     );
+    if (have && facts.files !== null) {
+        // pictures are often added to a report after it was sent, and a report linked from
+        // the review list was stored without them: the newest list is always kept
+        db().run('UPDATE sighting SET files = ? WHERE id = ?', facts.files, have.id);
+        db().run(
+            'UPDATE sighting_review SET files = ? WHERE er_serial = ?',
+            facts.files,
+            facts.er_serial
+        );
+    }
     if (have && have.er_updated && have.er_updated === facts.er_updated && !held) {
         // the same report, unchanged in EarthRanger since it was stored: nothing to add
         db().run(
-            'UPDATE sighting SET created_by = COALESCE(created_by, ?), ' +
-                'files = COALESCE(files, ?) ' +
-                'WHERE id = ?',
+            'UPDATE sighting SET created_by = COALESCE(created_by, ?) WHERE id = ?',
             facts.created_by,
-            facts.files,
             have.id
         );
         return { linked: 0, review: 0, already: 1 };
@@ -848,6 +874,7 @@ async function fetchAndStore(who, full) {
         updated: 0,
         already: 0,
         released: 0,
+        pictures: 0,
         forms: types.map(type => type.value)
     };
     need(types.length > 0, 'err.noSightingForms', { forms: wanted.join(', ') });
@@ -868,6 +895,14 @@ async function fetchAndStore(who, full) {
             t('progress.storing', { form: name, n: events.length })
         );
         await storeInBatches(events, type.value, out);
+    }
+    setProgress(90, t('progress.pictures'));
+    try {
+        // a picture EarthRanger will not give never stops the fetch
+        out.pictures = (await require('./ears.js').takeNewPictures(who)).kept;
+    } catch (err) {
+        out.pictures = 0;
+        log().warn('pictures not taken over', err.message);
     }
     setProgress(95, t('progress.saving'));
     db().tx(() => {
@@ -1238,8 +1273,8 @@ function linkReviewLine(line, body) {
     if (!sighting) {
         const made = db().run(
             'INSERT INTO sighting (er_serial, er_id, time, lat, lon, location, location_raw, ' +
-                'place_id, place_dir, reported_by, created_by, imported_at) ' +
-                'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                'place_id, place_dir, reported_by, created_by, files, imported_at) ' +
+                'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             line.er_serial,
             line.er_id,
             line.time,
@@ -1251,9 +1286,16 @@ function linkReviewLine(line, body) {
             places.lookup(line.location).dir,
             line.reported_by,
             line.created_by,
+            line.files || null,
             nowText()
         );
         sighting = { id: Number(made.lastInsertRowid) };
+    } else if (line.files) {
+        db().run(
+            'UPDATE sighting SET files = COALESCE(files, ?) WHERE id = ?',
+            line.files,
+            sighting.id
+        );
     }
     db().run(
         'INSERT OR IGNORE INTO sighting_rhino (sighting_id, rhino_id, code_seen, condition) ' +

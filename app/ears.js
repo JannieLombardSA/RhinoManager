@@ -432,6 +432,35 @@ function hidePhoto(who, body) {
     });
 }
 
+/**
+ * Say which ear a photo shows (or that it shows the whole rhino), for example for a photo
+ * taken in from EarthRanger, where the reporter did not say.
+ *
+ * @param {Object} who The superuser.
+ * @param {{id: number, side: string}} body The photo and what it shows.
+ * @returns {{data: Object}} The photo.
+ */
+function setPhotoSide(who, body) {
+    const row = db().get('SELECT * FROM ear_photo WHERE id = ?', Number(body.id));
+    need(row, 'err.noPhoto');
+    const side = oneOf(body.side, SIDES, 'err.badSide');
+    if (side === row.side) {
+        return { data: plain(row) };
+    }
+    return db().tx(() => {
+        db().run('UPDATE ear_photo SET side = ? WHERE id = ?', side, row.id);
+        db().audit({
+            who,
+            action: 'ear photo side set',
+            entity: 'rhino',
+            entityId: row.rhino_id,
+            before: { photo: row.id, side: row.side },
+            after: { photo: row.id, side }
+        });
+        return { data: plain(db().get('SELECT * FROM ear_photo WHERE id = ?', row.id)) };
+    });
+}
+
 /* ---------- pictures in EarthRanger ---------- */
 
 /**
@@ -504,7 +533,7 @@ async function fetchErPicture(who, body) {
     const files = JSON.parse(sighting.files || '[]');
     const file = files.find(f => f.id === String(body.file_id));
     need(file, 'err.noPhoto');
-    const got = await erFor(who).picture(sighting.er_id, file.id, MAX_PHOTO_BYTES);
+    const got = await erFor(who).picture(sighting.er_id, file, MAX_PHOTO_BYTES);
     return { sighting, file, clean: cleanPicture(got.bytes) };
 }
 
@@ -529,6 +558,78 @@ async function photoFromEr(who, body) {
         er_file_id: found.file.id
     });
     return { data: photo };
+}
+
+/** At most this many pictures are taken over from EarthRanger in one fetch. */
+const AUTO_PICTURES = 40;
+/** Pictures EarthRanger would not give, not asked for again (kept to this many). */
+const TRIED_KEY = 'pictures_tried';
+const MAX_TRIED = 1000;
+
+/**
+ * After a fetch, take over the new pictures on reports that name a single rhino, so that
+ * they are in the register without anyone asking. A picture on a report that names several
+ * rhinos cannot be put with the right one without a person: it stays listed on each rhino's
+ * ear page. A picture EarthRanger would not give is not asked for again.
+ *
+ * @param {Object} who The person who fetched (their EarthRanger sign-in is used).
+ * @returns {Promise<{kept: number, failed: number}>} What was taken over.
+ */
+async function takeNewPictures(who) {
+    const kept = new Set(
+        db()
+            .all('SELECT er_file_id FROM ear_photo WHERE er_file_id IS NOT NULL')
+            .map(row => row.er_file_id)
+    );
+    let tried = [];
+    try {
+        tried = JSON.parse(db().meta(TRIED_KEY) || '[]');
+    } catch {
+        tried = [];
+    }
+    const rows = db().all(
+        'SELECT s.id, s.er_id, s.er_serial, s.time, s.files, MIN(sr.rhino_id) AS rhino_id ' +
+            'FROM sighting s JOIN sighting_rhino sr ON sr.sighting_id = s.id ' +
+            "WHERE s.files IS NOT NULL AND s.files <> '[]' AND s.er_id IS NOT NULL " +
+            'GROUP BY s.id HAVING COUNT(DISTINCT sr.rhino_id) = 1 ORDER BY s.time DESC'
+    );
+    const wanted = [];
+    rows.forEach(row => {
+        let files = [];
+        try {
+            files = JSON.parse(row.files);
+        } catch {
+            files = [];
+        }
+        files
+            .filter(file => !kept.has(file.id) && tried.indexOf(file.id) < 0)
+            .forEach(file => wanted.push({ row, file }));
+    });
+    const out = { kept: 0, failed: 0 };
+    const er = erFor(who);
+    for (const { row, file } of wanted.slice(0, AUTO_PICTURES)) {
+        try {
+            const got = await er.picture(row.er_id, file, MAX_PHOTO_BYTES);
+            keepPhoto(who, {
+                rhino_id: row.rhino_id,
+                bytes: got.bytes,
+                taken_on: row.time.slice(0, 10),
+                side: 'unknown',
+                note: t('job.fromErNote', { serial: row.er_serial }),
+                source: 'er',
+                er_serial: row.er_serial,
+                er_file_id: file.id
+            });
+            out.kept += 1;
+        } catch {
+            tried.push(file.id);
+            out.failed += 1;
+        }
+    }
+    if (out.failed > 0) {
+        db().setMeta(TRIED_KEY, JSON.stringify(tried.slice(-MAX_TRIED)));
+    }
+    return out;
 }
 
 /* ---------- drawings ---------- */
@@ -729,6 +830,24 @@ function sumOf(marks) {
 }
 
 /**
+ * Whether two lists of marks are the same drawing.
+ *
+ * @param {Object[]} a Marks.
+ * @param {Object[]} b Marks.
+ * @returns {boolean} True when the same.
+ */
+function sameMarks(a, b) {
+    const key = list =>
+        list
+            .map(m =>
+                JSON.stringify([m.ear, m.kind, Number(m.value) || 0, m.at, m.x, m.y, m.points])
+            )
+            .sort()
+            .join('|');
+    return key(a) === key(b);
+}
+
+/**
  * Save a new version of a rhino's ear drawing.
  *
  * @param {Object} who The superuser.
@@ -751,7 +870,25 @@ function saveSketch(who, body) {
             'SELECT MAX(version) AS v FROM ear_sketch WHERE rhino_id = ?',
             rhino.id
         ).v;
-        const version = (last || 0) + 1;
+        let version = (last || 0) + 1;
+        const original = last ? null : marksFromNumber(number, patternFor(number));
+        if (original && original.length > 0 && !sameMarks(original, marks)) {
+            // the first change to a drawing made from the notch number: the original is kept
+            // as the first version, so that what changed can always be seen
+            db().run(
+                'INSERT INTO ear_sketch (rhino_id, version, marks, notch_number, pattern, ' +
+                    'drawn_by, drawn_at, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                rhino.id,
+                version,
+                JSON.stringify(original),
+                number,
+                patternFor(number),
+                who.name || who.user,
+                nowText(),
+                t('job.originalKept', { number })
+            );
+            version += 1;
+        }
         const id = Number(
             db().run(
                 'INSERT INTO ear_sketch (rhino_id, version, marks, notch_number, pattern, ' +
@@ -1030,6 +1167,8 @@ module.exports = {
     erPictures,
     erPicture,
     photoFromEr,
+    takeNewPictures,
+    setPhotoSide,
     saveSketch,
     ears,
     needingLook,

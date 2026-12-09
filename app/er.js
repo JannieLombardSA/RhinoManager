@@ -439,36 +439,83 @@ class ER {
     }
 
     /**
-     * Download a picture attached to a report. EarthRanger may answer with the picture or send
-     * the browser on to where it is stored; the token is never passed on to another address.
+     * Download a picture attached to a report. The address EarthRanger gave with the report is
+     * tried first, then the file's usual address. EarthRanger may answer with the picture,
+     * send the browser on to where it is stored, or describe the file; the token is never
+     * passed on to another address.
      *
      * @param {string} eventId The report's id.
-     * @param {string} fileId The file's id.
+     * @param {{id: string, src: (string|null|undefined)}} file The file's id, and the
+     *     address EarthRanger gave for its picture.
      * @param {number} maxBytes The largest picture taken.
      * @returns {Promise<{bytes: Buffer, type: string}>} The picture.
      */
-    async picture(eventId, fileId, maxBytes) {
-        const apiPath =
+    async picture(eventId, file, maxBytes) {
+        const given = file.src;
+        const usual = this.address(
             '/api/v1.0/activity/event/' +
-            encodeURIComponent(eventId) +
-            '/file/' +
-            encodeURIComponent(fileId) +
-            '/';
-        const request = { method: 'GET', headers: this.headers(false), redirect: 'manual' };
-        request.headers.Accept = 'image/*';
-        let res = await this.send(this.address(apiPath), request, READ_TRIES);
+                encodeURIComponent(eventId) +
+                '/file/' +
+                encodeURIComponent(file.id) +
+                '/'
+        );
+        const tries = [given ? new URL(given, this.base).toString() : null, usual].filter(
+            (a, i, all) => a && all.indexOf(a) === i
+        );
+        let last = null;
+        for (const address of tries) {
+            try {
+                const got = await this.pictureAt(address, maxBytes, true);
+                if (got) {
+                    return got;
+                }
+            } catch (err) {
+                last = err;
+            }
+        }
+        throw last || new ERError(t('err.pictureNotFound'));
+    }
+
+    /**
+     * Read one address for a picture.
+     *
+     * @param {string} address The address.
+     * @param {number} maxBytes The largest picture taken.
+     * @param {boolean} mayFollow True when a description of the file may be followed once.
+     * @returns {Promise<({bytes: Buffer, type: string}|null)>} The picture, or null when the
+     *     address gave something else.
+     */
+    async pictureAt(address, maxBytes, mayFollow) {
+        const ours = new URL(address).host === new URL(this.base).host;
+        const headers = ours ? this.headers(false) : {};
+        headers.Accept = 'image/*, application/json;q=0.5';
+        const ask = { method: 'GET', headers, redirect: 'manual' };
+        let res = await this.send(address, ask, READ_TRIES);
         if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
             // stored elsewhere (a signed address): fetched without the EarthRanger token
-            const onward = new URL(res.headers.get('location'), this.base).toString();
+            const onward = new URL(res.headers.get('location'), address).toString();
             const sameHost = new URL(onward).host === new URL(this.base).host;
             res = await this.send(
                 onward,
-                { method: 'GET', headers: sameHost ? request.headers : { Accept: 'image/*' } },
+                { method: 'GET', headers: sameHost ? headers : { Accept: 'image/*' } },
                 READ_TRIES
             );
         }
         if (res.status !== 200) {
             checkStatus(res.status, parseJson(await res.text()));
+        }
+        const type = (res.headers.get('content-type') || '').split(';')[0].trim();
+        if (type === 'application/json') {
+            // a description of the file: its picture is at the address it names
+            const body = parseJson(await res.text());
+            const file = body && body.data ? body.data : body;
+            const images = (file && file.images) || {};
+            const next = [images.original, images.xlarge, images.large, file && file.url].find(
+                a => typeof a === 'string' && a && new URL(a, address).toString() !== address
+            );
+            return mayFollow && next
+                ? this.pictureAt(new URL(next, address).toString(), maxBytes, false)
+                : null;
         }
         const length = Number(res.headers.get('content-length') || 0);
         if (length > maxBytes) {
@@ -478,7 +525,7 @@ class ER {
         if (bytes.length > maxBytes) {
             throw new ERError(t('err.pictureTooBig'));
         }
-        return { bytes, type: (res.headers.get('content-type') || '').split(';')[0] };
+        return { bytes, type };
     }
 
     /**
