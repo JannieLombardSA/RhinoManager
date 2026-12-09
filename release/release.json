@@ -1,20 +1,14 @@
 {
     "product": "rhino-manager",
-    "version": "1.4.8.1",
-    "file": "RhinoManager-1.4.8.1.zip",
-    "size": 2355239,
-    "sha256": "5570fe1b4b0473a8b59608e54394065adfdc202019a47d97b5bf1692f4c1568b",
+    "version": "1.4.8.2",
+    "file": "RhinoManager-1.4.8.2.zip",
+    "size": 2357543,
+    "sha256": "079cc39999557a0e5df34734741a7fbad32041cb8ac874aeb0fd6adc579a39a4",
     "notes": [
-        "**Photos from EarthRanger taken in by each fetch.** Pictures attached to reports that name a single rhino are kept as that rhino's photos without anyone asking. Pictures on reports that name several rhinos are listed on each rhino's Ears page as before.",
-        "**Which ear a photo shows** can be changed after it is kept (Change what it shows), with the change in the change log.",
-        "**Cut-off pieces in the ear drawing.** A freehand line drawn from the ear's edge back to the edge cuts that piece of the ear away in the drawing, printouts and the family tree.",
-        "**The original ear drawing is kept.** When a drawing made from the notch number is first saved with changes, the drawing from the notch number is kept as version 1. The Ears page shows the original beside the drawing now, with added and removed marks.",
-        "**Places page.** Names to sort out are shown as one card per place: the place's name is given once, each spelling's direction is checked, and Save this place sorts the card out. Steps 1 to 3 at the top show what to do next.",
-        "Pictures attached to reports held for review were not noted, and were lost when the report was linked from the To review page. Every report is read once more for its pictures at the first fetch after the update.",
-        "A picture added to a report after it was first fetched was not noted.",
-        "Pictures are fetched from the address EarthRanger gives with the report, and a file description returned by EarthRanger is followed to the picture.",
-        "The account menu at the bottom of the side menu was cut off on a computer and did not open on a phone.",
-        "The background job message at the top of a page covered the page's buttons on a computer."
+        "**Package with Node.js.** For first installs, a package that carries Node.js 26.15.0 LTS for Windows in a runtime folder, so a PC without Node.js needs nothing installed. It is on the GitHub release page.",
+        "Rhino Manager, Stop Rhino Manager and the start with messages on screen use the Node.js in the runtime folder when it is there, and the PC's own Node.js otherwise.",
+        "Updates never replace the runtime folder.",
+        "Tested on Node.js 26.15.0."
     ],
-    "signature": "yDro7k7HVoPVNvQYVWsNoByRzbfqD42oopj91eNfei1kVEjboZ4y2bGG2ph9SotvLhsGT7BW3jDB3vh1OCZpDQ=="
+    "signature": "jxb3CKUVt88m1RVESACsmbZT9fpmxp6ZC7v9v81ZaKG4xGkdtCHqaA9gA+8v9XtSfbIY+kDG4AnNgaX8++wXCw=="
 }
