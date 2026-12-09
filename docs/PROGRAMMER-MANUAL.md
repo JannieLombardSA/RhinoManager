@@ -4,7 +4,7 @@ For whoever maintains or extends Rhino Manager. Kept up to date with each releas
 
 ## 1. Shape of the program
 
-Rhino Manager is a Node.js program (22.13 or newer) with no outside packages. It serves a few browser pages to the PC it runs on and talks to EarthRanger's web interface.
+Rhino Manager is a Node.js program (22.13 or newer; tested on the Node.js it is shipped with) with no outside packages. The package for first installs carries Node.js for Windows in `runtime/` (node.exe and its licence, unchanged from nodejs.org); the `.cmd` files use it when it is there and the PC's own Node.js otherwise, and every restart, shortcut and helper process uses the Node.js the program was started with (`process.execPath`). It serves a few browser pages to the PC it runs on and talks to EarthRanger's web interface.
 
 ```
 browser pages  <-->  server.js  -->  core.js  -->  register, sightings, ...  -->  db.js (encrypted file)
@@ -223,8 +223,10 @@ This writes the **private key** outside the program folder (`../rhino-manager-re
 5. Build:
 
 ```
-node tools/make-release.js ../rhino-manager-release.key
+node tools/make-release.js ../rhino-manager-release.key release --node node-vX.Y.Z-win-x64.zip
 ```
+
+With `--node` and the official Node.js zip for Windows (latest LTS, from nodejs.org/dist; check its SHA-256 against `SHASUMS256.txt` there first), a third file is made: `RhinoManager-<version>-with-Node.zip`, the same program with `runtime/node.exe` and Node's licence. Run the tests on the same Node.js version before shipping it.
 
 6. Commit the two files in `release/` (`RhinoManager-<version>.zip` and `release.json`) together with the source and push to the `main` branch. Installed copies read `release/release.json` from the repository's raw address (the default of the setting `UPDATE_URL`), so pushing is publishing. Older zips may be removed from `release/`; only the one `release.json` names is needed.
 
@@ -233,7 +235,8 @@ node tools/make-release.js ../rhino-manager-release.key
 - `update.check()` fetches `release.json` from the setting `UPDATE_URL`, and refuses it unless its signature fits `app/release-key.pub`.
 - `update.stage()` downloads the zip, compares its SHA-256 with the signed one and unpacks it into `data/update/files`.
 - At the next start `launch.js` calls `applyStaged()`, which keeps the replaced files in `data/update/previous` and copies the new ones in. If the program then fails to answer, `rollBack()` puts the earlier files back.
-- `data/` is never read from a release and never replaced.
+- `data/` is never read from a release and never replaced, and neither is `runtime/`: the node.exe there is in use while an update is put in place, and Windows does not let a running program be replaced. A new Node.js reaches a PC only with the package with Node.js, unpacked over the folder while Rhino Manager is stopped.
+7. Attach `RhinoManager-<version>-with-Node.zip` to a GitHub release of the same version (it is too large for the repository's upload page, and it does not belong in `release/`: installed copies never download it).
 
 ## 8a. Behind a gateway and inside a dashboard
 
