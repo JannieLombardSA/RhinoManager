@@ -236,9 +236,13 @@ To correct the drawing (superusers):
 4. **Undo** (↶, or **Ctrl Z**) takes back the last change, as many times as needed. **Start again from the notch number** throws all changes away.
 5. **Save as a new version**: say which photo it was drawn from and what changed or was checked. To confirm that the drawing still matches a new photo, save it again unchanged; that clears the "new photo to compare" flag.
 
+**Cut-off pieces.** A freehand line drawn from the ear's edge back to the edge cuts the piece between the line and the edge away, so the ear shows its real shape, as on a printout or in the family tree. A line that ends inside the ear, such as a slit from the edge to a hole, stays a line.
+
+**What changed since the original.** Under the drawing, the original is shown beside the drawing now: added marks are red, removed marks are dashed blue, and the changes are listed in words. The original is the first version kept. When a drawing made from the notch number is first saved with changes, the drawing from the notch number is kept as version 1, marked as the original, and the changed drawing becomes version 2.
+
 Every saved version is kept and shown under **Earlier versions**, with who drew it, when, and the notch number at the time. A version is never changed afterwards.
 
-**Photos.** **Add a photo** takes a JPEG, PNG or WebP photo of up to 15 MB from the PC or the phone (on a phone this can open the camera). Give the date it was taken and which ear it shows, or **the whole rhino** for a photo for the family tree. **From EarthRanger** lists the pictures attached to the rhino's recent reports: **Look** shows one, **Keep as ear photo** keeps it. Nothing in EarthRanger is changed. If a picture you expect is not listed, **Look in EarthRanger again** reads the rhino's recent reports once more; it runs in the background.
+**Photos.** **Add a photo** takes a JPEG, PNG or WebP photo of up to 15 MB from the PC or the phone (on a phone this can open the camera). Give the date it was taken and which ear it shows, or **the whole rhino** for a photo for the family tree. **Photos from EarthRanger.** Each fetch of sightings takes in, by itself, the pictures attached to reports that name a single rhino (up to 40 per fetch; the rest follow at the next fetch). They are kept as that rhino's photos, marked "From EarthRanger" with the report number, and the rhino is listed under **Ear drawings to check** so the drawing is compared with them. The reporter does not say which ear a picture shows, so a superuser selects the photo and presses **Change what it shows** to say left ear, right ear, both, or the whole rhino. A picture on a report that names several rhinos cannot be put with the right rhino without a person: **From EarthRanger** lists it on each rhino's Ears page, where **Look** shows it and **Keep as ear photo** keeps it. Pictures on reports linked from the To review page are listed too. Nothing in EarthRanger is changed. If a picture you expect is not listed, **Look in EarthRanger again** reads the rhino's recent reports once more; it runs in the background.
 
 Before a photo is kept, its hidden information is removed: the position where it was taken, the phone, the time and any comments. The picture itself is not changed. Each photo is kept encrypted in the folder `data\photos` beside the register, with a checksum checked every time it is shown, and is copied into the backup folder (in `photos`) with every backup. Use **Zoom** and **Turn** to look closely. A photo is never removed: **Hide this photo** hides one taken by mistake, with a reason, and it can be shown again.
 
@@ -260,13 +264,16 @@ Anyone who may view rhino records may make printouts. Printouts carry the line *
 
 **Places** (menu, Field) keeps the standard place names: a **landmark** (Marula pan, Kudu Hill) and a **direction** from it (at, north of, north-east of, east of, south-east of, south of, south-west of, west of, north-west of). Field staff pick both on the sighting form instead of typing the place, so the same place is always written the same way.
 
-**Names to sort out.** Every place name typed in reports that is not standard yet, most used first. Rhino Manager suggests a direction and a landmark for each, and puts names spelt nearly alike in one group under the spelling used most often (for example "West of kudu hil" and "South of Kudu hill" under Kudu Hill). For each line:
+The page shows three steps at the top, with the one to do now marked: **1** sort out the names typed in reports, **2** send the landmark list to EarthRanger (at the bottom of the page), **3** update the sighting form (EarthRanger page, section 2).
 
-- check the **Direction**;
-- choose the **Landmark**: an existing one, **New landmark** with its name (a name typed once serves the whole group), or **No place** for a name that is not a place;
-- select the line, or the group with the box in its heading, and press **Sort out selected**.
+**Names to sort out.** Each card is one place, with every spelling the field staff typed for it, the place with most reports first. Rhino Manager puts names spelt nearly alike on one card and suggests the place's name and the direction of each spelling (for example "West of kudu hil" and "South of Kudu hill" on the Kudu Hill card). For each card:
 
-The column **Becomes** shows the standard name. Each name is sorted out once; every sighting with that name, earlier and later, then shows the standard name. What was typed is kept with each sighting and is never lost. Check the suggestions: two names spelt alike are not always one place.
+1. Check the name in **Place** at the top. Pick an existing landmark from the list that opens as you type, or type a new name. Beside it, the card says whether it is a landmark already in the list or a new one that is added when you save.
+2. Check the direction of each spelling. The green text shows what each one becomes, for example "→ West of Kudu Hill".
+3. If a spelling does not belong to this place, clear the box in front of it. It is struck through and stays for later.
+4. Press **Save this place**. If the names are not a place at all, press **Not a place**.
+
+Each name is sorted out once; every sighting with that name, earlier and later, then shows the standard name. What was typed is kept with each sighting and is never lost. Check the cards: two names spelt alike are not always one place (Marula pan and Marla pan, for example). The search box shows only the cards with a spelling that contains what you type. The page shows 20 cards at a time; **Show more places** adds more.
 
 **Held reports.** From the day 1.4.8 is installed, a report with a place that is not standard is held on the To review page. Sorting the name out starts a fresh check, and the report goes in by itself. Older reports are never held for their place; their names are simply sorted out here.
 
